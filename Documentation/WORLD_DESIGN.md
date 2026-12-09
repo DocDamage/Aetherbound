@@ -6,6 +6,8 @@ Eldervale connects Elderboom Village to Whisperwood Forest, Faymere River Villag
 
 The playable Eldervale overworld covers 202 by 142 metres at miniature scale. The road runs from Elderboom in the west past Whisperwood to Faymere on the far bank of the river. Each of the three stops has a labeled entrance and a separate spawn on the road. The widened following camera shows upcoming turns and the river crossing while the local levels keep their existing player-scale routes.
 
+Crownfall Cathedral has a signed approach on the east side of the current overworld beyond Faymere. Inside, the east spiral tower connects the nave and the upper gallery. The cathedral's return marker leads back to the overworld approach.
+
 | Region | Setting |
 | --- | --- |
 | Eldervale | Medieval fantasy |

@@ -13,7 +13,7 @@ import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eldervale_overworld_layout import DEFAULT_START, LOCATIONS, distance_to_road, river_x, terrain_height
-from regional_trailheads import (ACTORS, ASSETS, CAPSULE_OFFSET, LEVELS, NAV_EXTENT, ground, place,
+from regional_trailheads import (ACTORS, ASSETS, CAPSULE_OFFSET, LEVELS, ground, map_label, place,
                                  tagged_start, travel_exit, validate_route, wait_for_navigation, world_for)
 
 OVERWORLD = "/Game/Aetherbound/World/Overworld/L_EldervaleOverworld"
@@ -157,16 +157,6 @@ def framing_and_light():
     place(unreal.SkyAtmosphere, "Overworld Atmosphere", unreal.Vector(), unreal.Rotator())
 
 
-def location_label(name, display, stop):
-    label = place(unreal.TextRenderActor, f"{name} Map Label", at(*stop) + unreal.Vector(90, -90, 430),
-                  unreal.Rotator(pitch=45, yaw=135))
-    text = label.get_editor_property("text_render")
-    text.set_text(unreal.Text(display))
-    text.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
-    text.set_world_size(105.0)
-    text.set_text_render_color(unreal.Color(255, 246, 212, 255))
-
-
 def commission_overworld():
     import_scene()
     world = world_for(OVERWORLD)
@@ -189,7 +179,7 @@ def commission_overworld():
         gate = travel_exit(f"Overworld Entrance to {name}", f"overworld.to-{name.lower()}", display,
                            map_path(name), f"{name}.FromOverworld", at(*stop))
         arrival = tagged_start(f"Overworld Arrival from {name}", f"Overworld.From{name}", at(*spawn) + CAPSULE_OFFSET, 0)
-        location_label(name, display, stop)
+        map_label(f"{name} Map Label", display, at(*stop))
         pairs.append((gate, arrival))
 
     if needs_navigation:

@@ -8,7 +8,7 @@
 | AB-WORLD-004 Environment adaptation | In progress | The source audit resolves 20 building footprints. Rendered PIE verified 40 clear building approach and return views, the Watch Loft floor cutaway and room ceiling cutaways. The remaining terrain surface treatments require native materials. |
 | AB-WORLD-005 Interior foundation | Elderboom verified in PIE | Every detected building has a reciprocal door and uses one of 13 furnished layouts, including four deterministic variants. Visit and lamp state persist per building across separate PIE sessions. |
 | AB-WORLD-006 Regional connectivity | Verified in PIE | Elderboom, Whisperwood and Faymere have direct trails and reciprocal entrances to the scaled overworld. The six-leg overworld trip crossed the river bridge both ways and retained both tavern visits and lamp settings. |
-| AB-WORLD-007 Vertical exploration | Pending | Ledges, climbing, ladders, elevators and multilevel Crownfall checks. |
+| AB-WORLD-007 Vertical exploration | Crownfall stairs verified in PIE | The east spiral connects the nave and upper gallery with an 11 m rise. Headless PIE traversed both directions and returned safely to Eldervale. Ledges, climbing, ladders and elevators remain open. |
 | AB-WORLD-008 Environmental simulation | Pending | Time, weather, regional profiles and measurable desktop and laptop scalability. |
 | AB-WORLD-009 World Builder | Foundation started | Dockable catalog search and a read-only level audit compile. Editor playtest and navigation staging entry points are implemented. Thumbnail previews, guided batch operations and the remaining authoring tools are open. |
 | AB-WORLD-010 Regional vertical slice | Pending | Full connected Eldervale acceptance and device benchmarks. |

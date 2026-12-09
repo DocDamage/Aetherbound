@@ -74,6 +74,16 @@ def waypost(label, text, at):
     lettering.set_text_render_color(unreal.Color(255, 236, 184, 255))
 
 
+def map_label(label, display, position):
+    marker = place(unreal.TextRenderActor, label, position + unreal.Vector(90, -90, 430),
+                   unreal.Rotator(pitch=45, yaw=135))
+    text = marker.get_editor_property("text_render")
+    text.set_text(unreal.Text(display))
+    text.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
+    text.set_world_size(105.0)
+    text.set_text_render_color(unreal.Color(255, 246, 212, 255))
+
+
 def travel_exit(label, exit_id, name, map_path, start_tag, position, sign_position=None):
     kind = unreal.load_class(None, "/Script/Aetherbound.ABTravelExit")
     target = ASSETS.load_asset(map_path)

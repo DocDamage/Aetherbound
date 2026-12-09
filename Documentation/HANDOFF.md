@@ -46,6 +46,12 @@ With the three local maps commissioned, run `blender --background --factory-star
 
 Set `AB_PIE_OVERWORLD_TRAVEL=1` and supply a fresh `AB_BUILDING_PIE_SAVE_SLOT` as above. Run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render`. The test uses all six travel exits, checks both crossings of the river bridge, and writes `Saved/FabImport/OverworldTravelPIE.json`.
 
-Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood, Faymere and overworld maps when present.
+## Replaying the Crownfall connection
+
+Restore the owned Crownfall pack at `Content/Crownfall`. Keep its packed level actors at `Content/__ExternalActors__/Crownfall`. With the Eldervale overworld commissioned, run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_crownfall.py`. The script creates a local copy of the native cathedral, supplies exploration navigation and camera framing, and signs its reciprocal entrance on the east side of the overworld beyond Faymere.
+
+Run `Scripts/Run-EditorPython.ps1 -Script Tests/crownfall_pie.py`. The test enters from the overworld, uses the east spiral stair to reach the upper gallery and descend to the nave, then returns to the overworld. The report is `Saved/FabImport/CrownfallPIE.json`. Use `-Render` for scene captures after the cathedral's assets have compiled.
+
+Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood, Faymere, Crownfall and overworld maps when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

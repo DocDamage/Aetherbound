@@ -57,3 +57,9 @@
 - Commissioning generated 306 Recast tiles and checked routes from each entry point to every local destination. Rendered PIE used all six exits, physically crossed the bridge in both directions, and verified grounded arrivals at every named spawn.
 - Reopened the Elder Bough Inn and the brewhouse after returning to Elderboom. Both visits persisted and the inn lamp stayed off while the brewhouse lamp stayed on.
 - Rebuilt Win64 Development and smoke-tested startup into Elderboom, Whisperwood, Faymere and the overworld.
+
+## Crownfall Cathedral
+
+- Integrated a project copy of the owned native cathedral. Added reciprocal travel from east of Faymere, camera framing in the nave and stair towers, and floor visibility for both galleries. The local Recast build has 88 active tiles.
+- Headless PIE entered from the overworld, followed the east spiral up 11 m to the gallery and walked back down. It reached all four sampled elevation bands on the way up and down with zero measured fall distance, then returned to the named overworld arrival.
+- The rendered check hit its load timeout on the initial asset build. The direct Elderboom, Whisperwood and Faymere travel regression passed. Rebuilt Win64 Development and smoke-tested startup into Crownfall and its overworld return point.
