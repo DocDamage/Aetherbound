@@ -131,12 +131,37 @@ def find_spawn(world, center):
     raise RuntimeError(f"No walkable patch found near {center}")
 
 
+def configure_camera_occluder(component, mesh_name):
+    wall_tag = "AB.Occlusion.Wall"
+    roof_tag = "AB.Occlusion.Roof"
+    tags = [str(tag) for tag in component.component_tags]
+    original = [tag for tag in tags if tag in (wall_tag, roof_tag)]
+    kind = None
+    if "AB.Occlusion.KeepVisible" not in tags and any(
+        part in mesh_name for part in ("wall", "roof", "gable")
+    ):
+        materials = [material.get_name().lower() for material in component.get_materials() if material]
+        if not any("water" in material for material in materials):
+            # The export names some roof panels Wall_400x200. Their tiles and slate identify them.
+            is_roof = "roof" in mesh_name or (materials and all("roof" in material for material in materials))
+            kind = roof_tag if is_roof else wall_tag
+    if not kind and not original:
+        return None
+
+    desired = [kind] if kind else []
+    if original != desired:
+        component.set_editor_property("component_tags", [tag for tag in tags if tag not in original] + desired)
+    unreal.WBLevelTools.set_camera_occlusion_trace(component, bool(kind))
+    return kind
+
+
 def configure_geometry(actors, assets, material):
     terrain = []
     architecture = []
     meshes = set()
     missing_slots = 0
     checked_nav_meshes = set()
+    camera_occluders = {}
     for actor in actors.get_all_level_actors():
         for component in actor.get_components_by_class(unreal.StaticMeshComponent):
             mesh = component.get_editor_property("static_mesh")
@@ -162,6 +187,9 @@ def configure_geometry(actors, assets, material):
                     assets.save_loaded_asset(mesh)
                 component.set_collision_profile_name("BlockAll")
             unreal.WBLevelTools.set_component_navigation(component, affects_navigation)
+            occluder = configure_camera_occluder(component, name)
+            if occluder:
+                camera_occluders[occluder] = camera_occluders.get(occluder, 0) + 1
             if is_terrain:
                 component.set_material(0, material)
                 terrain.append(component.get_world_location())
@@ -170,7 +198,7 @@ def configure_geometry(actors, assets, material):
     if not terrain or not architecture:
         raise RuntimeError("Imported scene has no terrain or structural meshes")
     center = sum(architecture, unreal.Vector(0, 0, 0)) / len(architecture)
-    return center, len(terrain), len(meshes), missing_slots
+    return center, len(terrain), len(meshes), missing_slots, camera_occluders
 
 
 def find_or_spawn(actors, kind, label, at, rotation=None):
@@ -195,7 +223,7 @@ def run():
     configure_game_mode(assets, world)
 
     material = make_ground_material(assets)
-    center, tiles, mesh_count, missing_slots = configure_geometry(actors, assets, material)
+    center, tiles, mesh_count, missing_slots, occluders = configure_geometry(actors, assets, material)
     spawn = find_spawn(world, center)
     player_start = find_or_spawn(actors, unreal.PlayerStart, "Elderboom Arrival", spawn)
     player_start.set_actor_location(spawn, False, True)
@@ -245,7 +273,8 @@ def run():
               "mesh_components": sum(len(actor.get_components_by_class(unreal.StaticMeshComponent))
                                      for actor in actors.get_all_level_actors()),
               "player_start_cm": [spawn.x, spawn.y, spawn.z],
-              "active_nav_tiles": active_nav_tiles, "arrival_on_navmesh": arrival_on_navmesh}
+              "active_nav_tiles": active_nav_tiles, "arrival_on_navmesh": arrival_on_navmesh,
+              "camera_occluders": occluders}
     report_path = Path(unreal.Paths.project_saved_dir()) / "FabImport" / "ElderboomCommission.json"
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")

@@ -28,6 +28,72 @@ def wait_for(world, seconds):
         yield
 
 
+def verify_occlusion(world, pc, pawn, camera, move, start, output_dir):
+    meshes = {}
+    for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor):
+        components = actor.get_components_by_class(unreal.StaticMeshComponent)
+        if len(components) == 1:
+            component = components[0]
+            for kind in ("Wall", "Roof"):
+                if component.component_has_tag(f"AB.Occlusion.{kind}"):
+                    meshes.setdefault(kind, []).append(component)
+
+    pawn_mesh = pawn.get_editor_property("mesh")
+    cases = (
+        ("Roof", unreal.Vector(3842, 1242, 381), unreal.Vector(4100, 1110, 170)),
+        ("Wall", unreal.Vector(5603, 2887, 200), unreal.Vector(5680, 2710, 170)),
+    )
+    verified = {}
+    require(pawn.set_actor_location(start, False, True), "Could not return to the occlusion baseline")
+    yield from wait_for(world, 1.2)
+    for kind, landmark, point in cases:
+        candidates = meshes.get(kind, [])
+        require(candidates, f"No {kind.lower()} meshes are configured for occlusion")
+        component = min(candidates, key=lambda candidate:
+                        (unreal.SystemLibrary.get_component_bounds(candidate)[0] - landmark).length())
+        bounds_center, _, _ = unreal.SystemLibrary.get_component_bounds(component)
+        require((bounds_center - landmark).length() < 30, f"Could not identify the {kind.lower()} test mesh")
+        require(not pc.is_component_hidden_from_camera(component), f"{kind} unexpectedly hidden at the arrival")
+        initial_collision = component.get_collision_enabled()
+        initially_hidden = component.get_editor_property("hidden_in_game")
+
+        surface = unreal.WBLevelTools.project_navigation_point(world, point, unreal.Vector(70, 70, 180))
+        require(surface is not None, f"The {kind.lower()} test point is off the navmesh")
+        require(pawn.set_actor_location(surface + unreal.Vector(0, 0, 95), False, True),
+                f"Could not enter the {kind.lower()} test position")
+        yield from wait_for(world, 1.2)
+        require(move.is_moving_on_ground(), f"The pawn is not grounded near the {kind.lower()}")
+        require(pc.is_component_hidden_from_camera(component), f"The foreground {kind.lower()} stayed visible")
+        require(not pc.is_component_hidden_from_camera(pawn_mesh), "The camera hid the player mesh")
+
+        view = camera.get_camera_location()
+        pawn_position = pawn.get_actor_location()
+        hidden_actors = {occluder.get_owner() for group in meshes.values() for occluder in group
+                         if pc.is_component_hidden_from_camera(occluder)}
+        for height in (28, 68):
+            hit = unreal.SystemLibrary.line_trace_single(
+                world, view, pawn_position + unreal.Vector(0, 0, height),
+                unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [pawn, *hidden_actors],
+                unreal.DrawDebugTrace.NONE, True)
+            if hit:
+                blocker = hit.to_tuple()[9]
+                raise AssertionError(f"{kind} cutaway is blocked at height {height} by {blocker.get_name() if blocker else hit}")
+
+        screenshot = output_dir / f"Elderboom{kind}Cutaway.png"
+        control(world, pc, f'HighResShot 1280x720 filename="{screenshot.as_posix()}"')
+        yield from wait_for(world, 1.0)
+        require(pawn.set_actor_location(start, False, True), "Could not return to the arrival")
+        yield from wait_for(world, 1.2)
+        require(not pc.is_component_hidden_from_camera(component), f"{kind} did not restore at the arrival")
+        require(component.get_collision_enabled() == initial_collision
+                and component.get_editor_property("hidden_in_game") == initially_hidden,
+                f"{kind} collision or world visibility changed")
+        verified[kind.lower()] = {"mesh": component.get_editor_property("static_mesh").get_name(),
+                                  "head_and_torso_clear": True, "restored": True,
+                                  "unchanged_collision": True, "screenshot": screenshot.name}
+    return verified
+
+
 def play():
     deadline = time.monotonic() + 100.0
     world = None
@@ -125,6 +191,7 @@ def play():
     require(goal_error <= 50.0 and move.is_moving_on_ground(),
             f"The pawn did not walk the route to the crossing. Distance remaining: {goal_error:.1f} cm")
     pc.stop_movement()
+    occlusion = yield from verify_occlusion(world, pc, pawn, camera, move, start, screenshot.parent)
 
     results = {"keyboard_motion_cm": keyboard_cm, "gamepad_motion_cm": gamepad_cm,
                "jump_height_at_sample_cm": jump_cm, "follow_fov": follow_fov,
@@ -133,7 +200,7 @@ def play():
                "navigation_projection_cm": [projected_arrival.x, projected_arrival.y, projected_arrival.z],
                "navigation_goal_cm": [goal.x, goal.y, goal.z],
                "navigation_path_points": len(points), "navigation_path_length_cm": path.get_path_length(),
-               "navigation_walk_remaining_cm": goal_error}
+               "navigation_walk_remaining_cm": goal_error, "camera_occlusion": occlusion}
     report = screenshot.with_name("ElderboomPIE.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(results, indent=2), encoding="utf-8")
@@ -142,6 +209,8 @@ def play():
 
 
 def tick(_delta):
+    if sequence.gi_running:
+        return
     try:
         next(sequence)
         return

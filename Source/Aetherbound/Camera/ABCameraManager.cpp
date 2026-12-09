@@ -1,4 +1,6 @@
 #include "ABCameraManager.h"
+#include "ABCameraOcclusion.h"
+#include "Components/PrimitiveComponent.h"
 #include "ABCameraZone.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -31,10 +33,15 @@ FVector AABCameraManager::ResolveCollision(const APawn& Pawn, const FVector& Foc
 {
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AetherboundCamera), true, &Pawn);
     FHitResult Hit;
-    if (GetWorld()->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity, ECC_Camera,
-        FCollisionShape::MakeSphere(14.0f), Query) && !Hit.bStartPenetrating)
+    const FCollisionShape Shape = FCollisionShape::MakeSphere(14.0f);
+    while (GetWorld()->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity, ECC_Camera, Shape, Query))
     {
-        return Hit.Location;
+        UPrimitiveComponent* Component = Hit.GetComponent();
+        if (!ABCameraOcclusion::CanHide(Component))
+        {
+            return Hit.bStartPenetrating ? Desired : Hit.Location;
+        }
+        Query.AddIgnoredComponent(Component);
     }
     return Desired;
 }

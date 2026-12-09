@@ -72,6 +72,25 @@ void UWBLevelTools::SetComponentNavigation(UStaticMeshComponent* Component, bool
     }
 }
 
+void UWBLevelTools::SetCameraOcclusionTrace(UStaticMeshComponent* Component, bool bOccluder)
+{
+    if (!IsValid(Component) || !Component->GetWorld() || Component->GetWorld()->IsGameWorld())
+    {
+        return;
+    }
+
+    // ABCameraOcclusion is the first project trace channel in DefaultEngine.ini.
+    const ECollisionResponse Response = bOccluder ? ECR_Overlap : ECR_Ignore;
+    if ((bOccluder && Component->bUseDefaultCollision)
+        || Component->GetCollisionResponseToChannel(ECC_GameTraceChannel1) != Response)
+    {
+        Component->Modify();
+        // Keep the loaded responses on this instance so the mesh asset cannot reset the trace channel on load.
+        Component->bUseDefaultCollision = false;
+        Component->SetCollisionResponseToChannel(ECC_GameTraceChannel1, Response);
+    }
+}
+
 int32 UWBLevelTools::BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVector Start, bool& bStartOnNavMesh)
 {
     bStartOnNavMesh = false;

@@ -39,3 +39,4 @@ if (Select-String -Quiet -LiteralPath $log -Pattern 'LogPython: Error:') {
     Get-Content -LiteralPath $log | Select-String -Pattern 'LogPython: Error:' -Context 0,16
     exit 1
 }
+exit 0

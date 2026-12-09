@@ -16,3 +16,9 @@
 - Recast had no geometry in its octree even though the imported ground supported collision traces. The World Builder now registers the imported meshes' physics triangles for navigation. Commissioning waits for Unreal's asynchronous map-load lock to clear before building and saving the tiles.
 - The saved level generated nine active tiles. In a fresh rendered PIE session the Player Start projected directly under its authored XY position. Recast returned a complete 350 cm path to the crossing, and path following brought the grounded pawn within 35 cm of the destination. Keyboard, simulated gamepad, jump, and camera checks also passed.
 - Rebuilt the Unreal 5.8.4 Win64 Development package and verified that launching it loads Elderboom with the local game mode.
+
+## Elderboom camera occlusion, December 9, 2026
+
+- Identified 108 wall pieces and 19 roof pieces in the commissioned arrival level. Several imported roof panels have wall mesh names and were identified from their assigned roof materials. Collision responses for the camera trace are saved on the level instances, including gables that inherited their mesh asset profiles.
+- The player view hides occluding primitives along the pawn silhouette. PIE confirmed that both the front wall and roof clear the player head and torso, restore on return to the arrival, and retain their collision and world visibility. The navigation, input, jump and camera regression checks also passed.
+- Rebuilt the editor and Win64 Development package. The packaged executable loaded the commissioned Elderboom level.
