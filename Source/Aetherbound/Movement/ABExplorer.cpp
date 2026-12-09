@@ -100,7 +100,7 @@ void AABExplorer::OnInteract()
 {
     if (AABPlayerController* Player = Cast<AABPlayerController>(GetController()))
     {
-        Player->InteractWithBuilding();
+        Player->Interact();
     }
 }
 

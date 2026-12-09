@@ -1,8 +1,12 @@
 #include "ABPlayerController.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
+#include "../World/ABTravelExit.h"
 #include "Components/PrimitiveComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "PrimitiveComponentId.h"
 
 AABPlayerController::AABPlayerController()
@@ -31,4 +35,56 @@ bool AABPlayerController::IsComponentHiddenFromCamera(const UPrimitiveComponent*
     TSet<FPrimitiveComponentId> HiddenComponents;
     BuildHiddenComponentList(PlayerCameraManager->GetCameraLocation(), HiddenComponents);
     return HiddenComponents.Contains(Component->GetPrimitiveSceneId());
+}
+
+AABTravelExit* AABPlayerController::FindTravelExit() const
+{
+    const APawn* Explorer = GetPawn();
+    if (Interior || !Explorer)
+    {
+        return nullptr;
+    }
+
+    TArray<AActor*> Overlaps;
+    Explorer->GetOverlappingActors(Overlaps, AABTravelExit::StaticClass());
+    AABTravelExit* Nearest = nullptr;
+    double NearestDistance = TNumericLimits<double>::Max();
+    for (AActor* Actor : Overlaps)
+    {
+        AABTravelExit* Exit = CastChecked<AABTravelExit>(Actor);
+        const double Distance = FVector::DistSquared(Explorer->GetActorLocation(), Exit->GetActorLocation());
+        if (!Exit->Destination.IsNull() && !Exit->DestinationStart.IsNone() && Distance < NearestDistance)
+        {
+            Nearest = Exit;
+            NearestDistance = Distance;
+        }
+    }
+    return Nearest;
+}
+
+void AABPlayerController::Interact()
+{
+    const AABTravelExit* Exit = IsLocalController() ? FindTravelExit() : nullptr;
+    if (!Exit || FindBuildingDoor())
+    {
+        InteractWithBuilding();
+        return;
+    }
+
+    const FString DestinationPackage = UWorld::RemovePIEPrefix(Exit->Destination.ToSoftObjectPath().GetLongPackageName());
+    if (!FPackageName::DoesPackageExist(DestinationPackage))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Travel exit %s points to missing map %s"), *Exit->ExitId.ToString(), *DestinationPackage);
+        return;
+    }
+
+    SaveBuildingChanges();
+    if (bBuildingSaveDirty)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Travel postponed because building state could not be saved"));
+        return;
+    }
+
+    const FString Options = FString::Printf(TEXT("Arrival=%s"), *Exit->DestinationStart.ToString());
+    UGameplayStatics::OpenLevel(this, FName(*DestinationPackage), true, Options);
 }

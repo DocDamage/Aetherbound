@@ -10,6 +10,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "HAL/PlatformMisc.h"
 #include "TimerManager.h"
 
 void AABPlayerController::BeginPlay()
@@ -27,7 +28,12 @@ void AABPlayerController::BeginPlay()
 
 FString AABPlayerController::GetBuildingSaveSlot() const
 {
-    return GetWorld()->WorldType == EWorldType::PIE ? TEXT("AetherboundBuildingsPIE") : TEXT("AetherboundBuildings");
+    if (GetWorld()->WorldType == EWorldType::PIE)
+    {
+        const FString TestSlot = FPlatformMisc::GetEnvironmentVariable(TEXT("AB_BUILDING_PIE_SAVE_SLOT"));
+        return TestSlot.IsEmpty() ? TEXT("AetherboundBuildingsPIE") : TestSlot;
+    }
+    return TEXT("AetherboundBuildings");
 }
 
 bool AABPlayerController::HasVisitedBuilding(FName BuildingId) const

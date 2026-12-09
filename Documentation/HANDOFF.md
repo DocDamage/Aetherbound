@@ -28,6 +28,12 @@ The Watch Loft uses owned Hearthvale meshes. Restore the pack's `Hearthvale/Mesh
 4. Restore the owned Fantasy Alchemist House props and dependencies at `/Game/Alchemy_Hut` from the private asset snapshot. Run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom_interiors.py`, then run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom_buildings.py`. The latter writes the local entrance manifest to `Saved/FabImport/ElderboomBuildingManifest.json`.
 5. Run the source audit with `--manifest Saved/FabImport/ElderboomBuildingManifest.json` to confirm the roster covers every source footprint. Run `Scripts/Run-EditorPython.ps1 -Script Tests/elderboom_town_pie.py -Render`. Set `AB_ELDERBOOM_VERIFY_BUILDING_SAVES=1` for a second PIE run that reloads visit and lamp state.
 
-Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`.
+## Replaying the Whisperwood connection
+
+Restore the owned Free Stylized Birch Forest pack at `Content/StyleHex_Studio` with its original folder structure. With the full town and its interiors commissioned, run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_whisperwood_travel.py` to create the local forest map and author both trailheads. Take Elderboom's south road toward the Whisperwood Forest sign, then use E or the west face button. Use the Elderboom sign at the forest trailhead to return.
+
+Set `$env:AB_BUILDING_PIE_SAVE_SLOT = 'AetherboundTravelPIE_' + [guid]::NewGuid().ToString('N')` and run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render`. The test uses its own save slot and writes the arrival views and `WhisperwoodTravelPIE.json` under `Saved/FabImport`.
+
+Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. Once Whisperwood is commissioned, the same script cooks both destinations.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

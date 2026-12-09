@@ -264,8 +264,9 @@ def play():
     control(world, pc, f'HighResShot 1280x720 filename="{screenshot.as_posix()}"')
     yield from wait_for(world, 2.0)
     starts = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.PlayerStart)
-    require(len(starts) == 1, f"Expected one Player Start, found {len(starts)}")
-    arrival = starts[0].get_actor_location()
+    defaults = [start for start in starts if str(start.get_editor_property("player_start_tag")) == "DefaultArrival"]
+    require(len(defaults) == 1 or len(starts) == 1, "Could not identify one default Player Start")
+    arrival = (defaults or starts)[0].get_actor_location()
     extent = unreal.Vector(60, 60, 160)
     # Use the editor wrapper to avoid Python invoking a World-owned nav class on its default object.
     nav = unreal.WBLevelTools

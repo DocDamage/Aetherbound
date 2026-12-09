@@ -15,10 +15,15 @@ $map = '/Game/Aetherbound/World/Eldervale/Elderboom/L_Elderboom'
 if (!(Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Elderboom/L_Elderboom.umap")) {
     throw 'Import and commission the licensed local Elderboom map before packaging.'
 }
+$maps = @($map)
+$forest = '/Game/Aetherbound/World/Eldervale/Whisperwood/L_Whisperwood'
+if (Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Whisperwood/L_Whisperwood.umap") {
+    $maps += $forest
+}
 $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
 $ddc = Join-Path $project 'DerivedDataCache'
 & $uat BuildCookRun "-project=$project/Aetherbound.uproject" -noP4 -unattended -platform=Win64 `
     -clientconfig=Development -build -cook -stage -pak -iostore -package -archive `
-    "-map=$map" "-archivedirectory=$project/Artifacts/Elderboom-Development" -ddc=InstalledNoZenLocalFallback `
+    "-map=$($maps -join '+')" "-archivedirectory=$project/Artifacts/Elderboom-Development" -ddc=InstalledNoZenLocalFallback `
     "-additionalcookeroptions=-DisablePlugins=FabLauncher -LocalDataCachePath=`"$ddc`""
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

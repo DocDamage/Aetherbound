@@ -9,6 +9,7 @@ class AABBuildingDoor;
 class ULevelStreamingDynamic;
 class UABBuildingSaveGame;
 class AABRoomLamp;
+class AABTravelExit;
 
 UCLASS()
 class AETHERBOUND_API AABPlayerController : public APlayerController
@@ -32,6 +33,11 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Buildings")
     void InteractWithBuilding();
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Travel")
+    AABTravelExit* FindTravelExit() const;
+
+    void Interact();
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
     bool HasVisitedBuilding(FName BuildingId) const;

@@ -11,4 +11,6 @@ class AETHERBOUND_API AABExplorationMode : public AGameModeBase
 
 public:
     AABExplorationMode();
+
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 };

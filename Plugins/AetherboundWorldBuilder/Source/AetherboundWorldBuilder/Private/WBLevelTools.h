@@ -6,6 +6,7 @@
 
 class ANavMeshBoundsVolume;
 class APawn;
+class APlayerController;
 class ULevel;
 class UNavigationPath;
 class UStaticMeshComponent;
@@ -36,4 +37,7 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Navigation")
     static UNavigationPath* FindNavigationPath(UObject* WorldContext, FVector Start, FVector End);
+
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Playtest")
+    static bool SendPIEKey(APlayerController* Controller, FName KeyName, bool bPressed);
 };

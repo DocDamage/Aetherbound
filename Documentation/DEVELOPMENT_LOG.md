@@ -37,3 +37,10 @@
 - Walked a 132 m route to the east orchard in rendered PIE. Verified keyboard and simulated gamepad input at every building, safe interior and exterior spawns, and reciprocal return. A separate PIE session restored all 20 building visit records and kept the inn lamp's state separate from the brewhouse.
 - The town-wide camera audit identified tree branches, hay bales, gables and framing posts along entrance sightlines. The cutaways now cover those pieces, and rendered PIE passed all 40 building approach and return views. Limited dynamic exterior shadows to nearby geometry and removed shadow casting from grass and flowers.
 - Rebuilt Win64 Development with the full exterior and all 13 layouts. The package launched into Elderboom and the 1080p stationary capture averaged 7.28 ms per frame after warm-up.
+
+## Elderboom and Whisperwood trailheads
+
+- Adapted the owned birch forest demo into `L_Whisperwood`, enabled Recast around the trailhead, and added signed travel exits and reciprocal Player Starts to both maps.
+- In rendered PIE, the pawn followed a 61.2 m route to Elderboom's south gate and an 11.4 m route to the forest return gate. The keyboard outbound interaction and simulated gamepad return both opened the intended map. Both arrivals matched the authored XY coordinates and stayed grounded.
+- The round trip preserved visits to the inn and brewhouse, including while in Whisperwood. Reopening the rooms in Elderboom confirmed the inn lamp was off and the brewhouse lamp was on.
+- The Elderboom movement, camera, cutaway and navigation regression passed. Rebuilt Win64 Development with both destinations and smoke-tested startup into each map.

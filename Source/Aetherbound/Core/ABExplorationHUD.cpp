@@ -3,6 +3,7 @@
 #include "ABPlayerController.h"
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABRoomLamp.h"
+#include "../World/ABTravelExit.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 
@@ -14,7 +15,8 @@ void AABExplorationHUD::DrawHUD()
     const AABPlayerController* Player = Cast<AABPlayerController>(GetOwningPlayerController());
     const AABBuildingDoor* Door = Player ? Player->FindBuildingDoor() : nullptr;
     const AABRoomLamp* Lamp = Player && !Door ? Player->FindInteriorLamp() : nullptr;
-    if (!Canvas || (!Door && !Lamp))
+    const AABTravelExit* Exit = Player && !Door && !Lamp ? Player->FindTravelExit() : nullptr;
+    if (!Canvas || (!Door && !Lamp && !Exit))
     {
         return;
     }
@@ -26,10 +28,14 @@ void AABExplorationHUD::DrawHUD()
             ? LOCTEXT("LeaveBuilding", "E / West button   Leave")
             : FText::Format(LOCTEXT("EnterBuilding", "E / West button   Enter {0}"), Door->BuildingName);
     }
-    else
+    else if (Lamp)
     {
         Message = Lamp->IsLit() ? LOCTEXT("ExtinguishLamp", "E / West button   Extinguish lamp")
                                 : LOCTEXT("LightLamp", "E / West button   Light lamp");
+    }
+    else
+    {
+        Message = FText::Format(LOCTEXT("Travel", "E / West button   Travel to {0}"), Exit->DestinationName);
     }
     const FString Text = Message.ToString();
     UFont* Font = GEngine->GetMediumFont();

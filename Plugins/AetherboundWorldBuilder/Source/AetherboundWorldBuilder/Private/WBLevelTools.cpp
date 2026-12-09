@@ -7,6 +7,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMeshActor.h"
+#include "GameFramework/PlayerController.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "InputKeyEventArgs.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
@@ -237,6 +240,22 @@ UNavigationPath* UWBLevelTools::FindNavigationPath(UObject* WorldContext, FVecto
     return IsValid(WorldContext)
         ? UNavigationSystemV1::FindPathToLocationSynchronously(WorldContext, Start, End, Cast<APawn>(WorldContext))
         : nullptr;
+}
+
+bool UWBLevelTools::SendPIEKey(APlayerController* Controller, FName KeyName, bool bPressed)
+{
+    const FKey Key(KeyName);
+    const UWorld* World = IsValid(Controller) ? Controller->GetWorld() : nullptr;
+    if (!World || World->WorldType != EWorldType::PIE ||
+        !Controller->IsLocalController() || !Controller->PlayerInput || !Key.IsValid())
+    {
+        return false;
+    }
+
+    const FInputDeviceId Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
+    Controller->InputKey(FInputKeyEventArgs(nullptr, Device, Key, bPressed ? IE_Pressed : IE_Released,
+        bPressed ? 1.0f : 0.0f, false, FPlatformTime::Cycles64()));
+    return true;
 }
 
 #undef LOCTEXT_NAMESPACE
