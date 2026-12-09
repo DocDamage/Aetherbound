@@ -14,6 +14,8 @@ Use `Scripts/prepare_elderboom.py` with the local listing GLB and a new file und
 
 Copy `Characters/UE5_Mannequins` and `Characters/UEFN_Mannequin/Meshes/Character_LodSettings.uasset` into their matching project Content paths from the installed Game Animation Sample. Set `AB_ELDERBOOM_GROUND_TEXTURES` to a JSON object with local `BaseColor` and `Roughness` paths from Gravel Road. Run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py` to build the local test map configuration.
 
+To rebuild navigation on an existing local copy of the arrival level, rerun `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py`. The level is saved once Recast can project the Player Start. Run `Scripts/Run-EditorPython.ps1 -Script Tests/elderboom_pie.py -Render` to verify the path from that start to the crossing.
+
 Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

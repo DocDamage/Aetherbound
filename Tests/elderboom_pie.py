@@ -92,22 +92,52 @@ def play():
     screenshot = Path(unreal.Paths.project_saved_dir()).resolve() / "FabImport" / "Elderboom.png"
     control(world, pc, f'HighResShot 1280x720 filename="{screenshot.as_posix()}"')
     yield from wait_for(world, 2.0)
-    navigation = None
+    starts = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.PlayerStart)
+    require(len(starts) == 1, f"Expected one Player Start, found {len(starts)}")
+    arrival = starts[0].get_actor_location()
+    extent = unreal.Vector(60, 60, 160)
+    # Use the editor wrapper to avoid Python invoking a World-owned nav class on its default object.
+    nav = unreal.WBLevelTools
+    projected_arrival = None
     for _ in range(8):
-        navigation = unreal.NavigationSystemV1.project_point_to_navigation(
-            world, start, None, None, unreal.Vector(250, 250, 400))
-        if navigation is not None:
+        projected_arrival = nav.project_navigation_point(world, arrival, extent)
+        if projected_arrival is not None:
             break
         yield from wait_for(world, 0.5)
+    require(projected_arrival is not None, "Recast could not project the Player Start")
+    require((projected_arrival - arrival).length2d() <= 32.0, "The Player Start projects outside the pawn radius")
+
+    crossing = zones[0].get_actor_location()
+    goal = nav.project_navigation_point(world, crossing, extent)
+    require(goal is not None, "Recast could not project the crossing camera location")
+    require((goal - projected_arrival).length2d() >= 250.0, "The crossing is too close to the Player Start")
+
+    path = nav.find_navigation_path(pawn, projected_arrival, goal)
+    require(path and path.is_valid() and not path.is_partial(), "Recast did not return a complete route to the crossing")
+    points = path.get_editor_property("path_points")
+    require(len(points) >= 2 and (points[-1] - goal).length() <= 15.0, "The path does not reach the crossing")
+    unreal.AIHelperLibrary.simple_move_to_location(pc, goal)
+    for _ in range(20):
+        if (pawn.get_actor_location() - goal).length2d() <= 50.0:
+            break
+        yield from wait_for(world, 0.25)
+    goal_error = (pawn.get_actor_location() - goal).length2d()
+    require(goal_error <= 50.0 and move.is_moving_on_ground(),
+            f"The pawn did not walk the route to the crossing. Distance remaining: {goal_error:.1f} cm")
+    pc.stop_movement()
+
     results = {"keyboard_motion_cm": keyboard_cm, "gamepad_motion_cm": gamepad_cm,
                "jump_height_at_sample_cm": jump_cm, "follow_fov": follow_fov,
                "blend_fov": blend_fov, "fixed_fov": fixed_fov, "returned_fov": returned_fov,
-               "navigation_projection": str(navigation)}
+               "player_start_cm": [arrival.x, arrival.y, arrival.z],
+               "navigation_projection_cm": [projected_arrival.x, projected_arrival.y, projected_arrival.z],
+               "navigation_goal_cm": [goal.x, goal.y, goal.z],
+               "navigation_path_points": len(points), "navigation_path_length_cm": path.get_path_length(),
+               "navigation_walk_remaining_cm": goal_error}
     report = screenshot.with_name("ElderboomPIE.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(results, indent=2), encoding="utf-8")
     unreal.log(f"AB_ELDERBOOM_PIE_RESULTS {results}")
-    require(navigation is not None, "Navigation could not project the arrival point")
     unreal.log("AB_ELDERBOOM_PIE_OK")
 
 

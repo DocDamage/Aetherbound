@@ -10,3 +10,9 @@
 - The Development package initially hit a local Zen store startup loop. Rebuilt with file-backed cooking and IoStore packaging. The packaged terrain material was recompiled after correcting the Unreal node connection.
 - Rendered PIE measured motion for the keyboard and simulated gamepad, a jump and return to ground, and an intermediate FOV during the blend. The Recast build still produces zero active tiles. See the blocker entry.
 - Unreal AutomationTool completed the final Win64 Development package and the direct startup loaded the Elderboom map and its local game mode. Captured 480 frame samples on the RTX 3060. See the performance targets document.
+
+## Elderboom navigation fix, December 9, 2026
+
+- Recast had no geometry in its octree even though the imported ground supported collision traces. The World Builder now registers the imported meshes' physics triangles for navigation. Commissioning waits for Unreal's asynchronous map-load lock to clear before building and saving the tiles.
+- The saved level generated nine active tiles. In a fresh rendered PIE session the Player Start projected directly under its authored XY position. Recast returned a complete 350 cm path to the crossing, and path following brought the grounded pawn within 35 cm of the destination. Keyboard, simulated gamepad, jump, and camera checks also passed.
+- Rebuilt the Unreal 5.8.4 Win64 Development package and verified that launching it loads Elderboom with the local game mode.

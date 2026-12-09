@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import time
 import traceback
 import unreal
 
@@ -147,7 +148,6 @@ def configure_geometry(actors, assets, material):
             is_terrain = name.startswith("landscapecomponent")
             is_structure = any(token in name for token in ("wall", "door", "stairs", "step", "pavement", "floor", "gravestone"))
             affects_navigation = is_terrain or is_structure
-            unreal.WBLevelTools.set_component_navigation(component, affects_navigation)
             if affects_navigation:
                 mesh_path = mesh.get_path_name()
                 if mesh_path not in checked_nav_meshes:
@@ -161,6 +161,7 @@ def configure_geometry(actors, assets, material):
                     setup.set_editor_property("collision_trace_flag", collision)
                     assets.save_loaded_asset(mesh)
                 component.set_collision_profile_name("BlockAll")
+            unreal.WBLevelTools.set_component_navigation(component, affects_navigation)
             if is_terrain:
                 component.set_material(0, material)
                 terrain.append(component.get_world_location())
@@ -223,8 +224,17 @@ def run():
     bounds = find_or_spawn(actors, unreal.NavMeshBoundsVolume, "Elderboom Arrival Navigation", spawn)
     if not unreal.WBLevelTools.configure_navigation_volume(bounds, unreal.Vector(2600, 2600, 900)):
         raise RuntimeError("Could not configure a navigation brush")
+    # Async map loading locks navigation until the editor has ticked the new world.
+    deadline = time.monotonic() + 60
+    yield
+    while unreal.NavigationSystemV1.is_navigation_being_built_or_locked(world):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Navigation is still building or locked")
+        yield
     active_nav_tiles, arrival_on_navmesh = unreal.WBLevelTools.build_navigation_for_start(bounds, spawn)
     unreal.log(f"Elderboom navigation: {active_nav_tiles} active tiles, start projection {arrival_on_navmesh}")
+    if not active_nav_tiles or not arrival_on_navmesh:
+        raise RuntimeError("Elderboom navigation does not cover the player start")
     unreal.EditorLevelLibrary.set_level_viewport_camera_info(
         spawn + unreal.Vector(-880, 880, 990), unreal.Rotator(pitch=-45, yaw=-45))
     assets.save_directory(LOCAL, True, True)
@@ -242,9 +252,21 @@ def run():
     unreal.log(f"AB_ELDERBOOM_COMMISSION_OK {report}")
 
 
-try:
-    run()
-except Exception:
-    unreal.log_error(traceback.format_exc())
-finally:
+def tick(_delta):
+    # Saving the level can pump Slate while this callback is already running.
+    if operation.gi_running:
+        return
+    try:
+        next(operation)
+        return
+    except StopIteration:
+        pass
+    except Exception:
+        unreal.log_error(traceback.format_exc())
+    unreal.unregister_slate_post_tick_callback(handle)
     unreal.SystemLibrary.quit_editor()
+
+
+unreal.EditorPythonScripting.set_keep_python_script_alive(True)
+operation = run()
+handle = unreal.register_slate_post_tick_callback(tick)

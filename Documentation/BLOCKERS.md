@@ -6,4 +6,3 @@
 - Door Interaction System and jRPG Template are locally available Blueprint projects. Their authoring and runtime integration checks remain open.
 - The rest of the village needs an audited building roster, reciprocal entrances, furnished interiors and occlusion work. Regional travel, vertical traversal, environmental simulation and saved exploration state are later milestones.
 - A physical controller playthrough and a ThinkPad performance capture require access to those devices.
-- The editor Recast build reports zero active tiles inside the Elderboom arrival bounds. PIE cannot project the player start onto a navigation mesh. Collision and direct player movement were verified separately.

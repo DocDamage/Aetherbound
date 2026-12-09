@@ -6,7 +6,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "ScopedTransaction.h"
 
 #define LOCTEXT_NAMESPACE "AetherboundWorldBuilderNavigation"
@@ -40,11 +42,33 @@ bool UWBLevelTools::ConfigureNavigationVolume(ANavMeshBoundsVolume* Volume, FVec
 
 void UWBLevelTools::SetComponentNavigation(UStaticMeshComponent* Component, bool bRelevant)
 {
-    if (IsValid(Component) && Component->GetWorld() && !Component->GetWorld()->IsGameWorld()
-        && Component->CanEverAffectNavigation() != bRelevant)
+    if (!IsValid(Component) || !Component->GetWorld() || Component->GetWorld()->IsGameWorld())
     {
-        Component->Modify();
+        return;
+    }
+
+    const UBodySetup* Body = Component->GetBodySetup();
+    // Interchange meshes can have an empty custom nav collision cache and valid physics triangles.
+    const bool bUsePhysicsGeometry = bRelevant && Body && Body->CollisionTraceFlag == CTF_UseComplexAsSimple
+        && Component->HasCustomNavigableGeometry() == EHasCustomNavigableGeometry::Yes;
+    const bool bRelevanceChanged = Component->CanEverAffectNavigation() != bRelevant;
+    if (!bUsePhysicsGeometry && !bRelevanceChanged)
+    {
+        return;
+    }
+
+    Component->Modify();
+    if (bUsePhysicsGeometry)
+    {
+        Component->SetCustomNavigableGeometry(EHasCustomNavigableGeometry::No);
+    }
+    if (bRelevanceChanged)
+    {
         Component->SetCanEverAffectNavigation(bRelevant);
+    }
+    else
+    {
+        FNavigationSystem::UpdateComponentData(*Component);
     }
 }
 
@@ -72,8 +96,29 @@ int32 UWBLevelTools::BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVect
 
     Mesh->EnsureBuildCompletion();
     FNavLocation Projected;
-    bStartOnNavMesh = NavSystem->ProjectPointToNavigation(Start, Projected, FVector(250.0, 250.0, 400.0), Mesh);
+    bStartOnNavMesh = NavSystem->ProjectPointToNavigation(Start, Projected, FVector(60.0, 60.0, 160.0), Mesh);
+    if (bStartOnNavMesh)
+    {
+        Mesh->MarkPackageDirty();
+    }
     return Mesh->GetNumActiveTiles();
+}
+
+bool UWBLevelTools::ProjectNavigationPoint(UWorld* World, FVector Point, FVector Extent, FVector& Projected)
+{
+    UNavigationSystemV1* Navigation = World ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(World) : nullptr;
+    FNavLocation Location;
+    if (!Navigation || !Navigation->ProjectPointToNavigation(Point, Location, Extent))
+    {
+        return false;
+    }
+    Projected = Location.Location;
+    return true;
+}
+
+UNavigationPath* UWBLevelTools::FindNavigationPath(APawn* Pawn, FVector Start, FVector End)
+{
+    return IsValid(Pawn) ? UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, End, Pawn) : nullptr;
 }
 
 #undef LOCTEXT_NAMESPACE
