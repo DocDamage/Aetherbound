@@ -1,0 +1,438 @@
+{
+  "world": "/Game/Aetherbound/Characters/FuriousFive/UEDPIE_0_L_FuriousFiveReview.L_FuriousFiveReview",
+  "hand_and_garment_samples_per_second": 1600,
+  "whole_mesh_samples_per_second": 200,
+  "clips": {
+    "dragon-master": {
+      "Cartwheel": {
+        "length_seconds": 3.5199999809265137,
+        "live_playback_seconds": 0.4000000059604645,
+        "samples": 5633,
+        "hand_plants": 2,
+        "hand_minimum_cm": [
+          0.22491805255413055,
+          0.2119290679693222
+        ],
+        "plant_maximum_cm": [
+          0.253448486328125,
+          0.25410664081573486
+        ],
+        "hand_minimum_seconds": [
+          1.09375,
+          1.9812500476837158
+        ],
+        "plant_maximum_seconds": [
+          1.1549999713897705,
+          1.9424999952316284
+        ],
+        "garment_minimum_cm": 1.177996039390564,
+        "garment_minimum_seconds": 2.1387500762939453,
+        "mesh_minimum_cm": 0.2119290679693222,
+        "mesh_minimum_seconds": 1.9812500476837158,
+        "hips_travel_cm": 359.15533447265625,
+        "rig_height_cm": 237.10284461081503
+      },
+      "MacacoSide": {
+        "length_seconds": 3.2799999713897705,
+        "live_playback_seconds": 0.16794182360172272,
+        "samples": 5249,
+        "hand_plants": 3,
+        "hand_minimum_cm": [
+          0.055761054158210754,
+          0.1551036834716797
+        ],
+        "plant_maximum_cm": [
+          0.3051436245441437,
+          0.2550722658634186
+        ],
+        "hand_minimum_seconds": [
+          1.3418749570846558,
+          1.5068750381469727
+        ],
+        "plant_maximum_seconds": [
+          1.5074999332427979,
+          2.1575000286102295
+        ],
+        "garment_minimum_cm": 1.115389347076416,
+        "garment_minimum_seconds": 1.396875023841858,
+        "mesh_minimum_cm": 0.055761054158210754,
+        "mesh_minimum_seconds": 1.3418749570846558,
+        "hips_travel_cm": 203.3778076171875,
+        "rig_height_cm": 237.10284461081503
+      },
+      "AuToRole": {
+        "length_seconds": 4.0,
+        "live_playback_seconds": 0.16770391166210175,
+        "samples": 6401,
+        "hand_plants": 4,
+        "hand_minimum_cm": [
+          0.1257125586271286,
+          0.11727453768253326
+        ],
+        "plant_maximum_cm": [
+          0.2672019898891449,
+          0.492216557264328
+        ],
+        "hand_minimum_seconds": [
+          2.8137500286102295,
+          2.1006250381469727
+        ],
+        "plant_maximum_seconds": [
+          2.815000057220459,
+          2.101249933242798
+        ],
+        "garment_minimum_cm": 1.1816396713256836,
+        "garment_minimum_seconds": 2.546250104904175,
+        "mesh_minimum_cm": 0.11727453768253326,
+        "mesh_minimum_seconds": 2.1006250381469727,
+        "hips_travel_cm": 561.9877319335938,
+        "rig_height_cm": 237.10284461081503
+      }
+    },
+    "armed-turtle": {
+      "Cartwheel": {
+        "length_seconds": 3.5199999809265137,
+        "live_playback_seconds": 0.160678893327713,
+        "samples": 5633,
+        "hand_plants": 2,
+        "hand_minimum_cm": [
+          0.12402307987213135,
+          0.1430586576461792
+        ],
+        "plant_maximum_cm": [
+          0.26329946517944336,
+          0.2758057117462158
+        ],
+        "hand_minimum_seconds": [
+          1.2287499904632568,
+          1.9787499904632568
+        ],
+        "plant_maximum_seconds": [
+          1.2300000190734863,
+          1.9656250476837158
+        ],
+        "garment_minimum_cm": 1.1959474086761475,
+        "garment_minimum_seconds": 1.0149999856948853,
+        "mesh_minimum_cm": 0.12402307987213135,
+        "mesh_minimum_seconds": 1.2287499904632568,
+        "hips_travel_cm": 269.05841064453125,
+        "rig_height_cm": 179.6936492919922
+      },
+      "MacacoSide": {
+        "length_seconds": 3.2799999713897705,
+        "live_playback_seconds": 0.16610059142112732,
+        "samples": 5249,
+        "hand_plants": 3,
+        "hand_minimum_cm": [
+          0.09749746322631836,
+          0.151505708694458
+        ],
+        "plant_maximum_cm": [
+          0.6201766133308411,
+          0.31518280506134033
+        ],
+        "hand_minimum_seconds": [
+          1.2806249856948853,
+          1.0256249904632568
+        ],
+        "plant_maximum_seconds": [
+          1.28125,
+          1.075624942779541
+        ],
+        "garment_minimum_cm": 1.1189658641815186,
+        "garment_minimum_seconds": 1.234375,
+        "mesh_minimum_cm": 0.09749746322631836,
+        "mesh_minimum_seconds": 1.2806249856948853,
+        "hips_travel_cm": 182.85116577148438,
+        "rig_height_cm": 179.6936492919922
+      },
+      "AuToRole": {
+        "length_seconds": 4.0,
+        "live_playback_seconds": 0.1600732058286667,
+        "samples": 6401,
+        "hand_plants": 4,
+        "hand_minimum_cm": [
+          0.09747529029846191,
+          0.13150936365127563
+        ],
+        "plant_maximum_cm": [
+          0.47717785835266113,
+          0.25424548983573914
+        ],
+        "hand_minimum_seconds": [
+          2.4706249237060547,
+          3.463749885559082
+        ],
+        "plant_maximum_seconds": [
+          3.315624952316284,
+          2.867500066757202
+        ],
+        "garment_minimum_cm": 1.1812400817871094,
+        "garment_minimum_seconds": 2.276249885559082,
+        "mesh_minimum_cm": 0.09747529029846191,
+        "mesh_minimum_seconds": 2.4706249237060547,
+        "hips_travel_cm": 426.9499816894531,
+        "rig_height_cm": 179.6936492919922
+      }
+    },
+    "galan-monster": {
+      "Cartwheel": {
+        "length_seconds": 3.5199999809265137,
+        "live_playback_seconds": 0.16031961143016815,
+        "samples": 5633,
+        "hand_plants": 2,
+        "hand_minimum_cm": [
+          0.1955718994140625,
+          0.195068359375
+        ],
+        "plant_maximum_cm": [
+          0.25201416015625,
+          0.2548828125
+        ],
+        "hand_minimum_seconds": [
+          1.278749942779541,
+          1.8600000143051147
+        ],
+        "plant_maximum_seconds": [
+          1.1024999618530273,
+          1.912500023841858
+        ],
+        "garment_minimum_cm": 14.705500602722168,
+        "garment_minimum_seconds": 1.0575000047683716,
+        "mesh_minimum_cm": 0.195068359375,
+        "mesh_minimum_seconds": 1.8600000143051147,
+        "hips_travel_cm": 509.3142395019531,
+        "rig_height_cm": 357.5567656755427
+      },
+      "MacacoSide": {
+        "length_seconds": 3.2799999713897705,
+        "live_playback_seconds": 0.1606937050819397,
+        "samples": 5249,
+        "hand_plants": 3,
+        "hand_minimum_cm": [
+          0.1195220947265625,
+          0.1800079345703125
+        ],
+        "plant_maximum_cm": [
+          0.5131072998046875,
+          0.253692626953125
+        ],
+        "hand_minimum_seconds": [
+          1.3193750381469727,
+          2.2362499237060547
+        ],
+        "plant_maximum_seconds": [
+          1.318750023841858,
+          1.0012500286102295
+        ],
+        "garment_minimum_cm": 1.1788644790649414,
+        "garment_minimum_seconds": 1.4299999475479126,
+        "mesh_minimum_cm": 0.1195220947265625,
+        "mesh_minimum_seconds": 1.3193750381469727,
+        "hips_travel_cm": 297.012939453125,
+        "rig_height_cm": 357.5567656755427
+      },
+      "AuToRole": {
+        "length_seconds": 4.0,
+        "live_playback_seconds": 0.16737650334835052,
+        "samples": 6401,
+        "hand_plants": 4,
+        "hand_minimum_cm": [
+          0.1241607666015625,
+          0.191864013671875
+        ],
+        "plant_maximum_cm": [
+          0.2880706787109375,
+          0.2535552978515625
+        ],
+        "hand_minimum_seconds": [
+          2.4149999618530273,
+          3.5012500286102295
+        ],
+        "plant_maximum_seconds": [
+          2.674999952316284,
+          1.9950000047683716
+        ],
+        "garment_minimum_cm": 1.1393766403198242,
+        "garment_minimum_seconds": 2.7225000858306885,
+        "mesh_minimum_cm": 0.1241607666015625,
+        "mesh_minimum_seconds": 2.4149999618530273,
+        "hips_travel_cm": 797.3344116210938,
+        "rig_height_cm": 357.5567656755427
+      }
+    },
+    "panda": {
+      "Cartwheel": {
+        "length_seconds": 3.5199999809265137,
+        "live_playback_seconds": 0.16038371622562408,
+        "samples": 5633,
+        "hand_plants": 2,
+        "hand_minimum_cm": [
+          0.18988391757011414,
+          0.1912761926651001
+        ],
+        "plant_maximum_cm": [
+          0.2681964635848999,
+          0.25260472297668457
+        ],
+        "hand_minimum_seconds": [
+          1.6362500190734863,
+          1.9787499904632568
+        ],
+        "plant_maximum_seconds": [
+          1.091249942779541,
+          1.8174999952316284
+        ],
+        "garment_minimum_cm": 12.002488136291504,
+        "garment_minimum_seconds": 1.0668749809265137,
+        "mesh_minimum_cm": 0.18988391757011414,
+        "mesh_minimum_seconds": 1.6362500190734863,
+        "hips_travel_cm": 392.4251708984375,
+        "rig_height_cm": 251.57170030474668
+      },
+      "MacacoSide": {
+        "length_seconds": 3.2799999713897705,
+        "live_playback_seconds": 0.1683024913072586,
+        "samples": 5249,
+        "hand_plants": 3,
+        "hand_minimum_cm": [
+          0.19392341375350952,
+          0.1910133808851242
+        ],
+        "plant_maximum_cm": [
+          0.33741429448127747,
+          0.2602155804634094
+        ],
+        "hand_minimum_seconds": [
+          1.9837499856948853,
+          1.9837499856948853
+        ],
+        "plant_maximum_seconds": [
+          1.2468750476837158,
+          1.075624942779541
+        ],
+        "garment_minimum_cm": 1.1814355850219727,
+        "garment_minimum_seconds": 2.2149999141693115,
+        "mesh_minimum_cm": 0.1910133808851242,
+        "mesh_minimum_seconds": 1.9837499856948853,
+        "hips_travel_cm": 223.85104370117188,
+        "rig_height_cm": 251.57170030474668
+      },
+      "AuToRole": {
+        "length_seconds": 4.0,
+        "live_playback_seconds": 0.16825830936431885,
+        "samples": 6401,
+        "hand_plants": 4,
+        "hand_minimum_cm": [
+          0.1573789119720459,
+          0.11709451675415039
+        ],
+        "plant_maximum_cm": [
+          0.28298163414001465,
+          0.26340389251708984
+        ],
+        "hand_minimum_seconds": [
+          2.471250057220459,
+          3.453749895095825
+        ],
+        "plant_maximum_seconds": [
+          3.315624952316284,
+          3.0924999713897705
+        ],
+        "garment_minimum_cm": 8.707304954528809,
+        "garment_minimum_seconds": 2.302500009536743,
+        "mesh_minimum_cm": 0.11709451675415039,
+        "mesh_minimum_seconds": 3.453749895095825,
+        "hips_travel_cm": 614.59033203125,
+        "rig_height_cm": 251.57170030474668
+      }
+    },
+    "god-being": {
+      "Cartwheel": {
+        "length_seconds": 3.5199999809265137,
+        "live_playback_seconds": 0.1676596999168396,
+        "samples": 5633,
+        "hand_plants": 2,
+        "hand_minimum_cm": [
+          0.1979827880859375,
+          0.1980743408203125
+        ],
+        "plant_maximum_cm": [
+          0.2509765625,
+          0.2519073486328125
+        ],
+        "hand_minimum_seconds": [
+          1.6612499952316284,
+          1.8462499380111694
+        ],
+        "plant_maximum_seconds": [
+          1.3875000476837158,
+          1.9550000429153442
+        ],
+        "garment_minimum_cm": 1.1846531629562378,
+        "garment_minimum_seconds": 0.8650000095367432,
+        "mesh_minimum_cm": 0.1979827880859375,
+        "mesh_minimum_seconds": 1.6612499952316284,
+        "hips_travel_cm": 301.9889221191406,
+        "rig_height_cm": 223.5333251953125
+      },
+      "MacacoSide": {
+        "length_seconds": 3.2799999713897705,
+        "live_playback_seconds": 0.1680906116962433,
+        "samples": 5249,
+        "hand_plants": 3,
+        "hand_minimum_cm": [
+          0.0811614990234375,
+          0.1821746826171875
+        ],
+        "plant_maximum_cm": [
+          0.251922607421875,
+          0.2519989013671875
+        ],
+        "hand_minimum_seconds": [
+          1.296875,
+          1.0481250286102295
+        ],
+        "plant_maximum_seconds": [
+          1.5199999809265137,
+          1.6024999618530273
+        ],
+        "garment_minimum_cm": 1.1319942474365234,
+        "garment_minimum_seconds": 1.2237499952316284,
+        "mesh_minimum_cm": 0.0811614990234375,
+        "mesh_minimum_seconds": 1.296875,
+        "hips_travel_cm": 174.15509033203125,
+        "rig_height_cm": 223.5333251953125
+      },
+      "AuToRole": {
+        "length_seconds": 4.0,
+        "live_playback_seconds": 0.16732420027256012,
+        "samples": 6401,
+        "hand_plants": 4,
+        "hand_minimum_cm": [
+          0.14495849609375,
+          0.04974365234375
+        ],
+        "plant_maximum_cm": [
+          0.252655029296875,
+          0.252044677734375
+        ],
+        "hand_minimum_seconds": [
+          2.5562500953674316,
+          3.6731250286102295
+        ],
+        "plant_maximum_seconds": [
+          3.2925000190734863,
+          2.0999999046325684
+        ],
+        "garment_minimum_cm": 1.15875244140625,
+        "garment_minimum_seconds": 1.221250057220459,
+        "mesh_minimum_cm": 0.04974365234375,
+        "mesh_minimum_seconds": 3.6731250286102295,
+        "hips_travel_cm": 472.5356750488281,
+        "rig_height_cm": 223.5333251953125
+      }
+    }
+  },
+  "failures": []
+}
