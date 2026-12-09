@@ -32,6 +32,9 @@ const AABCameraZone* AABCameraManager::FindCameraZone(const APawn& Pawn) const
 FVector AABCameraManager::ResolveCollision(const APawn& Pawn, const FVector& Focus, const FVector& Desired) const
 {
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AetherboundCamera), true, &Pawn);
+    TArray<UPrimitiveComponent*> FloorCutaways;
+    ABCameraOcclusion::CollectFloorCutaways(Pawn, FloorCutaways);
+    Query.AddIgnoredComponents(FloorCutaways);
     FHitResult Hit;
     const FCollisionShape Shape = FCollisionShape::MakeSphere(14.0f);
     while (GetWorld()->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity, ECC_Camera, Shape, Query))

@@ -22,3 +22,10 @@
 - Identified 108 wall pieces and 19 roof pieces in the commissioned arrival level. Several imported roof panels have wall mesh names and were identified from their assigned roof materials. Collision responses for the camera trace are saved on the level instances, including gables that inherited their mesh asset profiles.
 - The player view hides occluding primitives along the pawn silhouette. PIE confirmed that both the front wall and roof clear the player head and torso, restore on return to the arrival, and retain their collision and world visibility. The navigation, input, jump and camera regression checks also passed.
 - Rebuilt the editor and Win64 Development package. The packaged executable loaded the commissioned Elderboom level.
+
+## Elderboom floor visibility, December 9, 2026
+
+- The arrival import lacked a walkable upper floor. Commissioned the two-level Watch Loft with owned Hearthvale meshes, a continuous stair route, and local navigation. The level has 15 active Recast tiles after commissioning.
+- The loft's floor visibility volume hides geometry above the player's feet in the local view. The camera sweep uses the same cutaway while the deck and stairs retain physical collision.
+- Rendered PIE walked under the deck, climbed 300 cm, descended, and exited the footprint. It verified clear sightlines below, restoration upstairs and outside, and retained collision. The input, jump, camera, wall, roof, and arrival navigation checks also passed.
+- Rebuilt the UE 5.8.4 Win64 Development package and verified startup into Elderboom with its local game mode.

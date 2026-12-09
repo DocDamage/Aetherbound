@@ -1,4 +1,5 @@
 #include "ABCameraOcclusion.h"
+#include "ABFloorVisibilityVolume.h"
 
 #include "CollisionQueryParams.h"
 #include "Components/PrimitiveComponent.h"
@@ -22,9 +23,26 @@ bool ABCameraOcclusion::CanHide(const UPrimitiveComponent* Component)
         && (Component->ComponentHasTag(WallTag) || Component->ComponentHasTag(RoofTag));
 }
 
+void ABCameraOcclusion::CollectFloorCutaways(const APawn& Pawn, TArray<UPrimitiveComponent*>& OutComponents)
+{
+    TArray<AActor*> Overlaps;
+    Pawn.GetOverlappingActors(Overlaps, AABFloorVisibilityVolume::StaticClass());
+    for (AActor* Actor : Overlaps)
+    {
+        CastChecked<AABFloorVisibilityVolume>(Actor)->CollectUpperFloorComponents(Pawn, OutComponents);
+    }
+}
+
 void ABCameraOcclusion::CollectHiddenPrimitives(const APawn& Pawn, const FVector& ViewLocation,
     TSet<FPrimitiveComponentId>& HiddenComponents)
 {
+    TArray<UPrimitiveComponent*> FloorCutaways;
+    CollectFloorCutaways(Pawn, FloorCutaways);
+    for (const UPrimitiveComponent* Component : FloorCutaways)
+    {
+        HiddenComponents.Add(Component->GetPrimitiveSceneId());
+    }
+
     const FVector Center = Pawn.GetActorLocation();
     float Radius = 0.0f;
     float HalfHeight = 0.0f;

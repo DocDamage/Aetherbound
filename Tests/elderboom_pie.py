@@ -94,6 +94,96 @@ def verify_occlusion(world, pc, pawn, camera, move, start, output_dir):
     return verified
 
 
+def walk_to(pawn, x, y):
+    deadline = time.monotonic() + 12
+    goal = unreal.Vector(x, y, 0)
+    while time.monotonic() < deadline:
+        location = pawn.get_actor_location()
+        delta = goal - unreal.Vector(location.x, location.y, 0)
+        distance = delta.length()
+        if distance <= 18:
+            return
+        pawn.add_movement_input(delta / distance, 1.0, False)
+        yield
+    raise AssertionError(f"The loft route stalled walking to ({x}, {y}) from {pawn.get_actor_location()}")
+
+
+def verify_floor_visibility(world, pc, pawn, camera, move, output_dir):
+    zone_type = unreal.load_class(None, "/Script/Aetherbound.ABFloorVisibilityVolume")
+    zones = unreal.GameplayStatics.get_all_actors_of_class(world, zone_type)
+    require(len(zones) == 1, f"Expected one authored loft volume, found {len(zones)}")
+    floors = zones[0].get_editor_property("floors")
+    upper_actors = list(floors[0].get_editor_property("geometry"))
+    upper_components = [actor.static_mesh_component for actor in upper_actors]
+    decks = [actor for actor in upper_actors if "Upper Deck" in actor.get_actor_label()]
+    require(len(decks) == 2, "Expected two walkable upper deck tiles")
+    initial_collision = [component.get_collision_enabled() for component in upper_components]
+    initial_hidden = [component.get_editor_property("hidden_in_game") for component in upper_components]
+
+    require(pawn.set_actor_location(unreal.Vector(3840, 3190, 221), False, True),
+            "Could not reach the loft approach")
+    yield from wait_for(world, 1.0)
+    require(not any(pc.is_component_hidden_from_camera(piece) for piece in upper_components),
+            "Upper geometry was hidden outside the loft")
+
+    yield from walk_to(pawn, 3100, 3190)
+    yield from wait_for(world, 1.2)
+    lower_z = pawn.get_actor_location().z
+    require(move.is_moving_on_ground() and 185 < lower_z < 220, f"Invalid ground deck height: {lower_z:.1f} cm")
+    require(all(pc.is_component_hidden_from_camera(piece) for piece in upper_components),
+            "Upper geometry remained visible from the ground deck")
+    require(not pc.is_component_hidden_from_camera(pawn.get_editor_property("mesh")), "The player mesh is hidden")
+
+    view = camera.get_camera_location()
+    occluding_deck = False
+    non_deck_pieces = [actor for actor in upper_actors if actor not in decks]
+    for height in (28, 68):
+        point = pawn.get_actor_location() + unreal.Vector(0, 0, height)
+        hit = unreal.SystemLibrary.line_trace_single(world, view, point, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                    True, [pawn, *non_deck_pieces], unreal.DrawDebugTrace.NONE, True)
+        occluding_deck |= bool(hit and hit.to_tuple()[9] in decks)
+        hit = unreal.SystemLibrary.line_trace_single(world, view, point, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                    True, [pawn, *upper_actors], unreal.DrawDebugTrace.NONE, True)
+        if hit:
+            obstruction = hit.to_tuple()[9].get_actor_label()
+            raise AssertionError(f"{obstruction} still obstructed the lower floor view at body height {height}")
+    require(occluding_deck, "The upper deck did not cross the head or torso sightline")
+    lower_shot = output_dir / "ElderboomLoftLower.png"
+    control(world, pc, f'HighResShot 1280x720 filename="{lower_shot.as_posix()}"')
+    yield from wait_for(world, 1.0)
+
+    yield from walk_to(pawn, 3660, 3190)
+    yield from walk_to(pawn, 3660, 3025)
+    yield from walk_to(pawn, 3040, 3025)
+    yield from wait_for(world, 1.2)
+    upper_z = pawn.get_actor_location().z
+    require(move.is_moving_on_ground() and 475 < upper_z < 520, f"The stairs did not reach the upper deck: {upper_z:.1f} cm")
+    require(not any(pc.is_component_hidden_from_camera(piece) for piece in upper_components),
+            "The upper floor did not restore after climbing the stairs")
+    upper_shot = output_dir / "ElderboomLoftUpper.png"
+    control(world, pc, f'HighResShot 1280x720 filename="{upper_shot.as_posix()}"')
+    yield from wait_for(world, 1.0)
+
+    yield from walk_to(pawn, 3660, 3025)
+    yield from wait_for(world, 0.5)
+    require(abs(pawn.get_actor_location().z - lower_z) < 20, "The stairs did not return to the ground deck")
+    require(all(pc.is_component_hidden_from_camera(piece) for piece in upper_components),
+            "The upper floor did not hide again after descending the stairs")
+
+    yield from walk_to(pawn, 3850, 3025)
+    yield from wait_for(world, 1.0)
+    require(not any(pc.is_component_hidden_from_camera(piece) for piece in upper_components),
+            "The upper floor did not restore after leaving the loft")
+    require([component.get_collision_enabled() for component in upper_components] == initial_collision
+            and [component.get_editor_property("hidden_in_game") for component in upper_components] == initial_hidden,
+            "The floor visibility pass changed collision or shared hidden state")
+
+    return {"upper_floor_pieces": len(upper_components), "floor_rise_cm": upper_z - lower_z,
+            "clear_head_and_torso_below": True, "restored_on_upper_floor": True,
+            "hidden_again_after_descending": True, "restored_after_leaving": True,
+            "unchanged_collision": True, "captures": [lower_shot.name, upper_shot.name]}
+
+
 def play():
     deadline = time.monotonic() + 100.0
     world = None
@@ -192,6 +282,7 @@ def play():
             f"The pawn did not walk the route to the crossing. Distance remaining: {goal_error:.1f} cm")
     pc.stop_movement()
     occlusion = yield from verify_occlusion(world, pc, pawn, camera, move, start, screenshot.parent)
+    floor_visibility = yield from verify_floor_visibility(world, pc, pawn, camera, move, screenshot.parent)
 
     results = {"keyboard_motion_cm": keyboard_cm, "gamepad_motion_cm": gamepad_cm,
                "jump_height_at_sample_cm": jump_cm, "follow_fov": follow_fov,
@@ -200,7 +291,8 @@ def play():
                "navigation_projection_cm": [projected_arrival.x, projected_arrival.y, projected_arrival.z],
                "navigation_goal_cm": [goal.x, goal.y, goal.z],
                "navigation_path_points": len(points), "navigation_path_length_cm": path.get_path_length(),
-               "navigation_walk_remaining_cm": goal_error, "camera_occlusion": occlusion}
+               "navigation_walk_remaining_cm": goal_error, "camera_occlusion": occlusion,
+               "floor_visibility": floor_visibility}
     report = screenshot.with_name("ElderboomPIE.json")
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(json.dumps(results, indent=2), encoding="utf-8")

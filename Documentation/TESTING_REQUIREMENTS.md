@@ -7,6 +7,7 @@
 | Exploration | Grounded spawn, keyboard and gamepad movement, jump and return to ground |
 | Camera | View-target blend in and out, consistent input across the blend and sightline under obstruction |
 | Cutaway visibility | Real Elderboom wall and roof pieces leave the local view when they block the pawn. Check the player head and torso sightlines, the restored pieces after returning to the arrival, and unchanged collision. |
+| Floor visibility | Walk under the loft and check the upper deck cutaway. Climb to verify the deck restores, descend to verify it hides again, and leave the footprint to verify restoration. |
 | Navigation | PIE projection at Player Start, a complete path to the crossing, and a grounded pawn reaching the goal via Unreal path following |
 | Interiors | Every registered building has a furnished interior, usable entry and exit and stable ID |
 | Travel and persistence | Reciprocal transition routes, spawn, world time and discovery state across travel and restart |
