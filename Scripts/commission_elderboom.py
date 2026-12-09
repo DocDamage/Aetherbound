@@ -8,6 +8,7 @@ import unreal
 
 
 MAP = "/Game/Aetherbound/World/Eldervale/Elderboom/L_Elderboom"
+TOWN = f"{MAP}TownExterior"
 LOCAL = "/Game/Aetherbound/Local"
 MANNEQUIN = "/Game/Characters/UE5_Mannequins/Meshes/SKM_Manny.SKM_Manny"
 
@@ -131,20 +132,31 @@ def find_spawn(world, center):
     raise RuntimeError(f"No walkable patch found near {center}")
 
 
-def configure_camera_occluder(component, mesh_name):
+def configure_camera_occluder(component, mesh_name, *, town=False):
     wall_tag = "AB.Occlusion.Wall"
     roof_tag = "AB.Occlusion.Roof"
+    vegetation_tag = "AB.Occlusion.Vegetation"
+    prop_tag = "AB.Occlusion.Prop"
     tags = [str(tag) for tag in component.component_tags]
-    original = [tag for tag in tags if tag in (wall_tag, roof_tag)]
+    original = [tag for tag in tags if tag in (wall_tag, roof_tag, vegetation_tag, prop_tag)]
     kind = None
-    if "AB.Occlusion.KeepVisible" not in tags and any(
-        part in mesh_name for part in ("wall", "roof", "gable")
-    ):
-        materials = [material.get_name().lower() for material in component.get_materials() if material]
-        if not any("water" in material for material in materials):
-            # The export names some roof panels Wall_400x200. Their tiles and slate identify them.
-            is_roof = "roof" in mesh_name or (materials and all("roof" in material for material in materials))
-            kind = roof_tag if is_roof else wall_tag
+    source_label = component.get_owner().get_actor_label().casefold()
+    is_gable = town and (source_label.startswith(("çatı", "cati")) or mesh_name == "extrude_77c74db9")
+    structure_names = ("wall", "roof", "gable")
+    if town:
+        structure_names += ("worn_wooden_beam", "duvar")
+    if "AB.Occlusion.KeepVisible" not in tags:
+        if town and mesh_name.startswith("sm_blackalder"):
+            kind = vegetation_tag
+        elif town and mesh_name.startswith(("s_round_hay_bale", "s_wooden_bollard")):
+            kind = prop_tag
+        elif is_gable or any(part in mesh_name for part in structure_names):
+            materials = [material.get_name().lower() for material in component.get_materials() if material]
+            if not any("water" in material for material in materials):
+                # The export names some roof panels Wall_400x200. Their tiles and slate identify them.
+                is_roof = (is_gable or "roof" in mesh_name
+                           or (materials and all("roof" in material for material in materials)))
+                kind = roof_tag if is_roof else wall_tag
     if not kind and not original:
         return None
 
@@ -155,13 +167,14 @@ def configure_camera_occluder(component, mesh_name):
     return kind
 
 
-def configure_geometry(actors, assets, material):
+def configure_geometry(actors, assets, material, *, town=False):
     terrain = []
     architecture = []
     meshes = set()
     missing_slots = 0
     checked_nav_meshes = set()
     camera_occluders = {}
+    terrain_bounds = []
     for actor in actors.get_all_level_actors():
         for component in actor.get_components_by_class(unreal.StaticMeshComponent):
             mesh = component.get_editor_property("static_mesh")
@@ -171,7 +184,13 @@ def configure_geometry(actors, assets, material):
             meshes.add(mesh.get_path_name())
             missing_slots += sum(not component.get_material(slot) for slot in range(component.get_num_materials()))
             is_terrain = name.startswith("landscapecomponent")
-            is_structure = any(token in name for token in ("wall", "door", "stairs", "step", "pavement", "floor", "gravestone"))
+            structural_names = ("wall", "door", "stairs", "step", "pavement", "floor", "gravestone")
+            if town:
+                structural_names += ("fence", "gable", "duvar")
+            is_structure = any(token in name for token in structural_names)
+            if town and is_structure:
+                is_structure = not any("water" in material.get_name().lower()
+                                       for material in component.get_materials() if material)
             affects_navigation = is_terrain or is_structure
             if affects_navigation:
                 mesh_path = mesh.get_path_name()
@@ -186,19 +205,24 @@ def configure_geometry(actors, assets, material):
                     setup.set_editor_property("collision_trace_flag", collision)
                     assets.save_loaded_asset(mesh)
                 component.set_collision_profile_name("BlockAll")
+            if town and name.startswith(("s_grass_clumps", "flower_", "sm_vmcobd0ja_varc")):
+                component.set_editor_property("cast_shadow", False)
             unreal.WBLevelTools.set_component_navigation(component, affects_navigation)
-            occluder = configure_camera_occluder(component, name)
+            occluder = configure_camera_occluder(component, name, town=town)
             if occluder:
                 camera_occluders[occluder] = camera_occluders.get(occluder, 0) + 1
             if is_terrain:
                 component.set_material(0, material)
                 terrain.append(component.get_world_location())
+                if town:
+                    center, extent, _ = unreal.SystemLibrary.get_component_bounds(component)
+                    terrain_bounds.extend((center - extent, center + extent))
             if is_structure:
                 architecture.append(component.get_world_location())
     if not terrain or not architecture:
         raise RuntimeError("Imported scene has no terrain or structural meshes")
     center = sum(architecture, unreal.Vector(0, 0, 0)) / len(architecture)
-    return center, len(terrain), len(meshes), missing_slots, camera_occluders
+    return center, len(terrain), len(meshes), missing_slots, camera_occluders, terrain_bounds
 
 
 def find_or_spawn(actors, kind, label, at, rotation=None):
@@ -212,7 +236,17 @@ def find_or_spawn(actors, kind, label, at, rotation=None):
     return actor
 
 
-def run():
+def wait_for_navigation(world):
+    # Async map loading locks navigation until the editor has ticked the new world.
+    deadline = time.monotonic() + 90
+    yield
+    while unreal.NavigationSystemV1.is_navigation_being_built_or_locked(world):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Navigation is still building or locked")
+        yield
+
+
+def run_arrival():
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     worlds = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
     assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -223,7 +257,7 @@ def run():
     configure_game_mode(assets, world)
 
     material = make_ground_material(assets)
-    center, tiles, mesh_count, missing_slots, occluders = configure_geometry(actors, assets, material)
+    center, tiles, mesh_count, missing_slots, occluders, _ = configure_geometry(actors, assets, material)
     spawn = find_spawn(world, center)
     player_start = find_or_spawn(actors, unreal.PlayerStart, "Elderboom Arrival", spawn)
     player_start.set_actor_location(spawn, False, True)
@@ -252,13 +286,7 @@ def run():
     bounds = find_or_spawn(actors, unreal.NavMeshBoundsVolume, "Elderboom Arrival Navigation", spawn)
     if not unreal.WBLevelTools.configure_navigation_volume(bounds, unreal.Vector(2600, 2600, 900)):
         raise RuntimeError("Could not configure a navigation brush")
-    # Async map loading locks navigation until the editor has ticked the new world.
-    deadline = time.monotonic() + 60
-    yield
-    while unreal.NavigationSystemV1.is_navigation_being_built_or_locked(world):
-        if time.monotonic() >= deadline:
-            raise RuntimeError("Navigation is still building or locked")
-        yield
+    yield from wait_for_navigation(world)
     active_nav_tiles, arrival_on_navmesh = unreal.WBLevelTools.build_navigation_for_start(bounds, spawn)
     unreal.log(f"Elderboom navigation: {active_nav_tiles} active tiles, start projection {arrival_on_navmesh}")
     if not active_nav_tiles or not arrival_on_navmesh:
@@ -281,6 +309,70 @@ def run():
     unreal.log(f"AB_ELDERBOOM_COMMISSION_OK {report}")
 
 
+def run_town():
+    levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    worlds = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if not levels.load_level(TOWN):
+        raise RuntimeError(f"Could not open {TOWN}")
+
+    material = make_ground_material(assets)
+    _, tiles, mesh_count, missing_slots, occluders, terrain = configure_geometry(actors, assets, material, town=True)
+    exterior_actors = len(actors.get_all_level_actors())
+    if not levels.save_current_level():
+        raise RuntimeError("Could not save commissioned town geometry")
+    if not levels.load_level(MAP):
+        raise RuntimeError(f"Could not open {MAP}")
+    world = worlds.get_editor_world()
+    streaming = unreal.GameplayStatics.get_streaming_level(world, TOWN)
+    if not streaming:
+        streaming = unreal.EditorLevelUtils.add_level_to_world(world, TOWN, unreal.LevelStreamingAlwaysLoaded)
+    if not streaming:
+        raise RuntimeError("Could not mount the town exterior in the arrival level")
+
+    loaded_actors = actors.get_all_level_actors()
+    arrival_actors = {actor.get_actor_label(): actor for actor in loaded_actors}
+    player_start = arrival_actors["Elderboom Arrival"]
+    sun = arrival_actors["Elderboom Sun"].get_editor_property("light_component")
+    sun.set_editor_property("dynamic_shadow_distance_movable_light", 4800.0)
+    sun.set_editor_property("dynamic_shadow_cascades", 3)
+    arrival_actors["Elderboom Crossing Camera"].configure_pawn_overlap()
+    for actor in loaded_actors:
+        for component in actor.get_components_by_class(unreal.StaticMeshComponent):
+            mesh = component.get_editor_property("static_mesh")
+            if mesh and mesh.get_path_name().startswith("/Game/ElderBoomHollow/"):
+                name = mesh.get_name().casefold()
+                configure_camera_occluder(component, name, town=True)
+                if name.startswith(("s_grass_clumps", "flower_", "sm_vmcobd0ja_varc")):
+                    component.set_editor_property("cast_shadow", False)
+    low = unreal.Vector(min(point.x for point in terrain), min(point.y for point in terrain),
+                        min(point.z for point in terrain))
+    high = unreal.Vector(max(point.x for point in terrain), max(point.y for point in terrain),
+                         max(point.z for point in terrain))
+    center = (low + high) / 2
+    volume = find_or_spawn(actors, unreal.NavMeshBoundsVolume, "Elderboom Town Navigation", center)
+    volume.set_actor_location(center, False, True)
+    if not unreal.WBLevelTools.configure_navigation_volume(volume, high - low + unreal.Vector(0, 0, 700)):
+        raise RuntimeError("Could not configure town navigation bounds")
+
+    yield from wait_for_navigation(world)
+    count, projected = unreal.WBLevelTools.build_navigation_for_start(volume, player_start.get_actor_location())
+    if not projected or count <= 15:
+        raise RuntimeError(f"The town did not extend arrival navigation ({count} tiles)")
+    if not levels.save_all_dirty_levels():
+        raise RuntimeError("Could not save the connected Elderboom map")
+
+    report = {"map": MAP, "exterior": TOWN, "exterior_actors": exterior_actors, "exterior_terrain_tiles": tiles,
+              "exterior_distinct_meshes": mesh_count, "exterior_unassigned_material_slots": missing_slots,
+              "active_nav_tiles": count, "arrival_on_navmesh": projected, "exterior_camera_occluders": occluders,
+              "exterior_terrain_bounds_cm": [[low.x, low.y, low.z], [high.x, high.y, high.z]]}
+    path = Path(unreal.Paths.project_saved_dir()) / "FabImport" / "ElderboomTownCommission.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    unreal.log(f"AB_ELDERBOOM_TOWN_COMMISSION_OK {report}")
+
+
 def tick(_delta):
     # Saving the level can pump Slate while this callback is already running.
     if operation.gi_running:
@@ -297,5 +389,5 @@ def tick(_delta):
 
 
 unreal.EditorPythonScripting.set_keep_python_script_alive(True)
-operation = run()
+operation = run_town() if os.environ.get("AB_ELDERBOOM_COMMISSION") == "town" else run_arrival()
 handle = unreal.register_slate_post_tick_callback(tick)

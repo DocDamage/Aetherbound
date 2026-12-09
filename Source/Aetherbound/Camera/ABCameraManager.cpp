@@ -12,6 +12,12 @@ AABCameraManager::AABCameraManager()
     ViewPitchMax = 0.0f;
 }
 
+void AABCameraManager::ResetFraming()
+{
+    FramedPawn.Reset();
+    SetGameCameraCutThisFrame();
+}
+
 const AABCameraZone* AABCameraManager::FindCameraZone(const APawn& Pawn) const
 {
     TArray<AActor*> Overlaps;

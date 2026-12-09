@@ -1,6 +1,6 @@
 # Handoff
 
-Open the local `Aetherbound.uproject` with Unreal Engine 5.8.4. On the initial machine the engine is under `C:/Program Files/UE_5.8`. The local `Config/UserEngine.ini` opens the Elderboom arrival map and specifies it as the default game map. In the editor, use **Tools → Aetherbound World Builder → Play open level** or press Play. Move with the left stick, WASD or arrows. Jump with the south button or Space.
+Open the local `Aetherbound.uproject` with Unreal Engine 5.8.4. On the initial machine the engine is under `C:/Program Files/UE_5.8`. The local `Config/UserEngine.ini` opens the Elderboom map and specifies it as the default game map. In the editor, use **Tools → Aetherbound World Builder → Play open level** or press Play. Move with the left stick, WASD or arrows. Jump with the south button or Space. Use E or the west face button at building entrances, exit doors and interior lamps.
 
 The GitHub repository is public. A clean clone opens with the UE default template world. Restore the licensed local content, the private Fab export and the local startup config from the asset snapshot before trying the local Elderboom map. Leave runtime marketplace plugins disabled until their packaging checks are complete.
 
@@ -14,11 +14,19 @@ Use `Scripts/prepare_elderboom.py` with the local listing GLB and a new file und
 
 Copy `Characters/UE5_Mannequins` and `Characters/UEFN_Mannequin/Meshes/Character_LodSettings.uasset` into their matching project Content paths from the installed Game Animation Sample. Set `AB_ELDERBOOM_GROUND_TEXTURES` to a JSON object with local `BaseColor` and `Roughness` paths from Gravel Road. Run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py` to build the local test map configuration.
 
-To rebuild navigation on an existing local copy of the arrival level, rerun `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py`. The level is saved once Recast can project the Player Start. Run `Scripts/Run-EditorPython.ps1 -Script Tests/elderboom_pie.py -Render` to verify the path from that start to the crossing.
+To rebuild navigation on the initial arrival-only level, rerun `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py`. Use town mode for the connected exterior. The level is saved once Recast can project the Player Start. Run `Scripts/Run-EditorPython.ps1 -Script Tests/elderboom_pie.py -Render` to verify the path from that start to the crossing.
 
 The commissioning pass also assigns the wall and roof cutaway tags on the local level. Apply `AB.Occlusion.KeepVisible` to a component before commissioning to keep a particular mesh visible. The rendered PIE test checks both cutaways and captures their views in `Saved/FabImport`.
 
 The Watch Loft uses owned Hearthvale meshes. Restore the pack's `Hearthvale/Meshes`, `Hearthvale/Material` and `Hearthvale/Textures` folders at the same paths under project Content, then run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom_loft.py`. The script authors the loft and regenerates its local navigation. Existing level users can edit the Watch Loft Visibility actor's footprint, surface heights and per-floor geometry in the Details panel.
+
+## Replaying the full town
+
+1. Generate the second GLB with `Scripts/prepare_elderboom.py <source.glb> <town.glb> --outside-arrival --vegetation-texture-size 512`. Pillow supplies the vegetation texture resampling. Run `Scripts/audit_elderboom_source.py <source.glb> Saved/FabImport/ElderboomSourceInventory.json` to inventory the terrain, roof footprints and door candidates.
+2. Set `AB_ELDERBOOM_GLB` to the new town GLB, set `AB_ELDERBOOM_IMPORT=town` and run `Scripts/Run-EditorPython.ps1 -Script Scripts/import_elderboom.py` with a fresh town asset and level destination. The importer batches the grass and flowers into spatial instances.
+3. Set `AB_ELDERBOOM_COMMISSION=town` and run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom.py`. This saves the exterior as an always-loaded sublevel of the existing arrival and builds town-wide navigation.
+4. Restore the owned Fantasy Alchemist House props and dependencies at `/Game/Alchemy_Hut` from the private asset snapshot. Run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom_interiors.py`, then run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_elderboom_buildings.py`. The latter writes the local entrance manifest to `Saved/FabImport/ElderboomBuildingManifest.json`.
+5. Run the source audit with `--manifest Saved/FabImport/ElderboomBuildingManifest.json` to confirm the roster covers every source footprint. Run `Scripts/Run-EditorPython.ps1 -Script Tests/elderboom_town_pie.py -Render`. Set `AB_ELDERBOOM_VERIFY_BUILDING_SAVES=1` for a second PIE run that reloads visit and lamp state.
 
 Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`.
 

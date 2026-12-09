@@ -19,6 +19,9 @@ public:
     const FABCameraSettings& GetSettings() const;
     const UCameraComponent& GetFixedCamera() const { return *FixedCamera; }
 
+    UFUNCTION(BlueprintCallable, Category = "Camera")
+    void ConfigurePawnOverlap();
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera")
     FName ZoneId;
 

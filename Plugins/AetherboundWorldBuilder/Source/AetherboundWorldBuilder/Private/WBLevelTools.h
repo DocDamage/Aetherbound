@@ -6,6 +6,7 @@
 
 class ANavMeshBoundsVolume;
 class APawn;
+class ULevel;
 class UNavigationPath;
 class UStaticMeshComponent;
 
@@ -24,6 +25,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Camera")
     static void SetCameraOcclusionTrace(UStaticMeshComponent* Component, bool bOccluder);
 
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Level")
+    static int32 CompactGroundCover(ULevel* Level);
+
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Navigation")
     static int32 BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVector Start, bool& bStartOnNavMesh);
 
@@ -31,5 +35,5 @@ public:
     static bool ProjectNavigationPoint(UWorld* World, FVector Point, FVector Extent, FVector& Projected);
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Navigation")
-    static UNavigationPath* FindNavigationPath(APawn* Pawn, FVector Start, FVector End);
+    static UNavigationPath* FindNavigationPath(UObject* WorldContext, FVector Start, FVector End);
 };

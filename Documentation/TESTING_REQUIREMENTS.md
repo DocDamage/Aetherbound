@@ -10,6 +10,7 @@
 | Floor visibility | Walk under the loft and check the upper deck cutaway. Climb to verify the deck restores, descend to verify it hides again, and leave the footprint to verify restoration. |
 | Navigation | PIE projection at Player Start, a complete path to the crossing, and a grounded pawn reaching the goal via Unreal path following |
 | Interiors | Every registered building has a furnished interior, usable entry and exit and stable ID |
+| Elderboom town | Verify all 64 terrain tiles and the complete source footprint roster. Follow a town-wide Recast route in rendered PIE. Check framing and clear head and torso sightlines at every approach and return. Enter and exit each building with simulated keyboard or gamepad input. Restart PIE and verify visit state and independent lamp states in rooms that share a template. |
 | Travel and persistence | Reciprocal transition routes, spawn, world time and discovery state across travel and restart |
 | Environment and performance | Day/night and weather, run notes and measured results on both target machines |
 | Tools | Registry query, safe scan, playtest launch and dry run or undo for future mutating tools |

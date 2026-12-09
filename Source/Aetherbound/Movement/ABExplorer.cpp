@@ -1,4 +1,5 @@
 #include "ABExplorer.h"
+#include "../Core/ABPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
@@ -29,6 +30,7 @@ void AABExplorer::BuildInputMapping()
     MoveAction = NewObject<UInputAction>(this);
     MoveAction->ValueType = EInputActionValueType::Axis2D;
     JumpAction = NewObject<UInputAction>(this);
+    InteractAction = NewObject<UInputAction>(this);
 
     FEnhancedActionKeyMapping& Stick = Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D);
     Stick.Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
@@ -55,6 +57,8 @@ void AABExplorer::BuildInputMapping()
     MapDirection(EKeys::Right, false, false);
     Mapping->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
     Mapping->MapKey(JumpAction, EKeys::SpaceBar);
+    Mapping->MapKey(InteractAction, EKeys::E);
+    Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
 }
 
 void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -89,6 +93,15 @@ void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
     Enhanced->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACharacter::StopJumping);
+    Enhanced->BindAction(InteractAction, ETriggerEvent::Started, this, &AABExplorer::OnInteract);
+}
+
+void AABExplorer::OnInteract()
+{
+    if (AABPlayerController* Player = Cast<AABPlayerController>(GetController()))
+    {
+        Player->InteractWithBuilding();
+    }
 }
 
 void AABExplorer::OnMove(const FInputActionValue& Value)

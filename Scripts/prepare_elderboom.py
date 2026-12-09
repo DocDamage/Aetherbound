@@ -1,6 +1,7 @@
-"""Stage a replayable, bounded ElderBoom import from the owned GLB."""
+"""Stage the Elderboom arrival or its surrounding town from the owned GLB."""
 import argparse
 from functools import lru_cache
+from io import BytesIO
 import json
 from pathlib import Path
 import struct
@@ -31,17 +32,30 @@ def transform(node, point):
             pz + w * tz + x * ty - y * tx + oz)
 
 
-def trim_scene(scene, center, half_width):
+def mesh_corners(scene, mesh):
+    positions = [scene["accessors"][primitive["attributes"]["POSITION"]]
+                 for primitive in scene["meshes"][mesh]["primitives"]]
+    low = [min(accessor["min"][axis] for accessor in positions) for axis in range(3)]
+    high = [max(accessor["max"][axis] for accessor in positions) for axis in range(3)]
+    return [(x, y, z) for x in (low[0], high[0])
+            for y in (low[1], high[1]) for z in (low[2], high[2])]
+
+
+def world_corners(corners, chain):
+    result = []
+    for point in corners:
+        for node in chain:
+            point = transform(node, point)
+        result.append(point)
+    return result
+
+
+def trim_scene(scene, center, half_width, *, outside=False):
     node_output = []
 
     @lru_cache(maxsize=None)
     def footprint(mesh):
-        positions = [scene["accessors"][primitive["attributes"]["POSITION"]]
-                     for primitive in scene["meshes"][mesh]["primitives"]]
-        low = [min(accessor["min"][axis] for accessor in positions) for axis in range(3)]
-        high = [max(accessor["max"][axis] for accessor in positions) for axis in range(3)]
-        return [(x, y, z) for x in (low[0], high[0])
-                for y in (low[1], high[1]) for z in (low[2], high[2])]
+        return mesh_corners(scene, mesh)
 
     def visit(index, parent_chain):
         node = dict(scene["nodes"][index])
@@ -53,16 +67,12 @@ def trim_scene(scene, center, half_width):
 
         mesh = node.get("mesh")
         if mesh is not None:
-            world_points = []
-            for point in footprint(mesh):
-                for ancestor in chain:
-                    point = transform(ancestor, point)
-                world_points.append(point)
+            world_points = world_corners(footprint(mesh), chain)
             intersects = all(
                 min(p[axis] for p in world_points) <= coordinate + half_width
                 and max(p[axis] for p in world_points) >= coordinate - half_width
                 for axis, coordinate in zip((0, 2), center))
-            if not intersects:
+            if intersects == outside:
                 node.pop("mesh")
         node.pop("extensions", None)  # The level uses its own Unreal lighting.
         if "mesh" not in node and not children:
@@ -142,12 +152,39 @@ def trim_scene(scene, center, half_width):
     return output
 
 
-def write_scene(source, source_offset, scene, destination):
+def stage_vegetation_images(source, source_offset, scene, max_size):
+    from PIL import Image
+
+    replacements = {}
+    for image in scene["images"]:
+        name = image.get("name", "").casefold()
+        if image.get("mimeType") != "image/png" or not any(
+            token in name for token in ("blackalder", "flower_", "grass_clumps", "vmcobd0ja")
+        ):
+            continue
+        index = image["bufferView"]
+        view = scene["bufferViews"][index]
+        source.seek(source_offset + view.get("byteOffset", 0))
+        with Image.open(BytesIO(source.read(view["byteLength"]))) as picture:
+            if max(picture.size) <= max_size:
+                continue
+            picture.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+            encoded = BytesIO()
+            picture.save(encoded, format="PNG")
+            replacements[index] = encoded.getvalue()
+    return replacements
+
+
+def write_scene(source, source_offset, scene, destination, replacements=None):
+    replacements = replacements or {}
     source_ranges = []
     binary_size = 0
-    for view in scene["bufferViews"]:
+    for index, view in enumerate(scene["bufferViews"]):
         size = view["byteLength"]
         source_ranges.append((view.get("byteOffset", 0), size))
+        if index in replacements:
+            size = len(replacements[index])
+            view["byteLength"] = size
         view["byteOffset"] = binary_size
         binary_size += (size + 3) & ~3
 
@@ -159,13 +196,15 @@ def write_scene(source, source_offset, scene, destination):
         out.write(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + binary_size, len(header), b"JSON"))
         out.write(header)
         out.write(struct.pack("<I4s", binary_size, b"BIN\0"))
-        for offset, size in source_ranges:
-            source.seek(source_offset + offset)
-            payload = source.read(size)
-            if len(payload) != size:
-                raise ValueError("Source GLB is truncated")
+        for index, (offset, size) in enumerate(source_ranges):
+            payload = replacements.get(index)
+            if payload is None:
+                source.seek(source_offset + offset)
+                payload = source.read(size)
+                if len(payload) != size:
+                    raise ValueError("Source GLB is truncated")
             out.write(payload)
-            out.write(b"\0" * (-size % 4))
+            out.write(b"\0" * (-len(payload) % 4))
 
 
 def main():
@@ -174,13 +213,21 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("--center", type=float, nargs=2, default=(45.0, 15.0), metavar=("X", "Z"))
     parser.add_argument("--half-width", type=float, default=21.0)
+    parser.add_argument("--outside-arrival", action="store_true",
+                        help="Select the complement of the arrival, without duplicating its geometry")
+    parser.add_argument("--vegetation-texture-size", type=int,
+                        help="Limit tree and ground cover PNG dimensions in the staged copy. Requires Pillow.")
     args = parser.parse_args()
     if args.source.resolve() == args.destination.resolve() or args.destination.exists():
         parser.error("Destination must be a new file")
+    if args.vegetation_texture_size is not None and args.vegetation_texture_size <= 0:
+        parser.error("Vegetation texture size must be positive")
     with args.source.open("rb") as source:
         scene, binary_offset = read_scene(source)
-        staged = trim_scene(scene, args.center, args.half_width)
-        write_scene(source, binary_offset, staged, args.destination)
+        staged = trim_scene(scene, args.center, args.half_width, outside=args.outside_arrival)
+        images = (stage_vegetation_images(source, binary_offset, staged, args.vegetation_texture_size)
+                  if args.vegetation_texture_size else {})
+        write_scene(source, binary_offset, staged, args.destination, images)
     print(json.dumps({key: len(staged[key]) for key in ("nodes", "meshes", "materials", "images")}))
 
 

@@ -12,6 +12,8 @@ namespace
     constexpr ECollisionChannel OcclusionChannel = ECC_GameTraceChannel1;
     const FName WallTag(TEXT("AB.Occlusion.Wall"));
     const FName RoofTag(TEXT("AB.Occlusion.Roof"));
+    const FName VegetationTag(TEXT("AB.Occlusion.Vegetation"));
+    const FName PropTag(TEXT("AB.Occlusion.Prop"));
     const FName KeepVisibleTag(TEXT("AB.Occlusion.KeepVisible"));
 }
 
@@ -20,7 +22,8 @@ bool ABCameraOcclusion::CanHide(const UPrimitiveComponent* Component)
     return IsValid(Component)
         && Component->GetCollisionResponseToChannel(OcclusionChannel) == ECR_Overlap
         && !Component->ComponentHasTag(KeepVisibleTag)
-        && (Component->ComponentHasTag(WallTag) || Component->ComponentHasTag(RoofTag));
+        && (Component->ComponentHasTag(WallTag) || Component->ComponentHasTag(RoofTag)
+            || Component->ComponentHasTag(VegetationTag) || Component->ComponentHasTag(PropTag));
 }
 
 void ABCameraOcclusion::CollectFloorCutaways(const APawn& Pawn, TArray<UPrimitiveComponent*>& OutComponents)

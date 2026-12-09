@@ -3,7 +3,10 @@
 #include "ActorFactories/ActorFactory.h"
 #include "Builders/CubeBuilder.h"
 #include "Components/BrushComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Level.h"
+#include "Engine/StaticMeshActor.h"
 #include "NavMesh/RecastNavMesh.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
@@ -91,6 +94,100 @@ void UWBLevelTools::SetCameraOcclusionTrace(UStaticMeshComponent* Component, boo
     }
 }
 
+int32 UWBLevelTools::CompactGroundCover(ULevel* Level)
+{
+    UWorld* World = Level ? Level->GetWorld() : nullptr;
+    if (!World || World->IsGameWorld())
+    {
+        return 0;
+    }
+
+    constexpr double CellSize = 2000.0;
+    TMap<FIntPoint, TMap<UStaticMesh*, TArray<AStaticMeshActor*>>> Cells;
+    for (AActor* Actor : Level->Actors)
+    {
+        AStaticMeshActor* Foliage = Cast<AStaticMeshActor>(Actor);
+        if (!IsValid(Foliage))
+        {
+            continue;
+        }
+
+        UStaticMeshComponent* Component = Foliage->GetStaticMeshComponent();
+        UStaticMesh* Mesh = Component->GetStaticMesh();
+        if (!Mesh || !Component->OverrideMaterials.IsEmpty() || !Foliage->Tags.IsEmpty()
+            || !Component->ComponentTags.IsEmpty() || Component->GetComponentScale().GetMin() <= 0.0)
+        {
+            continue;
+        }
+
+        const FString Name = Mesh->GetName();
+        if (!Name.StartsWith(TEXT("S_Grass_Clumps")) && !Name.StartsWith(TEXT("flower_"))
+            && !Name.StartsWith(TEXT("SM_vmcobd0ja_VarC")))
+        {
+            continue;
+        }
+
+        TArray<AActor*> Children;
+        Foliage->GetAttachedActors(Children);
+        if (Children.IsEmpty())
+        {
+            const FVector Position = Component->GetComponentLocation();
+            const FIntPoint Cell(FMath::FloorToInt(Position.X / CellSize), FMath::FloorToInt(Position.Y / CellSize));
+            Cells.FindOrAdd(Cell).FindOrAdd(Mesh).Add(Foliage);
+        }
+    }
+
+    int32 InstanceCount = 0;
+    FActorSpawnParameters Spawn;
+    Spawn.OverrideLevel = Level;
+    for (const auto& Cell : Cells)
+    {
+        const FVector Origin(Cell.Key.X * CellSize, Cell.Key.Y * CellSize, 0.0);
+        for (const auto& Batch : Cell.Value)
+        {
+            const TArray<AStaticMeshActor*>& Originals = Batch.Value;
+            if (Originals.Num() < 2)
+            {
+                continue;
+            }
+
+            AActor* Container = World->SpawnActor<AActor>(Origin, FRotator::ZeroRotator, Spawn);
+            if (!Container)
+            {
+                continue;
+            }
+            Container->SetActorLabel(FString::Printf(TEXT("Ground Cover %d %d - %s"),
+                Cell.Key.X, Cell.Key.Y, *Batch.Key->GetName()));
+
+            auto* Instances = NewObject<UHierarchicalInstancedStaticMeshComponent>(Container);
+            Instances->SetMobility(EComponentMobility::Static);
+            Instances->SetStaticMesh(Batch.Key);
+            Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Instances->SetCanEverAffectNavigation(false);
+            Container->SetRootComponent(Instances);
+            Container->AddInstanceComponent(Instances);
+            Instances->SetWorldLocation(Origin);
+
+            TArray<FTransform> Transforms;
+            Transforms.Reserve(Originals.Num());
+            for (const AStaticMeshActor* Original : Originals)
+            {
+                Transforms.Add(Original->GetStaticMeshComponent()->GetComponentTransform());
+            }
+            Instances->AddInstances(Transforms, false, true, false);
+            Instances->RegisterComponent();
+            Container->MarkPackageDirty();
+
+            for (AStaticMeshActor* Original : Originals)
+            {
+                World->DestroyActor(Original);
+            }
+            InstanceCount += Transforms.Num();
+        }
+    }
+    return InstanceCount;
+}
+
 int32 UWBLevelTools::BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVector Start, bool& bStartOnNavMesh)
 {
     bStartOnNavMesh = false;
@@ -135,9 +232,11 @@ bool UWBLevelTools::ProjectNavigationPoint(UWorld* World, FVector Point, FVector
     return true;
 }
 
-UNavigationPath* UWBLevelTools::FindNavigationPath(APawn* Pawn, FVector Start, FVector End)
+UNavigationPath* UWBLevelTools::FindNavigationPath(UObject* WorldContext, FVector Start, FVector End)
 {
-    return IsValid(Pawn) ? UNavigationSystemV1::FindPathToLocationSynchronously(Pawn, Start, End, Pawn) : nullptr;
+    return IsValid(WorldContext)
+        ? UNavigationSystemV1::FindPathToLocationSynchronously(WorldContext, Start, End, Cast<APawn>(WorldContext))
+        : nullptr;
 }
 
 #undef LOCTEXT_NAMESPACE

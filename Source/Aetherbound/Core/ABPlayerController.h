@@ -5,6 +5,10 @@
 #include "ABPlayerController.generated.h"
 
 class UPrimitiveComponent;
+class AABBuildingDoor;
+class ULevelStreamingDynamic;
+class UABBuildingSaveGame;
+class AABRoomLamp;
 
 UCLASS()
 class AETHERBOUND_API AABPlayerController : public APlayerController
@@ -19,4 +23,39 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Camera")
     bool IsComponentHiddenFromCamera(const UPrimitiveComponent* Component);
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
+    AABBuildingDoor* FindBuildingDoor() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
+    AABRoomLamp* FindInteriorLamp() const;
+
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Buildings")
+    void InteractWithBuilding();
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
+    bool HasVisitedBuilding(FName BuildingId) const;
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    UFUNCTION()
+    void EnterLoadedInterior();
+
+    bool ArriveAtDoor(const AABBuildingDoor& Door);
+    void ReleaseInterior();
+    FString GetBuildingSaveSlot() const;
+    void RecordBuildingVisit(FName BuildingId);
+    void SaveBuildingChanges();
+
+    UPROPERTY(Transient)
+    TObjectPtr<ULevelStreamingDynamic> Interior;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UABBuildingSaveGame> BuildingSave;
+
+    TWeakObjectPtr<AABBuildingDoor> ExteriorDoor;
+    FTimerHandle InteriorLoadTimeout;
+    bool bBuildingSaveDirty = false;
 };

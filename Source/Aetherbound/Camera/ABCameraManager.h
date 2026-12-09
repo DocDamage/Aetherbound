@@ -14,6 +14,7 @@ class AETHERBOUND_API AABCameraManager : public APlayerCameraManager
 
 public:
     AABCameraManager();
+    void ResetFraming();
 
 protected:
     virtual void UpdateViewTargetInternal(FTViewTarget& OutVT, float DeltaTime) override;

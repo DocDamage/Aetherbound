@@ -27,6 +27,7 @@ protected:
 private:
     void BuildInputMapping();
     void OnMove(const FInputActionValue& Value);
+    void OnInteract();
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> Mapping;
@@ -36,6 +37,9 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> JumpAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> InteractAction;
 
     TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> AppliedSubsystem;
     TOptional<double> HeldMoveYaw;
