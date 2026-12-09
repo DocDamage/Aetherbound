@@ -223,12 +223,27 @@ def play():
 
     require(pawn.set_actor_location(start, False, True), "Could not reset pawn for the jump")
     yield from wait_for(world, 0.25)
-    control(world, pc, "Input.+key SpaceBar")
-    yield from wait_for(world, 0.19)
-    jump_cm = pawn.get_actor_location().z - start.z
-    control(world, pc, "Input.-key SpaceBar")
-    yield from wait_for(world, 0.9)
-    require(jump_cm > 15.0 and move.is_moving_on_ground(), f"Jump rose {jump_cm} cm and did not finish grounded")
+    require(move.is_moving_on_ground(), "The jump started from an ungrounded pawn")
+    jump_start = pawn.get_actor_location().z
+    previous_dilation = unreal.GameplayStatics.get_global_time_dilation(world)
+    jump_cm = 0.0
+    was_airborne = False
+    deadline = time.monotonic() + 50.0
+    # Keep the jump observable when the expanded level stalls a rendered PIE frame.
+    unreal.GameplayStatics.set_global_time_dilation(world, 0.25)
+    try:
+        control(world, pc, "Input.+key SpaceBar")
+        while time.monotonic() < deadline:
+            jump_cm = max(jump_cm, pawn.get_actor_location().z - jump_start)
+            was_airborne |= move.is_falling()
+            if was_airborne and move.is_moving_on_ground():
+                break
+            yield
+    finally:
+        control(world, pc, "Input.-key SpaceBar")
+        unreal.GameplayStatics.set_global_time_dilation(world, previous_dilation)
+    require(was_airborne and jump_cm > 15.0 and move.is_moving_on_ground(),
+            f"Jump rose {jump_cm:.1f} cm and finished in {move.get_editor_property('movement_mode')}")
 
     zone_class = unreal.load_class(None, "/Script/Aetherbound.ABCameraZone")
     zones = unreal.GameplayStatics.get_all_actors_of_class(world, zone_class)
