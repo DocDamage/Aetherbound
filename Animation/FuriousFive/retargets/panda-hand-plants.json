@@ -1,0 +1,88 @@
+{
+  "hangingChains": [
+    {
+      "bones": [
+        "Apron.1",
+        "Apron.2"
+      ],
+      "floor": true
+    }
+  ],
+  "clips": [
+    {
+      "name": "Cartwheel",
+      "file": "../Cartwheel.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.31,
+            0.52
+          ]
+        ],
+        "r": [
+          [
+            0.36,
+            0.57
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "skinFloorClearance": true
+    },
+    {
+      "name": "MacacoSide",
+      "file": "../Macaco Side.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.38,
+            0.636
+          ]
+        ],
+        "r": [
+          [
+            0.3,
+            0.328
+          ],
+          [
+            0.455,
+            0.702
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "skinFloorClearance": true
+    },
+    {
+      "name": "AuToRole",
+      "file": "../Au To Role.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.246,
+            0.479
+          ],
+          [
+            0.608,
+            0.829
+          ]
+        ],
+        "r": [
+          [
+            0.312,
+            0.537
+          ],
+          [
+            0.713,
+            0.921
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "skinFloorClearance": true
+    }
+  ]
+}

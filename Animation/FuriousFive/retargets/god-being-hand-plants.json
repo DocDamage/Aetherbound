@@ -1,0 +1,132 @@
+{
+  "hangingChains": [
+    {
+      "bones": [
+        "Robe.F.1",
+        "Robe.F.2",
+        "Robe.F.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    },
+    {
+      "bones": [
+        "Robe.L.1",
+        "Robe.L.2",
+        "Robe.L.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    },
+    {
+      "bones": [
+        "Robe.B.L.1",
+        "Robe.B.L.2",
+        "Robe.B.L.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    },
+    {
+      "bones": [
+        "Robe.B.1",
+        "Robe.B.2",
+        "Robe.B.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    },
+    {
+      "bones": [
+        "Robe.B.R.1",
+        "Robe.B.R.2",
+        "Robe.B.R.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    },
+    {
+      "bones": [
+        "Robe.R.1",
+        "Robe.R.2",
+        "Robe.R.3"
+      ],
+      "floor": true,
+      "skinFloor": true
+    }
+  ],
+  "clips": [
+    {
+      "name": "Cartwheel",
+      "file": "../Cartwheel.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.31,
+            0.52
+          ]
+        ],
+        "r": [
+          [
+            0.36,
+            0.57
+          ]
+        ]
+      },
+      "robeFloorContact": true
+    },
+    {
+      "name": "MacacoSide",
+      "file": "../Macaco Side.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.38,
+            0.636
+          ]
+        ],
+        "r": [
+          [
+            0.3,
+            0.328
+          ],
+          [
+            0.455,
+            0.702
+          ]
+        ]
+      },
+      "robeFloorContact": true
+    },
+    {
+      "name": "AuToRole",
+      "file": "../Au To Role.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.246,
+            0.479
+          ],
+          [
+            0.608,
+            0.829
+          ]
+        ],
+        "r": [
+          [
+            0.312,
+            0.537
+          ],
+          [
+            0.713,
+            0.921
+          ]
+        ]
+      },
+      "robeFloorContact": true
+    }
+  ]
+}

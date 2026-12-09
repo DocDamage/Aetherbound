@@ -1,0 +1,154 @@
+{
+  "hangingChains": [
+    {
+      "bones": [
+        "Mane.L.1",
+        "Mane.L.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Mane.C.1",
+        "Mane.C.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Mane.R.1",
+        "Mane.R.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Loin.F.1",
+        "Loin.F.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.F.L.1",
+        "Loin.F.L.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.L.1",
+        "Loin.B.L.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.1",
+        "Loin.B.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.R.1",
+        "Loin.B.R.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.F.R.1",
+        "Loin.F.R.2"
+      ],
+      "floor": true
+    }
+  ],
+  "clips": [
+    {
+      "name": "Cartwheel",
+      "file": "../Cartwheel.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.31,
+            0.52
+          ]
+        ],
+        "r": [
+          [
+            0.36,
+            0.57
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "skinFloorClearance": true
+    },
+    {
+      "name": "MacacoSide",
+      "file": "../Macaco Side.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.38,
+            0.636
+          ]
+        ],
+        "r": [
+          [
+            0.3,
+            0.328
+          ],
+          [
+            0.455,
+            0.702
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "handFloorGuardPhases": {
+        "l": [
+          0.4018673780487805,
+          0.40224847560975613
+        ]
+      },
+      "skinFloorClearance": true
+    },
+    {
+      "name": "AuToRole",
+      "file": "../Au To Role.fbx",
+      "rootMotion": true,
+      "handPlants": {
+        "l": [
+          [
+            0.246,
+            0.479
+          ],
+          [
+            0.608,
+            0.829
+          ]
+        ],
+        "r": [
+          [
+            0.312,
+            0.537
+          ],
+          [
+            0.713,
+            0.921
+          ]
+        ]
+      },
+      "robeFloorContact": true,
+      "skinFloorClearance": true,
+      "restoreLeftPlant": 0.608
+    }
+  ]
+}
