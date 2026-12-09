@@ -4,6 +4,8 @@ Each location receives a stable region and location identifier. The four travel 
 
 Eldervale connects Elderboom Village to Whisperwood Forest, Faymere River Village and Highcrest Capital. Highcrest has branches to Highcrest Castle, Crownfall Cathedral and Zeppelin Station. The cathedral connects to the Forgotten Catacombs. Use reciprocal direct links and overworld entrances for travel nodes. Zeppelin Station reserves the departure route for future regions.
 
+The playable Eldervale overworld covers 202 by 142 metres at miniature scale. The road runs from Elderboom in the west past Whisperwood to Faymere on the far bank of the river. Each of the three stops has a labeled entrance and a separate spawn on the road. The widened following camera shows upcoming turns and the river crossing while the local levels keep their existing player-scale routes.
+
 | Region | Setting |
 | --- | --- |
 | Eldervale | Medieval fantasy |

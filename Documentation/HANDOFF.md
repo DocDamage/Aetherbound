@@ -40,6 +40,12 @@ Use the owned `Village2.fbx` and the folder containing the companion `Village2.m
 
 Set `AB_PIE_FAYMERE_TRAVEL=1` and supply a new `AB_BUILDING_PIE_SAVE_SLOT` as above. Run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render` for the full round trip. The test writes `Saved/FabImport/FaymereTravelPIE.json` and captures both new arrival views.
 
-Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood and Faymere maps when present.
+## Replaying the scaled overworld
+
+With the three local maps commissioned, run `blender --background --factory-startup --python-exit-code 1 --python Scripts/prepare_eldervale_overworld.py -- Saved/FabImport/EldervaleOverworld.glb` using Blender 4.5 LTS. Set `AB_ELDERVALE_OVERWORLD_GLB` to the generated file's absolute path and run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_eldervale_overworld.py`. Follow the **Eldervale Overworld** waypost from a local map. Walk to any labeled settlement marker on the overworld and interact with E or the west face button.
+
+Set `AB_PIE_OVERWORLD_TRAVEL=1` and supply a fresh `AB_BUILDING_PIE_SAVE_SLOT` as above. Run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render`. The test uses all six travel exits, checks both crossings of the river bridge, and writes `Saved/FabImport/OverworldTravelPIE.json`.
+
+Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood, Faymere and overworld maps when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

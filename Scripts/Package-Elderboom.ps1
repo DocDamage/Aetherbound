@@ -16,8 +16,9 @@ if (!(Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Elder
     throw 'Import and commission the licensed local Elderboom map before packaging.'
 }
 $maps = @($map)
-foreach ($region in 'Whisperwood', 'Faymere') {
-    $localMap = "Aetherbound/World/Eldervale/$region/L_$region"
+$regionalMaps = 'Eldervale/Whisperwood/L_Whisperwood', 'Eldervale/Faymere/L_Faymere', 'Overworld/L_EldervaleOverworld'
+foreach ($region in $regionalMaps) {
+    $localMap = "Aetherbound/World/$region"
     if (Test-Path -LiteralPath "$project/Content/$localMap.umap") {
         $maps += "/Game/$localMap"
     }

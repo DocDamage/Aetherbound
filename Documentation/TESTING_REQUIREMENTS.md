@@ -11,7 +11,7 @@
 | Navigation | PIE projection at Player Start, a complete path to the crossing, and a grounded pawn reaching the goal via Unreal path following |
 | Interiors | Every registered building has a furnished interior, usable entry and exit and stable ID |
 | Elderboom town | Verify all 64 terrain tiles and the complete source footprint roster. Follow a town-wide Recast route in rendered PIE. Check framing and clear head and torso sightlines at every approach and return. Enter and exit each building with simulated keyboard or gamepad input. Restart PIE and verify visit state and independent lamp states in rooms that share a template. |
-| Travel and persistence | Walk and use both directions of the Elderboom–Whisperwood and Whisperwood–Faymere trails in PIE. Verify grounded arrival at each named entrance, retain the exact set of building visits and reopen rooms to confirm their independent lamp settings. Validate world time and discovery state across travel and restart as those systems come online. |
+| Travel and persistence | Walk and use both directions of the direct region trails and all six overworld entrances in PIE. Verify named spawns, camera distance and bridge traversal on the scaled map. Retain the exact set of building visits and reopen rooms to confirm their independent lamp settings. Validate world time and discovery state across travel and restart as those systems come online. |
 | Environment and performance | Day/night and weather, run notes and measured results on both target machines |
 | Tools | Registry query, safe scan, playtest launch and dry run or undo for future mutating tools |
 

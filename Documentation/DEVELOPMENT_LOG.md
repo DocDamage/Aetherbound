@@ -50,3 +50,10 @@
 - Converted the owned Faymere FBX scene and companion textures into a local map. The import retained 10,717 placements and batched 2,622 ground-cover instances. Commissioning generated 352 Recast tiles and placed the reciprocal Faymere entrance on the west riverbank.
 - Rendered PIE used keyboard input from Whisperwood to Faymere and simulated gamepad input to return. The full route from Elderboom retained the exact set of two building visits in both destinations. Reopening the rooms in Elderboom confirmed the inn lamp stayed off and the brewhouse lamp stayed on.
 - Rebuilt Win64 Development with all three maps and smoke-tested startup in each. The Whisperwood and Faymere startup checks used their new arrival tags.
+
+## Eldervale scaled overworld
+
+- Authored a 202 by 142 metre miniature map, a continuous trade road, a walkable river bridge and labeled landmarks for Elderboom, Whisperwood and Faymere. The overworld uses the shared trailhead interaction and a wider following camera.
+- Commissioning generated 306 Recast tiles and checked routes from each entry point to every local destination. Rendered PIE used all six exits, physically crossed the bridge in both directions, and verified grounded arrivals at every named spawn.
+- Reopened the Elder Bough Inn and the brewhouse after returning to Elderboom. Both visits persisted and the inn lamp stayed off while the brewhouse lamp stayed on.
+- Rebuilt Win64 Development and smoke-tested startup into Elderboom, Whisperwood, Faymere and the overworld.

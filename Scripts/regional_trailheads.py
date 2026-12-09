@@ -74,7 +74,7 @@ def waypost(label, text, at):
     lettering.set_text_render_color(unreal.Color(255, 236, 184, 255))
 
 
-def travel_exit(label, exit_id, name, map_path, start_tag, position, sign_position):
+def travel_exit(label, exit_id, name, map_path, start_tag, position, sign_position=None):
     kind = unreal.load_class(None, "/Script/Aetherbound.ABTravelExit")
     target = ASSETS.load_asset(map_path)
     if not target:
@@ -84,7 +84,8 @@ def travel_exit(label, exit_id, name, map_path, start_tag, position, sign_positi
     gate.set_editor_property("destination_name", unreal.Text(name))
     gate.set_editor_property("destination", target)
     gate.set_editor_property("destination_start", start_tag)
-    waypost(label, name, sign_position)
+    if sign_position is not None:
+        waypost(label, name, sign_position)
     return gate
 
 
@@ -97,7 +98,7 @@ def wait_for_navigation(world):
         yield
 
 
-def validate_route(world, initial, gate, arrival, *other_starts):
+def validate_route(world, initial, gate, arrival, *other_starts, save=True):
     projected = []
     for actor in (gate, initial, arrival, *other_starts):
         sample = actor.get_actor_location()
@@ -111,7 +112,7 @@ def validate_route(world, initial, gate, arrival, *other_starts):
             raise RuntimeError(f"A spawn cannot reach {gate.get_actor_label()}")
     if (gate.get_actor_location() - arrival.get_actor_location()).length2d() < 300:
         raise RuntimeError("The arrival is too close to the return exit")
-    if not LEVELS.save_current_level():
+    if save and not LEVELS.save_current_level():
         raise RuntimeError(f"Could not save {world.get_name()}")
     return {"exit_id": str(gate.get_editor_property("exit_id")),
             "exit_cm": [gate.get_actor_location().x, gate.get_actor_location().y, gate.get_actor_location().z],

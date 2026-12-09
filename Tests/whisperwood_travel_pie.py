@@ -4,18 +4,24 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import time
 import traceback
 
 import unreal
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Scripts"))
+from eldervale_overworld_layout import BRIDGE_HALF_WIDTH, BRIDGE_X, BRIDGE_Y
+
 TOWN = "/Game/Aetherbound/World/Eldervale/Elderboom/L_Elderboom"
+OVERWORLD_LEVEL = "L_EldervaleOverworld"
 LEVELS = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 WORLDS = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 OUTPUT = Path(unreal.Paths.project_saved_dir()).resolve() / "FabImport"
 SLOT = os.environ.get("AB_BUILDING_PIE_SAVE_SLOT", "")
 VISIT_FAYMERE = os.environ.get("AB_PIE_FAYMERE_TRAVEL") == "1"
+VISIT_OVERWORLD = os.environ.get("AB_PIE_OVERWORLD_TRAVEL") == "1"
 BUILDINGS = {"elderboom.inn": False, "elderboom.brewhouse": True}
 
 
@@ -129,13 +135,27 @@ def depart(world, pc, pawn, exit_id, key):
     require(length >= 250, f"Expected a walk to {exit_id}, got {length:.1f} cm")
     unreal.log(f"Walking {length:.0f} cm to {exit_id}")
     unreal.AIHelperLibrary.simple_move_to_location(pc, finish)
-    deadline = time.monotonic() + 45
+    bridge_x = BRIDGE_X * 100
+    expect_bridge = (unreal.GameplayStatics.get_current_level_name(world) == OVERWORLD_LEVEL and
+                     (start.x > bridge_x) != (finish.x > bridge_x))
+    bridge_crossing = None
+    previous = pawn.get_actor_location()
+    deadline = time.monotonic() + 60
     while pc.find_travel_exit() != gate:
+        position = pawn.get_actor_location()
         if time.monotonic() >= deadline:
-            position = pawn.get_actor_location()
             raise AssertionError(f"The pawn could not walk to {exit_id}. Position {position}, goal {finish}, "
                                  f"overlapping exit {pawn.is_overlapping_actor(gate)}")
+        if expect_bridge and (position.x > bridge_x) != (previous.x > bridge_x):
+            fraction = (bridge_x - previous.x) / (position.x - previous.x)
+            bridge_crossing = previous.y + (position.y - previous.y) * fraction
+        previous = position
         yield
+    approach = {"approach_cm": length}
+    if expect_bridge:
+        require(bridge_crossing is not None and abs(bridge_crossing - BRIDGE_Y * 100) <= BRIDGE_HALF_WIDTH * 100,
+                f"The pawn did not cross the bridge on the way to {exit_id}")
+        approach["bridge_crossing_y_cm"] = bridge_crossing
     pc.stop_movement()
     unreal.log(f"Using {key} at {exit_id}")
     release_at = unreal.GameplayStatics.get_time_seconds(world) + 0.15
@@ -145,7 +165,7 @@ def depart(world, pc, pawn, exit_id, key):
                           45, "The exit interaction stopped ticking")
     if WORLDS.get_game_world() == world:
         require(unreal.WBLevelTools.send_pie_key(pc, key, False), f"Could not release {key}")
-    return length
+    return approach
 
 
 def capture(world, pc, filename):
@@ -159,27 +179,40 @@ def verify_visits(pc, expected_ids, map_name):
 
 
 def cross(world, pc, pawn, exit_id, key, level, arrival_tag, expected_ids, screenshot):
-    length = yield from depart(world, pc, pawn, exit_id, key)
+    approach = yield from depart(world, pc, pawn, exit_id, key)
     player = yield from wait_until(lambda: get_player(level), 90, f"{exit_id} did not open {level}")
     world, pc, pawn = player
     arrival = yield from check_arrival(world, pawn, arrival_tag)
     verify_visits(pc, expected_ids, level)
     if level == "L_Faymere":
         yield from wait(world, 2.0)
+    if level == OVERWORLD_LEVEL:
+        camera = unreal.GameplayStatics.get_player_camera_manager(world, 0)
+        distance = (camera.get_camera_location() - pawn.get_actor_location()).length()
+        require(distance >= 4000, "The overworld did not adopt its wide travel camera")
+        arrival["camera_distance_cm"] = distance
     yield from capture(world, pc, screenshot)
-    return player, {"input": key, "approach_cm": length, **arrival}
+    return player, {"input": key, **approach, **arrival}
 
 
-def play():
-    world, pc, pawn = yield from wait_until(lambda: get_player("L_Elderboom"), 150, "Initial Elderboom world did not start")
-    yield from check_arrival(world, pawn, "DefaultArrival")
-    expected_ids = {str(door.get_editor_property("building_id")) for door in actors(world, "ABBuildingDoor")}
-    require(BUILDINGS.keys() <= expected_ids and not any(pc.has_visited_building(key) for key in expected_ids),
-            "The test requires a fresh building save and both tavern doors")
-    for key in reversed(BUILDINGS):
-        yield from visit(world, pc, pawn, key, record_state=True)
+def overworld_round_trip(player, expected_ids):
+    west_button = "Gamepad_FaceButton_Left"
+    legs = (
+        ("elderboom.to-overworld", "E", OVERWORLD_LEVEL, "Overworld.FromElderboom", "OverworldFromElderboom.png"),
+        ("overworld.to-whisperwood", west_button, "L_Whisperwood", "Whisperwood.FromOverworld", "WhisperwoodFromOverworld.png"),
+        ("whisperwood.to-overworld", "E", OVERWORLD_LEVEL, "Overworld.FromWhisperwood", "OverworldFromWhisperwood.png"),
+        ("overworld.to-faymere", west_button, "L_Faymere", "Faymere.FromOverworld", "FaymereFromOverworld.png"),
+        ("faymere.to-overworld", "E", OVERWORLD_LEVEL, "Overworld.FromFaymere", "OverworldFromFaymere.png"),
+        ("overworld.to-elderboom", west_button, "L_Elderboom", "Elderboom.FromOverworld", "ElderboomFromOverworld.png"),
+    )
+    results = {}
+    for exit_id, key, level, tag, screenshot in legs:
+        player, results[exit_id] = yield from cross(*player, exit_id, key, level, tag, expected_ids, screenshot)
+    return player, results
 
-    player, forward = yield from cross(world, pc, pawn, "elderboom.to-whisperwood", "E", "L_Whisperwood",
+
+def direct_round_trip(player, expected_ids):
+    player, forward = yield from cross(*player, "elderboom.to-whisperwood", "E", "L_Whisperwood",
                                        "Whisperwood.FromElderboom", expected_ids, "WhisperwoodArrival.png")
 
     regional_legs = {}
@@ -191,16 +224,30 @@ def play():
             *player, "faymere.to-whisperwood", "Gamepad_FaceButton_Left", "L_Whisperwood",
             "Whisperwood.FromFaymere", expected_ids, "WhisperwoodFromFaymere.png")
 
-    (world, pc, pawn), backward = yield from cross(*player, "whisperwood.to-elderboom", "Gamepad_FaceButton_Left",
+    player, backward = yield from cross(*player, "whisperwood.to-elderboom", "Gamepad_FaceButton_Left",
         "L_Elderboom", "Elderboom.FromWhisperwood", expected_ids, "ElderboomFromWhisperwood.png")
+    return player, {"outbound": forward, **regional_legs, "return": backward}
+
+
+def play():
+    player = yield from wait_until(lambda: get_player("L_Elderboom"), 150, "Initial Elderboom world did not start")
+    world, pc, pawn = player
+    yield from check_arrival(world, pawn, "DefaultArrival")
+    expected_ids = {str(door.get_editor_property("building_id")) for door in actors(world, "ABBuildingDoor")}
+    require(BUILDINGS.keys() <= expected_ids and not any(pc.has_visited_building(key) for key in expected_ids),
+            "The test requires a fresh building save and both tavern doors")
+    for key in reversed(BUILDINGS):
+        yield from visit(world, pc, pawn, key, record_state=True)
+
+    round_trip = overworld_round_trip if VISIT_OVERWORLD else direct_round_trip
+    (world, pc, pawn), legs = yield from round_trip(player, expected_ids)
     checked = []
     for key in BUILDINGS:
         checked.append((yield from visit(world, pc, pawn, key, record_state=False)))
 
-    report = {"outbound": forward, **regional_legs, "return": backward,
-              "building_state_after_round_trip": checked}
+    report = {**legs, "building_state_after_round_trip": checked}
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    location = "Faymere" if VISIT_FAYMERE else "Whisperwood"
+    location = "Overworld" if VISIT_OVERWORLD else "Faymere" if VISIT_FAYMERE else "Whisperwood"
     (OUTPUT / f"{location}TravelPIE.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     unreal.log(f"AB_{location.upper()}_TRAVEL_PIE_OK {report}")
 
