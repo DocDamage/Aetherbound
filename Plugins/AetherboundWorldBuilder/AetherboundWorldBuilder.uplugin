@@ -1,0 +1,12 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "0.1.0",
+    "FriendlyName": "Aetherbound World Builder",
+    "Description": "Editor tools for cataloging and adapting Aetherbound locations.",
+    "Category": "Aetherbound",
+    "CanContainContent": false,
+    "Modules": [
+        { "Name": "AetherboundWorldBuilder", "Type": "Editor", "LoadingPhase": "Default" }
+    ]
+}

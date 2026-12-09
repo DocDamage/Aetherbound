@@ -1,0 +1,8 @@
+* text=auto
+*.bat text eol=crlf
+*.uproject text eol=lf
+*.uplugin text eol=lf
+*.uasset binary
+*.umap binary
+*.ubulk binary
+*.uexp binary
