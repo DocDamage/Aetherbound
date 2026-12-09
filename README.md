@@ -1,2 +1,7 @@
 # Aetherbound
-2.5d game with 3d environments
+
+A controller-first 2.5D exploration JRPG built in Unreal Engine 5.8.4. Eldervale is the first region.
+
+Build the `AetherboundEditor Win64 Development` target, then open `Aetherbound.uproject` with UE 5.8.4. **Tools → Aetherbound World Builder** opens the Fab catalog, open-level scan and playtest controls. See [handoff](Documentation/HANDOFF.md) for the licensed local Elderboom level, [milestones](Documentation/MILESTONE_TRACKER.md) for verification, and [architecture](Documentation/TECHNICAL_ARCHITECTURE.md) for module responsibilities.
+
+The public repository contains Aetherbound code, documentation and integration scripts. Licensed Fab payloads, the locally derived Elderboom scene, the temporary Epic mannequin and the private Fab ownership export live in the local project and its asset backup.

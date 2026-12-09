@@ -1,0 +1,62 @@
+{
+  "e12de9d5-be28-40df-a387-42ae6f84e05c": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Elderboom Village",
+    "editorial_category": "Settlement"
+  },
+  "8e687599-7c03-4a21-8133-ac1a8de16f8d": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Whisperwood Forest",
+    "editorial_category": "Wilderness"
+  },
+  "6e579cff-a28f-499b-a0ad-30649d40774a": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Faymere River Village",
+    "editorial_category": "Settlement"
+  },
+  "09a1119d-feb6-4cf1-b7e7-a7651e9ac149": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Highcrest Capital",
+    "editorial_category": "Settlement"
+  },
+  "8b55ff8e-9d1c-43d8-9078-6aa03a4ffcd7": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Highcrest Castle",
+    "editorial_category": "Castle"
+  },
+  "ef310a60-0412-41fa-822a-ba4e719f6c90": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Crownfall Cathedral",
+    "editorial_category": "Dungeon"
+  },
+  "c298771f-fb40-4a3f-9d41-57c930e91677": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Forgotten Catacombs",
+    "editorial_category": "Dungeon"
+  },
+  "fb890a55-be4e-45b1-9401-4e6299224e11": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Village interiors",
+    "editorial_category": "Interior kit"
+  },
+  "aa584fda-82a3-4f6f-8675-e2f8fab14daf": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Village interiors",
+    "editorial_category": "Furnishings"
+  },
+  "19260bce-0be4-4aec-b011-a2e842ccc9a0": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Alchemist residence",
+    "editorial_category": "Interior"
+  },
+  "10cbf8dd-ef59-48f8-bbea-606a2b66774d": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Additional dungeon areas",
+    "editorial_category": "Dungeon kit"
+  },
+  "cba327bc-7fe0-4318-837f-edf28b6e9b69": {
+    "assigned_region": "Eldervale",
+    "assigned_location": "Zeppelin Station",
+    "editorial_category": "Transport hub"
+  }
+}

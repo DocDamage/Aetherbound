@@ -1,0 +1,12 @@
+# Development log
+
+## Initial development session, December 8–9, 2026
+
+- Located Unreal Engine 5.8.4 and verified the Win64 compiler and SDK through UnrealBuildTool. Set both targets to the engine's V7 build defaults and opened the editor project.
+- Anchored local `main` on the existing GitHub README commit. Set up Git exclusions for licensed asset roots, derived level packages, personal ownership data and build artifacts.
+- Indexed the complete Fab export and scanned the configured and alternate vault paths. Found the ElderBoom in GLB format and confirmed Loomle Bridge and DayNightSystem load in UE 5.8.4.
+- Imported a bounded ElderBoom arrival area through Interchange, added a local test pawn Blueprint and game mode, placed camera and navigation volumes and applied owned Gravel Road textures where the GLB exported a solid-black terrain material.
+- Added the native exploration controller, collision-aware camera and an editor tab with catalog search, level audit and playtest launch.
+- The Development package initially hit a local Zen store startup loop. Rebuilt with file-backed cooking and IoStore packaging. The packaged terrain material was recompiled after correcting the Unreal node connection.
+- Rendered PIE measured motion for the keyboard and simulated gamepad, a jump and return to ground, and an intermediate FOV during the blend. The Recast build still produces zero active tiles. See the blocker entry.
+- Unreal AutomationTool completed the final Win64 Development package and the direct startup loaded the Elderboom map and its local game mode. Captured 480 frame samples on the RTX 3060. See the performance targets document.

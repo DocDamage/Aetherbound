@@ -3,6 +3,8 @@
 #include "ActorFactories/ActorFactory.h"
 #include "Builders/CubeBuilder.h"
 #include "Components/BrushComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
 #include "ScopedTransaction.h"
@@ -34,6 +36,44 @@ bool UWBLevelTools::ConfigureNavigationVolume(ANavMeshBoundsVolume* Volume, FVec
         Navigation->OnNavigationBoundsUpdated(Volume);
     }
     return Volume->GetBrushComponent()->Bounds.BoxExtent.GetMin() > 0.0;
+}
+
+void UWBLevelTools::SetComponentNavigation(UStaticMeshComponent* Component, bool bRelevant)
+{
+    if (IsValid(Component) && Component->GetWorld() && !Component->GetWorld()->IsGameWorld()
+        && Component->CanEverAffectNavigation() != bRelevant)
+    {
+        Component->Modify();
+        Component->SetCanEverAffectNavigation(bRelevant);
+    }
+}
+
+int32 UWBLevelTools::BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVector Start, bool& bStartOnNavMesh)
+{
+    bStartOnNavMesh = false;
+    if (!IsValid(Volume) || !Volume->GetWorld() || Volume->GetWorld()->IsGameWorld())
+    {
+        return 0;
+    }
+
+    UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(Volume->GetWorld());
+    if (!NavSystem)
+    {
+        return 0;
+    }
+
+    NavSystem->OnNavigationBoundsUpdated(Volume);
+    NavSystem->Build();
+    ARecastNavMesh* Mesh = Cast<ARecastNavMesh>(NavSystem->GetDefaultNavDataInstance(FNavigationSystem::Create));
+    if (!Mesh)
+    {
+        return 0;
+    }
+
+    Mesh->EnsureBuildCompletion();
+    FNavLocation Projected;
+    bStartOnNavMesh = NavSystem->ProjectPointToNavigation(Start, Projected, FVector(250.0, 250.0, 400.0), Mesh);
+    return Mesh->GetNumActiveTiles();
 }
 
 #undef LOCTEXT_NAMESPACE
