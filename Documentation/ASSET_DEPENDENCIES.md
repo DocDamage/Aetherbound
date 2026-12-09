@@ -4,6 +4,7 @@
 | --- | --- |
 | `L_Elderboom` | Arrival meshes and materials at `/Game/ElderBoomHollow`, plus the always-loaded `L_ElderboomTownExterior` sublevel sourced from `/Game/ElderBoomHollowTown` |
 | `L_Whisperwood` | Local copy of `World_Demo` from the owned Free Stylized Birch Forest pack at `/Game/StyleHex_Studio`, with local navigation and trailheads |
+| `L_Faymere` | Both riverbanks and village meshes from the owned Faymere FBX, with companion textures converted into `/Game/FaymereRiverVillage` and alder materials shared with Elderboom |
 | Regional trailheads | The Hearthvale beam in `/Game/Hearthvale/Meshes/Planks` and a soft reference to the destination level |
 | `BP_ElderboomGameMode` | `AABExplorationMode` and `BP_ExplorationMannequin` |
 | `BP_ExplorationMannequin` | `AABExplorer`, Manny, its skeleton and materials at `/Game/Characters/UE5_Mannequins`, and `/Game/Characters/UEFN_Mannequin/Meshes/Character_LodSettings` |

@@ -1,4 +1,4 @@
-"""Walk both AB-WORLD-006 exits and verify real building state across travel."""
+"""Walk the AB-WORLD-006 trailheads and verify building state across travel."""
 
 import json
 import os
@@ -15,6 +15,7 @@ LEVELS = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 WORLDS = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 OUTPUT = Path(unreal.Paths.project_saved_dir()).resolve() / "FabImport"
 SLOT = os.environ.get("AB_BUILDING_PIE_SAVE_SLOT", "")
+VISIT_FAYMERE = os.environ.get("AB_PIE_FAYMERE_TRAVEL") == "1"
 BUILDINGS = {"elderboom.inn": False, "elderboom.brewhouse": True}
 
 
@@ -152,6 +153,23 @@ def capture(world, pc, filename):
     yield from wait(world, 0.8)
 
 
+def verify_visits(pc, expected_ids, map_name):
+    require({key for key in expected_ids if pc.has_visited_building(key)} == BUILDINGS.keys(),
+            f"{map_name} did not reload the exact set of visits")
+
+
+def cross(world, pc, pawn, exit_id, key, level, arrival_tag, expected_ids, screenshot):
+    length = yield from depart(world, pc, pawn, exit_id, key)
+    player = yield from wait_until(lambda: get_player(level), 90, f"{exit_id} did not open {level}")
+    world, pc, pawn = player
+    arrival = yield from check_arrival(world, pawn, arrival_tag)
+    verify_visits(pc, expected_ids, level)
+    if level == "L_Faymere":
+        yield from wait(world, 2.0)
+    yield from capture(world, pc, screenshot)
+    return player, {"input": key, "approach_cm": length, **arrival}
+
+
 def play():
     world, pc, pawn = yield from wait_until(lambda: get_player("L_Elderboom"), 150, "Initial Elderboom world did not start")
     yield from check_arrival(world, pawn, "DefaultArrival")
@@ -161,29 +179,30 @@ def play():
     for key in reversed(BUILDINGS):
         yield from visit(world, pc, pawn, key, record_state=True)
 
-    town_walk = yield from depart(world, pc, pawn, "elderboom.to-whisperwood", "E")
-    world, pc, pawn = yield from wait_until(lambda: get_player("L_Whisperwood"), 150, "Elderboom did not open Whisperwood")
-    forward = yield from check_arrival(world, pawn, "Whisperwood.FromElderboom")
-    require({key for key in expected_ids if pc.has_visited_building(key)} == BUILDINGS.keys(),
-            "Whisperwood did not reload the two Elderboom visits")
-    yield from capture(world, pc, "WhisperwoodArrival.png")
+    player, forward = yield from cross(world, pc, pawn, "elderboom.to-whisperwood", "E", "L_Whisperwood",
+                                       "Whisperwood.FromElderboom", expected_ids, "WhisperwoodArrival.png")
 
-    forest_walk = yield from depart(world, pc, pawn, "whisperwood.to-elderboom", "Gamepad_FaceButton_Left")
-    world, pc, pawn = yield from wait_until(lambda: get_player("L_Elderboom"), 150, "Whisperwood did not reopen Elderboom")
-    backward = yield from check_arrival(world, pawn, "Elderboom.FromWhisperwood")
-    require({key for key in expected_ids if pc.has_visited_building(key)} == BUILDINGS.keys(),
-            "Elderboom did not reload the exact visited set")
-    yield from capture(world, pc, "ElderboomFromWhisperwood.png")
+    regional_legs = {}
+    if VISIT_FAYMERE:
+        player, regional_legs["to_faymere"] = yield from cross(
+            *player, "whisperwood.to-faymere", "E", "L_Faymere",
+            "Faymere.FromWhisperwood", expected_ids, "FaymereFromWhisperwood.png")
+        player, regional_legs["from_faymere"] = yield from cross(
+            *player, "faymere.to-whisperwood", "Gamepad_FaceButton_Left", "L_Whisperwood",
+            "Whisperwood.FromFaymere", expected_ids, "WhisperwoodFromFaymere.png")
+
+    (world, pc, pawn), backward = yield from cross(*player, "whisperwood.to-elderboom", "Gamepad_FaceButton_Left",
+        "L_Elderboom", "Elderboom.FromWhisperwood", expected_ids, "ElderboomFromWhisperwood.png")
     checked = []
     for key in BUILDINGS:
         checked.append((yield from visit(world, pc, pawn, key, record_state=False)))
 
-    report = {"outbound": {"input": "E", "approach_cm": town_walk, **forward},
-              "return": {"input": "Gamepad_FaceButton_Left", "approach_cm": forest_walk, **backward},
+    report = {"outbound": forward, **regional_legs, "return": backward,
               "building_state_after_round_trip": checked}
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    (OUTPUT / "WhisperwoodTravelPIE.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    unreal.log(f"AB_WHISPERWOOD_TRAVEL_PIE_OK {report}")
+    location = "Faymere" if VISIT_FAYMERE else "Whisperwood"
+    (OUTPUT / f"{location}TravelPIE.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    unreal.log(f"AB_{location.upper()}_TRAVEL_PIE_OK {report}")
 
 
 def tick(_delta):

@@ -34,6 +34,12 @@ Restore the owned Free Stylized Birch Forest pack at `Content/StyleHex_Studio` w
 
 Set `$env:AB_BUILDING_PIE_SAVE_SLOT = 'AetherboundTravelPIE_' + [guid]::NewGuid().ToString('N')` and run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render`. The test uses its own save slot and writes the arrival views and `WhisperwoodTravelPIE.json` under `Saved/FabImport`.
 
-Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. Once Whisperwood is commissioned, the same script cooks both destinations.
+## Replaying the Faymere connection
+
+Use the owned `Village2.fbx` and the folder containing the companion `Village2.mtl` and texture files. Run `blender --background --factory-startup --python-exit-code 1 --python Scripts/prepare_faymere.py -- <Village2.fbx> <OBJ-texture-folder> <Faymere.glb>` with Blender 4.5 LTS. Set `AB_FAYMERE_GLB` to the generated GLB. Run `Scripts/Run-EditorPython.ps1 -Script Scripts/import_faymere.py` against fresh map and asset paths, then run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_faymere_travel.py` with Elderboom and Whisperwood restored. The forest trail to Faymere leads to the village's west bank.
+
+Set `AB_PIE_FAYMERE_TRAVEL=1` and supply a new `AB_BUILDING_PIE_SAVE_SLOT` as above. Run `Scripts/Run-EditorPython.ps1 -Script Tests/whisperwood_travel_pie.py -Render` for the full round trip. The test writes `Saved/FabImport/FaymereTravelPIE.json` and captures both new arrival views.
+
+Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood and Faymere maps when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

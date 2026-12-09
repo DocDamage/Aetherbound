@@ -44,3 +44,9 @@
 - In rendered PIE, the pawn followed a 61.2 m route to Elderboom's south gate and an 11.4 m route to the forest return gate. The keyboard outbound interaction and simulated gamepad return both opened the intended map. Both arrivals matched the authored XY coordinates and stayed grounded.
 - The round trip preserved visits to the inn and brewhouse, including while in Whisperwood. Reopening the rooms in Elderboom confirmed the inn lamp was off and the brewhouse lamp was on.
 - The Elderboom movement, camera, cutaway and navigation regression passed. Rebuilt Win64 Development with both destinations and smoke-tested startup into each map.
+
+## Whisperwood and Faymere trailheads
+
+- Converted the owned Faymere FBX scene and companion textures into a local map. The import retained 10,717 placements and batched 2,622 ground-cover instances. Commissioning generated 352 Recast tiles and placed the reciprocal Faymere entrance on the west riverbank.
+- Rendered PIE used keyboard input from Whisperwood to Faymere and simulated gamepad input to return. The full route from Elderboom retained the exact set of two building visits in both destinations. Reopening the rooms in Elderboom confirmed the inn lamp stayed off and the brewhouse lamp stayed on.
+- Rebuilt Win64 Development with all three maps and smoke-tested startup in each. The Whisperwood and Faymere startup checks used their new arrival tags.

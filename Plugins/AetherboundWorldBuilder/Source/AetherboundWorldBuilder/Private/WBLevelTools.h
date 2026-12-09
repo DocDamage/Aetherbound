@@ -27,7 +27,7 @@ public:
     static void SetCameraOcclusionTrace(UStaticMeshComponent* Component, bool bOccluder);
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Level")
-    static int32 CompactGroundCover(ULevel* Level);
+    static int32 CompactGroundCover(ULevel* Level, const TArray<FString>& MeshPrefixes);
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Navigation")
     static int32 BuildNavigationForStart(ANavMeshBoundsVolume* Volume, FVector Start, bool& bStartOnNavMesh);

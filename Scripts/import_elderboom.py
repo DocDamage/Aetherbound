@@ -32,7 +32,7 @@ def run():
     if not manager.import_scene(asset_root, source, parameters):
         raise RuntimeError("Interchange scene import failed")
     if mode == "town":
-        count = unreal.WBLevelTools.compact_ground_cover(level)
+        count = unreal.WBLevelTools.compact_ground_cover(level, ["S_Grass_Clumps", "flower_", "SM_vmcobd0ja_VarC"])
         unreal.log(f"AB_ELDERBOOM_GROUND_COVER {count} instances")
 
     if not assets.save_directory(asset_root, True, True):

@@ -1,5 +1,6 @@
 #include "WBLevelTools.h"
 
+#include "Algo/AnyOf.h"
 #include "ActorFactories/ActorFactory.h"
 #include "Builders/CubeBuilder.h"
 #include "Components/BrushComponent.h"
@@ -97,7 +98,7 @@ void UWBLevelTools::SetCameraOcclusionTrace(UStaticMeshComponent* Component, boo
     }
 }
 
-int32 UWBLevelTools::CompactGroundCover(ULevel* Level)
+int32 UWBLevelTools::CompactGroundCover(ULevel* Level, const TArray<FString>& MeshPrefixes)
 {
     UWorld* World = Level ? Level->GetWorld() : nullptr;
     if (!World || World->IsGameWorld())
@@ -124,8 +125,7 @@ int32 UWBLevelTools::CompactGroundCover(ULevel* Level)
         }
 
         const FString Name = Mesh->GetName();
-        if (!Name.StartsWith(TEXT("S_Grass_Clumps")) && !Name.StartsWith(TEXT("flower_"))
-            && !Name.StartsWith(TEXT("SM_vmcobd0ja_VarC")))
+        if (!Algo::AnyOf(MeshPrefixes, [&Name](const FString& Prefix) { return Name.StartsWith(Prefix); }))
         {
             continue;
         }

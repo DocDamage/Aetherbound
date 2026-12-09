@@ -11,7 +11,7 @@ The verified source was the Fab vault's 936,886,692-byte GLB. The GLB contains o
 | Listing | Evidence |
 | --- | --- |
 | FREE Stylized Birch Forest Environment | Native content and `World_Demo.umap` in the vault |
-| Faymere River Village | FBX and OBJ payloads with textures in the vault |
+| Faymere River Village | Owned `Village2.fbx` geometry and companion OBJ textures converted into a local Unreal scene |
 | Fantasy Kingdom Capital Kit | Native `Kingdom_Capital` content and `L_showcase_map.umap` |
 | Crownfall | Native `Crownfall` content and `L_Crownfall.umap` |
 | Hearthvale | Native `Hearthvale` content and `LV_Hearthvale.umap` |

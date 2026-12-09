@@ -16,9 +16,11 @@ if (!(Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Elder
     throw 'Import and commission the licensed local Elderboom map before packaging.'
 }
 $maps = @($map)
-$forest = '/Game/Aetherbound/World/Eldervale/Whisperwood/L_Whisperwood'
-if (Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Whisperwood/L_Whisperwood.umap") {
-    $maps += $forest
+foreach ($region in 'Whisperwood', 'Faymere') {
+    $localMap = "Aetherbound/World/Eldervale/$region/L_$region"
+    if (Test-Path -LiteralPath "$project/Content/$localMap.umap") {
+        $maps += "/Game/$localMap"
+    }
 }
 $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
 $ddc = Join-Path $project 'DerivedDataCache'
