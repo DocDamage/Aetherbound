@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ABFuriousBodyData.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "ABFuriousFiveAnimInstance.generated.h"
@@ -45,12 +46,14 @@ protected:
     virtual bool Evaluate(FPoseContext& Output) override;
 
 private:
-    /** Marks which bones count as floor contacts (all but the skin-clearance helpers) and which are feet, and
-        finds the skeleton's sole sockets. */
+    /** Marks which bones count as floor contacts (all but the skin-clearance helpers) and which are feet, finds the
+        skeleton's sole sockets and loads its body for FABFuriousHandClearance. */
     void CacheBoneRoles(const FBoneContainer& Bones);
     /** Lowest component-space height of the bones with any of the given roles, or nothing if none qualify. With
         the sole role it also counts the sole points. */
     TOptional<float> LowestJoint(const FCompactPose& Pose, uint8 Roles) const;
+    /** The stance, cycles and take blended as the member's speed and take call for, before the hands are cleared. */
+    void EvaluateMember(FPoseContext& Output);
     /** The stance or the cycles, whichever the member's speed calls for, without the take. */
     void EvaluateBase(FPoseContext& Output);
     /** The stance, rested on the floor. */
@@ -90,6 +93,9 @@ private:
     };
     using FSolePoint = TArray<FSoleInfluence, TInlineAllocator<4>>;
     TArray<FSolePoint> SolePoints;
+
+    /** Keeps the hands out of the body once the pose is final. */
+    FABFuriousHandClearance HandClearance;
 };
 
 /**
@@ -105,6 +111,9 @@ private:
  * run, a take in or out) the hips are lifted by however far the blend carries the lowest joint below the same
  * blend of the two poses' lowest joints, because blending a standing pose into a crouch lowers the hips faster
  * than it folds the legs. The cycles were baked with their planted soles on the floor.
+ *
+ * Last, FABFuriousHandClearance moves any hand that the clips or their blends put inside the hips, spine or thighs
+ * back out to the skin. Set ab.FuriousFive.HandClearance to 0 to compare without it.
  */
 UCLASS(Transient, NotBlueprintable)
 class AETHERBOUND_API UABFuriousFiveAnimInstance : public UAnimInstance

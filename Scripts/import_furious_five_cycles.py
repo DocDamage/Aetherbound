@@ -24,6 +24,7 @@ RIGS = {
 FPS = 100
 CYCLES = {"Walk": 1.0, "Run": 0.72}
 SOLE_POINTS = (20, 1000)  # each foot's flat sole and the points it tips onto
+BODY_SHELLS = 6  # the hips, the three spine bones and the thighs
 
 
 def require(condition, reason):
@@ -103,6 +104,10 @@ def main():
         points = unreal.ABFuriousSoleData.build(meshes[0])
         require(SOLE_POINTS[0] <= points <= SOLE_POINTS[1], f"{slug}: added {points} sole points, expected {SOLE_POINTS}")
         report[slug]["solePoints"] = points
+        # The party animation keeps the hands out of the hips, spine and thighs (ABFuriousBodyData).
+        shells = unreal.ABFuriousBodyData.build(meshes[0])
+        require(shells == BODY_SHELLS, f"{slug}: fitted {shells} body shells, expected {BODY_SHELLS}")
+        report[slug]["bodyShells"] = shells
         require(unreal.EditorAssetLibrary.save_directory(folder, True, True), f"Could not save {folder}")
         unreal.log(f"FURIOUS_CYCLES_OK {slug} {report[slug]}")
     (output / "Cycles.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

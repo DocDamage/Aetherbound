@@ -5,7 +5,7 @@ public class Aetherbound : ModuleRules
     public Aetherbound(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PrivateDependencyModuleNames.AddRange(new[] { "AIModule", "ApplicationCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "AIModule", "AnimationCore", "ApplicationCore" });
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "NavigationSystem"
         });

@@ -8,6 +8,7 @@
 #include "Animation/Skeleton.h"
 #include "BonePose.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
 
 namespace
 {
@@ -17,6 +18,10 @@ constexpr uint8 FuriousFootRole = 1 << 1;
 constexpr uint8 FuriousSoleRole = 1 << 2;
 /** How far the stance's lowest foot joint is kept above the reference pose's, in centimetres. */
 constexpr float FuriousStanceClearance = 0.3f;
+
+TAutoConsoleVariable<int32> CVarFuriousHandClearance(
+    TEXT("ab.FuriousFive.HandClearance"), 1,
+    TEXT("1 keeps the Furious Five's hands out of their bodies; 0 shows the clips' hands as they are."));
 }
 
 void FABFuriousFiveAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -109,6 +114,8 @@ void FABFuriousFiveAnimProxy::CacheBoneRoles(const FBoneContainer& Bones)
     Reference.SetBoneContainer(&Bones);
     Reference.ResetToRefPose();
     ReferenceFeet = LowestJoint(Reference, FuriousFootRole);
+
+    HandClearance.Init(Bones);
 }
 
 TOptional<float> FABFuriousFiveAnimProxy::LowestJoint(const FCompactPose& Pose, uint8 Roles) const
@@ -143,7 +150,16 @@ TOptional<float> FABFuriousFiveAnimProxy::LowestJoint(const FCompactPose& Pose, 
 bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
 {
     CacheBoneRoles(Output.Pose.GetBoneContainer());
+    EvaluateMember(Output);
+    if (CVarFuriousHandClearance.GetValueOnAnyThread() != 0)
+    {
+        HandClearance.Apply(Output.Pose);
+    }
+    return true;
+}
 
+void FABFuriousFiveAnimProxy::EvaluateMember(FPoseContext& Output)
+{
     const bool bShowMove = Move && MoveWeight > UE_KINDA_SMALL_NUMBER;
     const bool bShowBase = !bShowMove || MoveWeight < 1.0f - UE_KINDA_SMALL_NUMBER;
     if (bShowBase)
@@ -152,7 +168,7 @@ bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
     }
     if (!bShowMove)
     {
-        return true;
+        return;
     }
 
     FPoseContext MovePose(this);
@@ -174,7 +190,6 @@ bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
         Output.Curve.CopyFrom(MovePose.Curve);
         Output.CustomAttributes.CopyFrom(MovePose.CustomAttributes);
     }
-    return true;
 }
 
 void FABFuriousFiveAnimProxy::EvaluateBase(FPoseContext& Output)

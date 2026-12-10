@@ -83,6 +83,24 @@ Run it from the project folder. `-Render` is needed for the preview frames. Set 
 .\Scripts\Run-EditorPython.ps1 -Script Tests\furious_five_playable_pie.py -LogName FuriousPlayablePIE -Render
 ~~~
 
+The cycles and takes were made for slimmer bodies, so a hand can swing into the panda's belly or a baggy thigh, and blending two clips that are each clear can still put a hand inside the hips. Once the pose is final, the party's animation (`UABFuriousFiveAnimInstance`, through `FABFuriousHandClearance`) moves any hand that's inside the hips, spine or thighs back out to the skin. It bends the arm to reach, and the hand keeps its orientation. A hand within 10 cm of the floor is left where the clip puts it, so hand plants stay planted. Each skeleton keeps the body as `ABFuriousBodyData` asset user data:
+
+- a shell around each of those six bones, whose radius is found by casting rays out to the first skin, so a robe, loincloth or carapace rim that stands off the body doesn't count;
+- 384 points on the skin of each hand.
+
+Set the console variable `ab.FuriousFive.HandClearance 0` to see the clips without the pass. Without it, Galan Monster's walk puts a hand 21 cm inside a thigh. With it, no hand clear of the floor goes more than 0.5 cm in.
+
+`Tests/furious_five_hands.py` samples every take and cycle 120 times a second on its member's skeleton, without the pass and with it. It checks that:
+
+- no hand clear of the floor stays more than 1 cm inside the body;
+- between two samples, the pass never moves a hand more than 6 cm further than the clip does.
+
+It writes `Saved/FuriousFive/Hands.json`. With `AB_FURIOUS_PREVIEWS=1` and `-Render`, it also captures each clip's deepest moment with and without the pass. `Scripts/build_furious_five_bodies.py` rebuilds the body data from the meshes.
+
+~~~powershell
+.\Scripts\Run-EditorPython.ps1 -Script Tests\furious_five_hands.py -LogName FuriousFiveHands
+~~~
+
 `Scripts/commission_furious_five_playground.py` rebuilds the playground level.
 
 ## Rebuild
@@ -119,7 +137,7 @@ The locomotion jobs use these clip keys:
 
 The jobs' `hangingChains` (robes, loincloths, the mane and the apron) are simulated after the body is baked. They're kept off the torso and legs and inside a swing limit. A leg or limit that pushes a chain carries it along, but the chain doesn't keep that speed. If it did, a robe pressed by a running shin would whip up behind the hips once the leg moved away. The swing limit also turns with the body through each key's substeps, instead of jumping there at the first substep and throwing the chain. The acrobatic takes (`*-hand-plants`) were baked before this change, so baking them again will change their chains slightly.
 
-Finally import the two sequences onto the existing skeletons. `AB_FURIOUS_CYCLES` points at the folder with the `<slug>-locomotion.glb` files; it defaults to `retargets`. The importer also rebuilds each skeleton's sole points (`ABFuriousSoleData`) from the mesh.
+Finally import the two sequences onto the existing skeletons. `AB_FURIOUS_CYCLES` points at the folder with the `<slug>-locomotion.glb` files; it defaults to `retargets`. The importer also rebuilds each skeleton's sole points (`ABFuriousSoleData`) and body (`ABFuriousBodyData`) from the mesh.
 
 ~~~powershell
 .\Scripts\Run-EditorPython.ps1 -Script Scripts\import_furious_five_cycles.py -LogName FuriousCycles
