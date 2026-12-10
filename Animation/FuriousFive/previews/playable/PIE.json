@@ -10,7 +10,7 @@
         "Cartwheel": {
           "key": "One",
           "length_seconds": 3.5199999809265137,
-          "frames": 424,
+          "frames": 428,
           "expected_travel_cm": [
             359.11932373046875,
             -5.086006164550724
@@ -20,18 +20,24 @@
             -5.086006164550724
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 2.220446049250313e-16,
+          "max_track_error_cm": 8.881784197001252e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.340018093585968,
+          "stance_feet_cm": 0.3400193452835083,
           "hand_minimum_cm": [
-            0.225150927901268,
-            0.21410058438777924
+            0.2346467673778534,
+            0.21809419989585876
           ],
-          "garment_minimum_cm": 1.1854169368743896,
-          "mesh_minimum_cm": 0.21410058438777924,
-          "mesh_minimum_at_seconds": 1.9815232753753662,
-          "blend_in_mesh_minimum_cm": 0.7985026836395264,
-          "blend_out_mesh_minimum_cm": 0.5113456845283508,
+          "garment_minimum_cm": 1.1868325471878052,
+          "mesh_minimum_cm": 0.21809419989585876,
+          "mesh_minimum_at_seconds": 1.9762250185012817,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -65.56305694580078,
+            33.753883361816406,
+            130.02328491210938
+          ],
+          "blend_in_mesh_minimum_cm": 0.7964251637458801,
+          "blend_out_mesh_minimum_cm": 0.509662389755249,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -41,9 +47,9 @@
                 0.31,
                 0.52
               ],
-              "frames": 77,
-              "closest_cm": 0.225150927901268,
-              "wrist_drift_cm": 0.2799887870278166
+              "frames": 81,
+              "closest_cm": 0.2346467673778534,
+              "wrist_drift_cm": 0.41063403187365016
             },
             {
               "hand": "r",
@@ -51,16 +57,16 @@
                 0.36,
                 0.57
               ],
-              "frames": 78,
-              "closest_cm": 0.21410058438777924,
-              "wrist_drift_cm": 0.20919212007161195
+              "frames": 80,
+              "closest_cm": 0.21809419989585876,
+              "wrist_drift_cm": 0.20592553574215555
             }
           ]
         },
         "MacacoSide": {
           "key": "Two",
           "length_seconds": 3.2799999713897705,
-          "frames": 396,
+          "frames": 375,
           "expected_travel_cm": [
             -54.740451812744126,
             -119.25224304199219
@@ -72,17 +78,23 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 2.220446049250313e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.340018093585968,
+          "stance_feet_cm": 0.3400193452835083,
           "hand_minimum_cm": [
-            0.12722577154636383,
-            0.1990099549293518
+            0.1277264952659607,
+            0.1983533501625061
           ],
-          "garment_minimum_cm": 1.1775288581848145,
-          "mesh_minimum_cm": 0.12722577154636383,
-          "mesh_minimum_at_seconds": 1.4606069326400757,
-          "blend_in_mesh_minimum_cm": 1.295215368270874,
-          "blend_out_mesh_minimum_cm": 0.722903847694397,
-          "blend_out_frames": 24,
+          "garment_minimum_cm": 1.171589732170105,
+          "mesh_minimum_cm": 0.1277264952659607,
+          "mesh_minimum_at_seconds": 1.4606651067733765,
+          "mesh_minimum_bone": "mixamorig_LeftHand_Floor",
+          "mesh_minimum_rest_cm": [
+            73.61122131347656,
+            18.02663803100586,
+            144.56698608398438
+          ],
+          "blend_in_mesh_minimum_cm": 1.2885935306549072,
+          "blend_out_mesh_minimum_cm": 0.6783997416496277,
+          "blend_out_frames": 20,
           "completed": 1,
           "plants": [
             {
@@ -91,9 +103,9 @@
                 0.38,
                 0.636
               ],
-              "frames": 91,
-              "closest_cm": 0.12722577154636383,
-              "wrist_drift_cm": 5.8216455184855675
+              "frames": 89,
+              "closest_cm": 0.1277264952659607,
+              "wrist_drift_cm": 5.638816692549236
             },
             {
               "hand": "r",
@@ -101,9 +113,9 @@
                 0.3,
                 0.328
               ],
-              "frames": 11,
-              "closest_cm": 0.24920564889907837,
-              "wrist_drift_cm": 0.02597500302212046
+              "frames": 10,
+              "closest_cm": 0.24808336794376373,
+              "wrist_drift_cm": 0.025374900000187484
             },
             {
               "hand": "r",
@@ -111,16 +123,16 @@
                 0.455,
                 0.702
               ],
-              "frames": 94,
-              "closest_cm": 0.1990099549293518,
-              "wrist_drift_cm": 0.05229686142215718
+              "frames": 95,
+              "closest_cm": 0.1983533501625061,
+              "wrist_drift_cm": 0.026719175600260152
             }
           ]
         },
         "AuToRole": {
           "key": "Three",
           "length_seconds": 4.0,
-          "frames": 483,
+          "frames": 474,
           "expected_travel_cm": [
             154.37847900390636,
             -539.5281982421875
@@ -130,19 +142,25 @@
             -539.5281982421875
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 2.220446049250313e-16,
+          "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.340018093585968,
+          "stance_feet_cm": 0.3400193452835083,
           "hand_minimum_cm": [
-            0.21347884833812714,
-            0.19286192953586578
+            0.15756306052207947,
+            0.13854719698429108
           ],
-          "garment_minimum_cm": 1.19368314743042,
-          "mesh_minimum_cm": 0.19286192953586578,
-          "mesh_minimum_at_seconds": 3.6884212493896484,
-          "blend_in_mesh_minimum_cm": 0.9523140788078308,
-          "blend_out_mesh_minimum_cm": 0.63037109375,
-          "blend_out_frames": 24,
+          "garment_minimum_cm": 1.1821575164794922,
+          "mesh_minimum_cm": 0.13854719698429108,
+          "mesh_minimum_at_seconds": 3.6894149780273438,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -65.56305694580078,
+            33.753883361816406,
+            130.02328491210938
+          ],
+          "blend_in_mesh_minimum_cm": 1.2627954483032227,
+          "blend_out_mesh_minimum_cm": 0.6198728084564209,
+          "blend_out_frames": 20,
           "completed": 1,
           "plants": [
             {
@@ -151,9 +169,9 @@
                 0.246,
                 0.479
               ],
-              "frames": 102,
-              "closest_cm": 0.2303268015384674,
-              "wrist_drift_cm": 0.4456881807843412
+              "frames": 98,
+              "closest_cm": 0.23981663584709167,
+              "wrist_drift_cm": 0.014471618456204366
             },
             {
               "hand": "l",
@@ -161,9 +179,9 @@
                 0.608,
                 0.829
               ],
-              "frames": 103,
-              "closest_cm": 0.21347884833812714,
-              "wrist_drift_cm": 1.8706505593587863
+              "frames": 106,
+              "closest_cm": 0.15756306052207947,
+              "wrist_drift_cm": 7.533572817916675
             },
             {
               "hand": "r",
@@ -171,9 +189,9 @@
                 0.312,
                 0.537
               ],
-              "frames": 96,
-              "closest_cm": 0.21722480654716492,
-              "wrist_drift_cm": 0.028970470430833305
+              "frames": 94,
+              "closest_cm": 0.22995196282863617,
+              "wrist_drift_cm": 0.026833782779724005
             },
             {
               "hand": "r",
@@ -181,14 +199,14 @@
                 0.713,
                 0.921
               ],
-              "frames": 98,
-              "closest_cm": 0.1984378546476364,
-              "wrist_drift_cm": 1.0095029820737795
+              "frames": 100,
+              "closest_cm": 0.19703321158885956,
+              "wrist_drift_cm": 0.8299716907188793
             }
           ]
         }
       },
-      "walked_cm_after_takes": 190.18084306668473
+      "walked_cm_after_takes": 97.09421919023937
     },
     "armed-turtle": {
       "name": "Armed Turtle",
@@ -198,7 +216,7 @@
         "Cartwheel": {
           "key": "Gamepad_FaceButton_Right",
           "length_seconds": 3.5199999809265137,
-          "frames": 425,
+          "frames": 428,
           "expected_travel_cm": [
             267.9463806152344,
             24.436887741088924
@@ -208,18 +226,24 @@
             24.436887741088924
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 2.220446049250313e-16,
+          "max_track_error_cm": 8.881784197001252e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.2999563217163086,
+          "stance_feet_cm": 0.2999534010887146,
           "hand_minimum_cm": [
-            0.19633978605270386,
-            0.19607506692409515
+            0.12712013721466064,
+            0.19576749205589294
           ],
-          "garment_minimum_cm": 1.2024405002593994,
-          "mesh_minimum_cm": 0.19607506692409515,
-          "mesh_minimum_at_seconds": 1.4119101762771606,
-          "blend_in_mesh_minimum_cm": 0.3211100697517395,
-          "blend_out_mesh_minimum_cm": 0.30781611800193787,
+          "garment_minimum_cm": 1.1966817378997803,
+          "mesh_minimum_cm": 0.12712013721466064,
+          "mesh_minimum_at_seconds": 1.2289254665374756,
+          "mesh_minimum_bone": "mixamorig_LeftHand_Floor",
+          "mesh_minimum_rest_cm": [
+            99.10765075683594,
+            32.76320266723633,
+            130.0849609375
+          ],
+          "blend_in_mesh_minimum_cm": 0.3211027979850769,
+          "blend_out_mesh_minimum_cm": 0.30658936500549316,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -229,9 +253,9 @@
                 0.31,
                 0.52
               ],
-              "frames": 77,
-              "closest_cm": 0.19633978605270386,
-              "wrist_drift_cm": 2.1238300903139717
+              "frames": 76,
+              "closest_cm": 0.12712013721466064,
+              "wrist_drift_cm": 0.3312609736808804
             },
             {
               "hand": "r",
@@ -239,16 +263,16 @@
                 0.36,
                 0.57
               ],
-              "frames": 79,
-              "closest_cm": 0.19607506692409515,
-              "wrist_drift_cm": 0.3382975186066788
+              "frames": 76,
+              "closest_cm": 0.19576749205589294,
+              "wrist_drift_cm": 0.31268890333406224
             }
           ]
         },
         "MacacoSide": {
           "key": "Gamepad_FaceButton_Top",
           "length_seconds": 3.2799999713897705,
-          "frames": 395,
+          "frames": 394,
           "expected_travel_cm": [
             -31.407197952270494,
             -93.14875793457031
@@ -260,17 +284,23 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 1.1102230246251565e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.2999563217163086,
+          "stance_feet_cm": 0.2999575138092041,
           "hand_minimum_cm": [
-            0.19573283195495605,
-            0.1949567198753357
+            0.19575250148773193,
+            0.1946660280227661
           ],
-          "garment_minimum_cm": 1.1813703775405884,
-          "mesh_minimum_cm": -0.13520123064517975,
-          "mesh_minimum_at_seconds": 0.08153580129146576,
-          "blend_in_mesh_minimum_cm": -0.13520123064517975,
-          "blend_out_mesh_minimum_cm": 0.3825973868370056,
-          "blend_out_frames": 24,
+          "garment_minimum_cm": 1.1614196300506592,
+          "mesh_minimum_cm": 0.1946660280227661,
+          "mesh_minimum_at_seconds": 1.9813066720962524,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -110.99626922607422,
+            37.76508712768555,
+            122.91927337646484
+          ],
+          "blend_in_mesh_minimum_cm": 0.3208254873752594,
+          "blend_out_mesh_minimum_cm": 0.30633604526519775,
+          "blend_out_frames": 22,
           "completed": 1,
           "plants": [
             {
@@ -279,9 +309,9 @@
                 0.38,
                 0.636
               ],
-              "frames": 91,
-              "closest_cm": 0.19573283195495605,
-              "wrist_drift_cm": 5.16005617605185
+              "frames": 88,
+              "closest_cm": 0.19575250148773193,
+              "wrist_drift_cm": 3.254433796346382
             },
             {
               "hand": "r",
@@ -290,8 +320,8 @@
                 0.328
               ],
               "frames": 11,
-              "closest_cm": 0.23913776874542236,
-              "wrist_drift_cm": 1.116242391671143
+              "closest_cm": 0.23637211322784424,
+              "wrist_drift_cm": 2.2924467755883713
             },
             {
               "hand": "r",
@@ -300,15 +330,15 @@
                 0.702
               ],
               "frames": 94,
-              "closest_cm": 0.1949567198753357,
-              "wrist_drift_cm": 0.07318006383553297
+              "closest_cm": 0.1946660280227661,
+              "wrist_drift_cm": 0.07890140251432179
             }
           ]
         },
         "AuToRole": {
           "key": "Gamepad_RightTrigger",
           "length_seconds": 4.0,
-          "frames": 482,
+          "frames": 472,
           "expected_travel_cm": [
             157.4187469482423,
             -389.81756591796864
@@ -320,16 +350,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.2999563217163086,
+          "stance_feet_cm": 0.2999575138092041,
           "hand_minimum_cm": [
-            0.19578900933265686,
-            0.18592888116836548
+            0.11163842678070068,
+            0.14153629541397095
           ],
-          "garment_minimum_cm": 1.1904577016830444,
-          "mesh_minimum_cm": 0.18592888116836548,
-          "mesh_minimum_at_seconds": 3.461256742477417,
-          "blend_in_mesh_minimum_cm": 0.45804309844970703,
-          "blend_out_mesh_minimum_cm": 0.38725173473358154,
+          "garment_minimum_cm": 1.1916985511779785,
+          "mesh_minimum_cm": 0.11163842678070068,
+          "mesh_minimum_at_seconds": 2.471980094909668,
+          "mesh_minimum_bone": "mixamorig_LeftHand_Floor",
+          "mesh_minimum_rest_cm": [
+            110.98571014404297,
+            63.91865158081055,
+            123.74608612060547
+          ],
+          "blend_in_mesh_minimum_cm": 0.3198508024215698,
+          "blend_out_mesh_minimum_cm": 0.3082619905471802,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -339,9 +375,9 @@
                 0.246,
                 0.479
               ],
-              "frames": 102,
-              "closest_cm": 0.19578900933265686,
-              "wrist_drift_cm": 0.020062283617491735
+              "frames": 101,
+              "closest_cm": 0.1959840953350067,
+              "wrist_drift_cm": 0.017016190775367465
             },
             {
               "hand": "l",
@@ -349,9 +385,9 @@
                 0.608,
                 0.829
               ],
-              "frames": 102,
-              "closest_cm": 0.22995498776435852,
-              "wrist_drift_cm": 0.045150247694158895
+              "frames": 96,
+              "closest_cm": 0.11163842678070068,
+              "wrist_drift_cm": 0.05374640274104667
             },
             {
               "hand": "r",
@@ -359,9 +395,9 @@
                 0.312,
                 0.537
               ],
-              "frames": 96,
-              "closest_cm": 0.19492197036743164,
-              "wrist_drift_cm": 0.033313589020325496
+              "frames": 98,
+              "closest_cm": 0.19573569297790527,
+              "wrist_drift_cm": 0.03683829404904821
             },
             {
               "hand": "r",
@@ -369,14 +405,14 @@
                 0.713,
                 0.921
               ],
-              "frames": 97,
-              "closest_cm": 0.18592888116836548,
-              "wrist_drift_cm": 3.0462474559545436
+              "frames": 99,
+              "closest_cm": 0.14153629541397095,
+              "wrist_drift_cm": 3.276437350168789
             }
           ]
         }
       },
-      "walked_cm_after_takes": 190.7178179386303
+      "walked_cm_after_takes": 73.97352725807771
     },
     "galan-monster": {
       "name": "Galan Monster",
@@ -386,7 +422,7 @@
         "Cartwheel": {
           "key": "One",
           "length_seconds": 3.5199999809265137,
-          "frames": 420,
+          "frames": 412,
           "expected_travel_cm": [
             507.63519287109375,
             41.321838378906364
@@ -396,18 +432,24 @@
             41.321838378906364
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 5.551115123125783e-17,
+          "max_track_error_cm": 4.440892098500626e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.4756815433502197,
+          "stance_feet_cm": 0.47702252864837646,
           "hand_minimum_cm": [
-            0.19635009765625,
-            0.1962127685546875
+            0.1957244873046875,
+            0.196258544921875
           ],
-          "garment_minimum_cm": 14.719276428222656,
-          "mesh_minimum_cm": 0.1962127685546875,
-          "mesh_minimum_at_seconds": 1.8605291843414307,
-          "blend_in_mesh_minimum_cm": 0.7094732522964478,
-          "blend_out_mesh_minimum_cm": 0.558958113193512,
+          "garment_minimum_cm": 14.805037498474121,
+          "mesh_minimum_cm": 0.1957244873046875,
+          "mesh_minimum_at_seconds": 1.279094934463501,
+          "mesh_minimum_bone": "mixamorig_LeftHand_Floor",
+          "mesh_minimum_rest_cm": [
+            137.59548950195312,
+            10.88187313079834,
+            193.1239013671875
+          ],
+          "blend_in_mesh_minimum_cm": 0.7400481104850769,
+          "blend_out_mesh_minimum_cm": 0.5432957410812378,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -417,9 +459,9 @@
                 0.31,
                 0.52
               ],
-              "frames": 77,
-              "closest_cm": 0.19635009765625,
-              "wrist_drift_cm": 0.12064669342783649
+              "frames": 78,
+              "closest_cm": 0.1957244873046875,
+              "wrist_drift_cm": 0.09766606993413342
             },
             {
               "hand": "r",
@@ -427,16 +469,16 @@
                 0.36,
                 0.57
               ],
-              "frames": 79,
-              "closest_cm": 0.1962127685546875,
-              "wrist_drift_cm": 0.12605726871164566
+              "frames": 73,
+              "closest_cm": 0.196258544921875,
+              "wrist_drift_cm": 0.09118741847865297
             }
           ]
         },
         "MacacoSide": {
           "key": "Two",
           "length_seconds": 3.2799999713897705,
-          "frames": 396,
+          "frames": 398,
           "expected_travel_cm": [
             -61.16648483276364,
             -175.74478149414062
@@ -448,16 +490,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 2.220446049250313e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.4756815433502197,
+          "stance_feet_cm": 0.47568279504776,
           "hand_minimum_cm": [
             0.1948089599609375,
-            0.1894989013671875
+            0.1877593994140625
           ],
-          "garment_minimum_cm": 1.3013288974761963,
-          "mesh_minimum_cm": 0.1894989013671875,
-          "mesh_minimum_at_seconds": 2.22927188873291,
-          "blend_in_mesh_minimum_cm": 2.645477294921875,
-          "blend_out_mesh_minimum_cm": 1.2547520399093628,
+          "garment_minimum_cm": 1.870568037033081,
+          "mesh_minimum_cm": 0.1877593994140625,
+          "mesh_minimum_at_seconds": 2.235410451889038,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -138.80035400390625,
+            -1.1374905109405518,
+            195.00222778320312
+          ],
+          "blend_in_mesh_minimum_cm": 0.7997359037399292,
+          "blend_out_mesh_minimum_cm": 0.5852757692337036,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -469,7 +517,7 @@
               ],
               "frames": 91,
               "closest_cm": 0.1948089599609375,
-              "wrist_drift_cm": 0.15729889508211203
+              "wrist_drift_cm": 0.3813431633323183
             },
             {
               "hand": "r",
@@ -478,8 +526,8 @@
                 0.328
               ],
               "frames": 11,
-              "closest_cm": 0.24847412109375,
-              "wrist_drift_cm": 0.013478239810660717
+              "closest_cm": 0.2474365234375,
+              "wrist_drift_cm": 0.03106158674252286
             },
             {
               "hand": "r",
@@ -487,16 +535,16 @@
                 0.455,
                 0.702
               ],
-              "frames": 93,
-              "closest_cm": 0.1894989013671875,
-              "wrist_drift_cm": 0.07112075127301791
+              "frames": 94,
+              "closest_cm": 0.1877593994140625,
+              "wrist_drift_cm": 0.07728933084487602
             }
           ]
         },
         "AuToRole": {
           "key": "Three",
           "length_seconds": 4.0,
-          "frames": 482,
+          "frames": 479,
           "expected_travel_cm": [
             290.79190063476574,
             -740.7647705078125
@@ -508,16 +556,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.4756815433502197,
+          "stance_feet_cm": 0.47568279504776,
           "hand_minimum_cm": [
-            0.17236328125,
-            0.1934661865234375
+            0.16143798828125,
+            0.1941680908203125
           ],
-          "garment_minimum_cm": 1.1968002319335938,
-          "mesh_minimum_cm": 0.17236328125,
-          "mesh_minimum_at_seconds": 2.4222230911254883,
-          "blend_in_mesh_minimum_cm": 0.39202451705932617,
-          "blend_out_mesh_minimum_cm": 0.27778351306915283,
+          "garment_minimum_cm": 1.193511962890625,
+          "mesh_minimum_cm": 0.16143798828125,
+          "mesh_minimum_at_seconds": 2.4200057983398438,
+          "mesh_minimum_bone": "mixamorig_LeftHand_Floor",
+          "mesh_minimum_rest_cm": [
+            137.59548950195312,
+            10.88187313079834,
+            193.1239013671875
+          ],
+          "blend_in_mesh_minimum_cm": 0.4025235176086426,
+          "blend_out_mesh_minimum_cm": 0.27778398990631104,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -527,9 +581,9 @@
                 0.246,
                 0.479
               ],
-              "frames": 102,
-              "closest_cm": 0.1922149658203125,
-              "wrist_drift_cm": 0.04768460715816467
+              "frames": 100,
+              "closest_cm": 0.1915740966796875,
+              "wrist_drift_cm": 0.04392865822495046
             },
             {
               "hand": "l",
@@ -538,8 +592,8 @@
                 0.829
               ],
               "frames": 102,
-              "closest_cm": 0.1914825439453125,
-              "wrist_drift_cm": 8.284338026002827
+              "closest_cm": 0.1932830810546875,
+              "wrist_drift_cm": 8.234640322116046
             },
             {
               "hand": "r",
@@ -547,9 +601,9 @@
                 0.312,
                 0.537
               ],
-              "frames": 96,
-              "closest_cm": 0.1938629150390625,
-              "wrist_drift_cm": 0.045874828534350966
+              "frames": 98,
+              "closest_cm": 0.1945953369140625,
+              "wrist_drift_cm": 0.03945649914309571
             },
             {
               "hand": "r",
@@ -557,14 +611,14 @@
                 0.713,
                 0.921
               ],
-              "frames": 98,
-              "closest_cm": 0.1934661865234375,
-              "wrist_drift_cm": 1.0352289038290967
+              "frames": 94,
+              "closest_cm": 0.1941680908203125,
+              "wrist_drift_cm": 0.7619771043294852
             }
           ]
         }
       },
-      "walked_cm_after_takes": 188.16619987866673
+      "walked_cm_after_takes": 130.38564677076698
     },
     "panda": {
       "name": "Panda",
@@ -574,7 +628,7 @@
         "Cartwheel": {
           "key": "Gamepad_FaceButton_Right",
           "length_seconds": 3.5199999809265137,
-          "frames": 425,
+          "frames": 430,
           "expected_travel_cm": [
             392.3855895996094,
             5.573211669921932
@@ -584,18 +638,24 @@
             5.573211669921932
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 2.7755575615628914e-17,
+          "max_track_error_cm": 8.881784197001252e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.5075211524963379,
+          "stance_feet_cm": 0.507392168045044,
           "hand_minimum_cm": [
-            0.1967308521270752,
-            0.19430077075958252
+            0.19733399152755737,
+            0.19543901085853577
           ],
-          "garment_minimum_cm": 12.08867073059082,
-          "mesh_minimum_cm": 0.19430077075958252,
-          "mesh_minimum_at_seconds": 1.9763009548187256,
-          "blend_in_mesh_minimum_cm": 0.4038035571575165,
-          "blend_out_mesh_minimum_cm": 0.3992622494697571,
+          "garment_minimum_cm": 12.003532409667969,
+          "mesh_minimum_cm": 0.19543901085853577,
+          "mesh_minimum_at_seconds": 1.3674280643463135,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -92.32183837890625,
+            29.8699951171875,
+            118.57732391357422
+          ],
+          "blend_in_mesh_minimum_cm": 0.4024646282196045,
+          "blend_out_mesh_minimum_cm": 0.39925578236579895,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -605,9 +665,9 @@
                 0.31,
                 0.52
               ],
-              "frames": 77,
-              "closest_cm": 0.1967308521270752,
-              "wrist_drift_cm": 0.07671597331673258
+              "frames": 81,
+              "closest_cm": 0.19733399152755737,
+              "wrist_drift_cm": 0.07054465691256714
             },
             {
               "hand": "r",
@@ -615,16 +675,16 @@
                 0.36,
                 0.57
               ],
-              "frames": 79,
-              "closest_cm": 0.19430077075958252,
-              "wrist_drift_cm": 0.35231489342707006
+              "frames": 80,
+              "closest_cm": 0.19543901085853577,
+              "wrist_drift_cm": 0.20373166305474694
             }
           ]
         },
         "MacacoSide": {
           "key": "Gamepad_FaceButton_Top",
           "length_seconds": 3.2799999713897705,
-          "frames": 396,
+          "frames": 401,
           "expected_travel_cm": [
             -56.09333038330075,
             -131.95608520507812
@@ -636,16 +696,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 2.220446049250313e-16,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.5075211524963379,
+          "stance_feet_cm": 0.5075147747993469,
           "hand_minimum_cm": [
-            0.19475534558296204,
-            0.1921689510345459
+            0.1949678659439087,
+            0.19316014647483826
           ],
-          "garment_minimum_cm": 1.1827969551086426,
-          "mesh_minimum_cm": 0.1921689510345459,
-          "mesh_minimum_at_seconds": 2.0013949871063232,
-          "blend_in_mesh_minimum_cm": 0.25375819206237793,
-          "blend_out_mesh_minimum_cm": 0.3174615800380707,
+          "garment_minimum_cm": 1.2884595394134521,
+          "mesh_minimum_cm": 0.19316014647483826,
+          "mesh_minimum_at_seconds": 1.9861568212509155,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -89.47096252441406,
+            28.494873046875,
+            121.61439514160156
+          ],
+          "blend_in_mesh_minimum_cm": 0.4056102931499481,
+          "blend_out_mesh_minimum_cm": 0.4030003547668457,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -655,9 +721,9 @@
                 0.38,
                 0.636
               ],
-              "frames": 91,
-              "closest_cm": 0.19475534558296204,
-              "wrist_drift_cm": 0.03546761714430899
+              "frames": 92,
+              "closest_cm": 0.1949678659439087,
+              "wrist_drift_cm": 0.037410988590861664
             },
             {
               "hand": "r",
@@ -666,8 +732,8 @@
                 0.328
               ],
               "frames": 11,
-              "closest_cm": 0.19884568452835083,
-              "wrist_drift_cm": 0.0512923550005622
+              "closest_cm": 0.19886022806167603,
+              "wrist_drift_cm": 0.060321022640018374
             },
             {
               "hand": "r",
@@ -675,16 +741,16 @@
                 0.455,
                 0.702
               ],
-              "frames": 94,
-              "closest_cm": 0.1921689510345459,
-              "wrist_drift_cm": 0.08632228823125447
+              "frames": 97,
+              "closest_cm": 0.19316014647483826,
+              "wrist_drift_cm": 0.12143854535850847
             }
           ]
         },
         "AuToRole": {
           "key": "Gamepad_RightTrigger",
           "length_seconds": 4.0,
-          "frames": 483,
+          "frames": 489,
           "expected_travel_cm": [
             185.32974243164074,
             -584.4854125976562
@@ -696,16 +762,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.5075211524963379,
+          "stance_feet_cm": 0.5075147747993469,
           "hand_minimum_cm": [
-            0.17666923999786377,
-            0.1684730052947998
+            0.18100035190582275,
+            0.16203784942626953
           ],
-          "garment_minimum_cm": 8.710214614868164,
-          "mesh_minimum_cm": -0.023798853158950806,
-          "mesh_minimum_at_seconds": 4.141668200492859,
-          "blend_in_mesh_minimum_cm": 0.11303649842739105,
-          "blend_out_mesh_minimum_cm": -0.023798853158950806,
+          "garment_minimum_cm": 9.489570617675781,
+          "mesh_minimum_cm": 0.16203784942626953,
+          "mesh_minimum_at_seconds": 3.456512928009033,
+          "mesh_minimum_bone": "mixamorig_RightHand_Floor",
+          "mesh_minimum_rest_cm": [
+            -92.32183837890625,
+            29.8699951171875,
+            118.57732391357422
+          ],
+          "blend_in_mesh_minimum_cm": 0.39986753463745117,
+          "blend_out_mesh_minimum_cm": 0.39514559507369995,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -715,9 +787,9 @@
                 0.246,
                 0.479
               ],
-              "frames": 102,
-              "closest_cm": 0.17666923999786377,
-              "wrist_drift_cm": 0.04502506699033322
+              "frames": 103,
+              "closest_cm": 0.18100035190582275,
+              "wrist_drift_cm": 0.025129638986530513
             },
             {
               "hand": "l",
@@ -725,9 +797,9 @@
                 0.608,
                 0.829
               ],
-              "frames": 103,
-              "closest_cm": 0.19491195678710938,
-              "wrist_drift_cm": 0.12367668341307489
+              "frames": 105,
+              "closest_cm": 0.19555318355560303,
+              "wrist_drift_cm": 0.05459893381939335
             },
             {
               "hand": "r",
@@ -735,9 +807,9 @@
                 0.312,
                 0.537
               ],
-              "frames": 96,
-              "closest_cm": 0.1971464455127716,
-              "wrist_drift_cm": 0.044168624471339964
+              "frames": 99,
+              "closest_cm": 0.19685471057891846,
+              "wrist_drift_cm": 0.03434837549840034
             },
             {
               "hand": "r",
@@ -745,14 +817,14 @@
                 0.713,
                 0.921
               ],
-              "frames": 98,
-              "closest_cm": 0.1684730052947998,
-              "wrist_drift_cm": 1.2007850172124834
+              "frames": 99,
+              "closest_cm": 0.16203784942626953,
+              "wrist_drift_cm": 1.3068647768920973
             }
           ]
         }
       },
-      "walked_cm_after_takes": 191.19421227731755
+      "walked_cm_after_takes": 84.85234646013173
     },
     "god-being": {
       "name": "God Being",
@@ -762,28 +834,34 @@
         "Cartwheel": {
           "key": "One",
           "length_seconds": 3.5199999809265137,
-          "frames": 421,
+          "frames": 429,
           "expected_travel_cm": [
             300.2847595214844,
             32.0370712280274
           ],
           "travel_cm": [
-            300.2847595214844,
-            32.0370712280274
+            300.28448486328125,
+            32.036857604980526
           ],
-          "end_error_cm": 0.0,
-          "max_track_error_cm": 2.7755575615628914e-17,
+          "end_error_cm": 0.00034795392611668027,
+          "max_track_error_cm": 0.00034795392611668027,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.3268362283706665,
+          "stance_feet_cm": 0.3268185257911682,
           "hand_minimum_cm": [
-            0.1987457275390625,
-            0.19818115234375
+            0.198577880859375,
+            0.198333740234375
           ],
-          "garment_minimum_cm": 1.185097098350525,
-          "mesh_minimum_cm": 0.19818115234375,
-          "mesh_minimum_at_seconds": 1.8456050157546997,
-          "blend_in_mesh_minimum_cm": 0.5786136388778687,
-          "blend_out_mesh_minimum_cm": 0.41783952713012695,
+          "garment_minimum_cm": 1.1981514692306519,
+          "mesh_minimum_cm": 0.198333740234375,
+          "mesh_minimum_at_seconds": 1.845328688621521,
+          "mesh_minimum_bone": "mixamorig_RightHand",
+          "mesh_minimum_rest_cm": [
+            -78.88307189941406,
+            17.686565399169922,
+            155.34417724609375
+          ],
+          "blend_in_mesh_minimum_cm": 0.5826352834701538,
+          "blend_out_mesh_minimum_cm": 0.4178199768066406,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -793,9 +871,9 @@
                 0.31,
                 0.52
               ],
-              "frames": 77,
-              "closest_cm": 0.1987457275390625,
-              "wrist_drift_cm": 0.044095231289144984
+              "frames": 81,
+              "closest_cm": 0.198577880859375,
+              "wrist_drift_cm": 0.07064607332333195
             },
             {
               "hand": "r",
@@ -803,16 +881,16 @@
                 0.36,
                 0.57
               ],
-              "frames": 79,
-              "closest_cm": 0.19818115234375,
-              "wrist_drift_cm": 0.03511399841210156
+              "frames": 81,
+              "closest_cm": 0.198333740234375,
+              "wrist_drift_cm": 0.0559215548440851
             }
           ]
         },
         "MacacoSide": {
           "key": "Two",
           "length_seconds": 3.2799999713897705,
-          "frames": 396,
+          "frames": 394,
           "expected_travel_cm": [
             -33.64441299438475,
             -105.07966613769531
@@ -822,18 +900,24 @@
             -105.07966613769531
           ],
           "end_error_cm": 0.0,
-          "max_track_error_cm": 4.440892098500626e-16,
+          "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.3268362283706665,
+          "stance_feet_cm": 0.3268374800682068,
           "hand_minimum_cm": [
-            0.0895843505859375,
-            0.1959075927734375
+            0.1970977783203125,
+            0.19134521484375
           ],
-          "garment_minimum_cm": 1.1752185821533203,
-          "mesh_minimum_cm": 0.0895843505859375,
-          "mesh_minimum_at_seconds": 1.2970179319381714,
-          "blend_in_mesh_minimum_cm": 1.5990078449249268,
-          "blend_out_mesh_minimum_cm": 0.7868896722793579,
+          "garment_minimum_cm": 1.1724566221237183,
+          "mesh_minimum_cm": 0.19134521484375,
+          "mesh_minimum_at_seconds": 1.0491607189178467,
+          "mesh_minimum_bone": "mixamorig_RightHand",
+          "mesh_minimum_rest_cm": [
+            -78.88307189941406,
+            17.686565399169922,
+            155.34417724609375
+          ],
+          "blend_in_mesh_minimum_cm": 1.448033094406128,
+          "blend_out_mesh_minimum_cm": 0.6384960412979126,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -843,9 +927,9 @@
                 0.38,
                 0.636
               ],
-              "frames": 91,
-              "closest_cm": 0.0895843505859375,
-              "wrist_drift_cm": 0.0273012449161333
+              "frames": 92,
+              "closest_cm": 0.1970977783203125,
+              "wrist_drift_cm": 0.005804281271435886
             },
             {
               "hand": "r",
@@ -854,8 +938,8 @@
                 0.328
               ],
               "frames": 11,
-              "closest_cm": 0.2081756591796875,
-              "wrist_drift_cm": 5.44196921621062
+              "closest_cm": 0.19134521484375,
+              "wrist_drift_cm": 0.9552117929628149
             },
             {
               "hand": "r",
@@ -863,16 +947,16 @@
                 0.455,
                 0.702
               ],
-              "frames": 94,
-              "closest_cm": 0.1959075927734375,
-              "wrist_drift_cm": 0.10019970578426372
+              "frames": 97,
+              "closest_cm": 0.1957855224609375,
+              "wrist_drift_cm": 0.008860485768572084
             }
           ]
         },
         "AuToRole": {
           "key": "Three",
           "length_seconds": 4.0,
-          "frames": 482,
+          "frames": 491,
           "expected_travel_cm": [
             183.37423706054693,
             -434.76354980468744
@@ -884,16 +968,22 @@
           "end_error_cm": 0.0,
           "max_track_error_cm": 0.0,
           "yaw_change_deg": 0.0,
-          "stance_feet_cm": 0.3268362283706665,
+          "stance_feet_cm": 0.3268374800682068,
           "hand_minimum_cm": [
-            0.1981353759765625,
-            0.07452392578125
+            0.1984100341796875,
+            0.198272705078125
           ],
-          "garment_minimum_cm": 1.1820846796035767,
-          "mesh_minimum_cm": 0.07452392578125,
-          "mesh_minimum_at_seconds": 3.672898054122925,
-          "blend_in_mesh_minimum_cm": 1.062922716140747,
-          "blend_out_mesh_minimum_cm": 0.6596156358718872,
+          "garment_minimum_cm": 1.1754465103149414,
+          "mesh_minimum_cm": 0.198272705078125,
+          "mesh_minimum_at_seconds": 1.5324177742004395,
+          "mesh_minimum_bone": "mixamorig_RightHand",
+          "mesh_minimum_rest_cm": [
+            -78.88307189941406,
+            17.686565399169922,
+            155.34417724609375
+          ],
+          "blend_in_mesh_minimum_cm": 1.1860928535461426,
+          "blend_out_mesh_minimum_cm": 0.5525596141815186,
           "blend_out_frames": 24,
           "completed": 1,
           "plants": [
@@ -903,9 +993,9 @@
                 0.246,
                 0.479
               ],
-              "frames": 102,
-              "closest_cm": 0.1981353759765625,
-              "wrist_drift_cm": 0.026654386228963597
+              "frames": 103,
+              "closest_cm": 0.1984100341796875,
+              "wrist_drift_cm": 0.039287816771934374
             },
             {
               "hand": "l",
@@ -913,9 +1003,9 @@
                 0.608,
                 0.829
               ],
-              "frames": 103,
-              "closest_cm": 0.2407379150390625,
-              "wrist_drift_cm": 0.11259400127210398
+              "frames": 106,
+              "closest_cm": 0.24334716796875,
+              "wrist_drift_cm": 0.1901693457100709
             },
             {
               "hand": "r",
@@ -923,9 +1013,9 @@
                 0.312,
                 0.537
               ],
-              "frames": 96,
-              "closest_cm": 0.1987457275390625,
-              "wrist_drift_cm": 0.02464469563918738
+              "frames": 99,
+              "closest_cm": 0.198272705078125,
+              "wrist_drift_cm": 0.02637995048883195
             },
             {
               "hand": "r",
@@ -933,14 +1023,14 @@
                 0.713,
                 0.921
               ],
-              "frames": 98,
-              "closest_cm": 0.07452392578125,
-              "wrist_drift_cm": 0.654754173730937
+              "frames": 99,
+              "closest_cm": 0.2314910888671875,
+              "wrist_drift_cm": 0.43948727679703803
             }
           ]
         }
       },
-      "walked_cm_after_takes": 191.0591115298418
+      "walked_cm_after_takes": 97.68213450555194
     }
   },
   "failures": [],

@@ -73,7 +73,8 @@ def flag_skeletal_materials(mesh):
 def describe(slug, path):
     assets = assets_under(path)
     meshes = [asset for asset in assets if isinstance(asset, unreal.SkeletalMesh)]
-    sequences = [asset for asset in assets if isinstance(asset, unreal.AnimSequence)]
+    # The walk and run cycles come from Scripts/import_furious_five_cycles.py.
+    sequences = [asset for asset in assets if isinstance(asset, unreal.AnimSequence) and "-locomotion" not in asset.get_name()]
     inventory = [(a.get_name(), a.get_class().get_name()) for a in assets if a]
     require(len(meshes) == 1, f"{slug} expected one skeletal mesh, found {inventory}")
     require(len(sequences) == 3, f"{slug} expected three sequences, found {inventory}")

@@ -36,3 +36,8 @@ __pycache__/
 /Content/Aetherbound/Marketplace/
 /Content/Aetherbound/**/__ExternalActors__/
 /Content/Aetherbound/**/__ExternalObjects__/
+# RealMotion Pro library clips and the walk/run bakes made from them carry licensed animation and the character
+# meshes; rebuild them locally (Animation/FuriousFive/README.md).
+/Animation/FuriousFive/realmotion/
+/Animation/FuriousFive/retargets/*-locomotion.blend
+/Animation/FuriousFive/retargets/*-locomotion.glb

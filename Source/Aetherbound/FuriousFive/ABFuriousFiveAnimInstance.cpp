@@ -1,9 +1,11 @@
 #include "ABFuriousFiveAnimInstance.h"
 
 #include "ABFuriousFiveExplorer.h"
+#include "ABFuriousSoleData.h"
 #include "AnimationRuntime.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "BonePose.h"
 #include "Engine/SkeletalMesh.h"
 
@@ -11,6 +13,8 @@ namespace
 {
 constexpr uint8 FuriousContactRole = 1 << 0;
 constexpr uint8 FuriousFootRole = 1 << 1;
+/** Asks LowestJoint to count the sole points too. */
+constexpr uint8 FuriousSoleRole = 1 << 2;
 /** How far the stance's lowest foot joint is kept above the reference pose's, in centimetres. */
 constexpr float FuriousStanceClearance = 0.3f;
 }
@@ -19,14 +23,21 @@ void FABFuriousFiveAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float Del
 {
     FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
 
-    // The pose is read here, on the game thread, after the movement component has advanced the take's
-    // root motion for this frame. The pose and the capsule therefore stay on the same time.
+    // The pose is read here, on the game thread, after the movement component has moved the capsule for this
+    // frame (the take's root motion or a walk). The pose and the capsule therefore stay on the same time.
     FABAcrobaticPose Pose;
-    if (const AABFuriousFiveExplorer* Member = Cast<AABFuriousFiveExplorer>(InAnimInstance->GetOwningActor()))
+    if (AABFuriousFiveExplorer* Member = Cast<AABFuriousFiveExplorer>(InAnimInstance->GetOwningActor()))
     {
+        Member->AdvanceLocomotionPhase();
         Pose = Member->GetAcrobaticPose();
     }
     Stance = Pose.Stance;
+    Walk = Pose.Walk;
+    Run = Pose.Run;
+    WalkTime = Pose.WalkTime;
+    RunTime = Pose.RunTime;
+    RunAlpha = Pose.RunAlpha;
+    LocomotionWeight = Pose.LocomotionWeight;
     Move = Pose.Move;
     MoveTime = Pose.MoveTime;
     MoveWeight = Pose.MoveWeight;
@@ -62,6 +73,38 @@ void FABFuriousFiveAnimProxy::CacheBoneRoles(const FBoneContainer& Bones)
         }
     }
 
+    SolePoints.Reset();
+    const USkeleton* SkeletonAsset = Bones.GetSkeletonAsset();
+    const TArray<UAssetUserData*>* UserData = SkeletonAsset ? SkeletonAsset->GetAssetUserDataArray() : nullptr;
+    for (const UAssetUserData* Entry : UserData ? *UserData : TArray<UAssetUserData*>())
+    {
+        const UABFuriousSoleData* Soles = Cast<UABFuriousSoleData>(Entry);
+        for (const FABFuriousSolePoint& Source : Soles ? Soles->Points : TArray<FABFuriousSolePoint>())
+        {
+            FSolePoint Point;
+            float Total = 0.0f;
+            for (const FABFuriousSoleInfluence& Influence : Source.Influences)
+            {
+                const int32 MeshBone = Bones.GetPoseBoneIndexForBoneName(Influence.Bone);
+                const FCompactPoseBoneIndex Bone = MeshBone == INDEX_NONE
+                    ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshBone));
+                if (Bone.IsValid() && Influence.Weight > 0.0f)
+                {
+                    Point.Add({Bone, Influence.Offset, Influence.Weight});
+                    Total += Influence.Weight;
+                }
+            }
+            for (FSoleInfluence& Influence : Point)
+            {
+                Influence.Weight /= Total;
+            }
+            if (!Point.IsEmpty())
+            {
+                SolePoints.Add(MoveTemp(Point));
+            }
+        }
+    }
+
     FCompactPose Reference;
     Reference.SetBoneContainer(&Bones);
     Reference.ResetToRefPose();
@@ -81,6 +124,19 @@ TOptional<float> FABFuriousFiveAnimProxy::LowestJoint(const FCompactPose& Pose, 
             Lowest = Lowest.IsSet() ? FMath::Min(Lowest.GetValue(), Height) : Height;
         }
     }
+    if (Roles & FuriousSoleRole)
+    {
+        for (const FSolePoint& Point : SolePoints)
+        {
+            // Skinned as the mesh skins it: each bone carries the point by its weight.
+            double Height = 0.0;
+            for (const FSoleInfluence& Influence : Point)
+            {
+                Height += Space.GetComponentSpaceTransform(Influence.Bone).TransformPosition(Influence.Offset).Z * Influence.Weight;
+            }
+            Lowest = Lowest.IsSet() ? FMath::Min(Lowest.GetValue(), static_cast<float>(Height)) : static_cast<float>(Height);
+        }
+    }
     return Lowest;
 }
 
@@ -88,30 +144,11 @@ bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
 {
     CacheBoneRoles(Output.Pose.GetBoneContainer());
 
-    // The hips are the root bone of these rigs, so their local translation is in component space.
-    const FCompactPoseBoneIndex Hips(0);
-    FAnimationPoseData Result(Output);
     const bool bShowMove = Move && MoveWeight > UE_KINDA_SMALL_NUMBER;
-    const bool bShowStance = !bShowMove || MoveWeight < 1.0f - UE_KINDA_SMALL_NUMBER;
-
-    if (bShowStance)
+    const bool bShowBase = !bShowMove || MoveWeight < 1.0f - UE_KINDA_SMALL_NUMBER;
+    if (bShowBase)
     {
-        if (Stance)
-        {
-            Stance->GetAnimationPose(Result, FAnimExtractContext(0.0));
-            // The stance is the first frame of a take that was lifted to clear the floor over its whole length,
-            // so its feet can hover. Rest them on the floor instead.
-            const TOptional<float> StanceFeet = LowestJoint(Output.Pose, FuriousFootRole);
-            if (StanceFeet.IsSet() && ReferenceFeet.IsSet())
-            {
-                const float Drop = StanceFeet.GetValue() - ReferenceFeet.GetValue() - FuriousStanceClearance;
-                Output.Pose[Hips].AddToTranslation(FVector(0.0, 0.0, -Drop));
-            }
-        }
-        else
-        {
-            Output.ResetToRefPose();
-        }
+        EvaluateBase(Output);
     }
     if (!bShowMove)
     {
@@ -122,33 +159,102 @@ bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
     FAnimationPoseData MoveData(MovePose);
     Move->GetAnimationPose(MoveData, FAnimExtractContext(static_cast<double>(MoveTime)));
 
-    FTransform& MoveHips = MovePose.Pose[Hips];
+    // The hips are the root bone of these rigs, so their local translation is in component space.
+    FTransform& MoveHips = MovePose.Pose[FCompactPoseBoneIndex(0)];
     const FVector Translation = MoveHips.GetTranslation();
     MoveHips.SetTranslation(FVector(Anchor.X, Anchor.Y, Translation.Z));
 
-    if (!bShowStance)
+    if (bShowBase)
+    {
+        BlendOnFloor(Output, MovePose, MoveWeight);
+    }
+    else
     {
         Output.Pose.CopyBonesFrom(MovePose.Pose);
         Output.Curve.CopyFrom(MovePose.Curve);
         Output.CustomAttributes.CopyFrom(MovePose.CustomAttributes);
-        return true;
     }
+    return true;
+}
 
-    const TOptional<float> StanceLowest = LowestJoint(Output.Pose, FuriousContactRole);
-    const TOptional<float> MoveLowest = LowestJoint(MovePose.Pose, FuriousContactRole);
-    FAnimationRuntime::BlendTwoPosesTogetherInPlace(Result, MoveData, 1.0f - MoveWeight);
-    const TOptional<float> BlendLowest = LowestJoint(Output.Pose, FuriousContactRole);
-    if (StanceLowest.IsSet() && MoveLowest.IsSet() && BlendLowest.IsSet())
+void FABFuriousFiveAnimProxy::EvaluateBase(FPoseContext& Output)
+{
+    const bool bShowCycles = Walk && Run && LocomotionWeight > UE_KINDA_SMALL_NUMBER;
+    const bool bShowStance = !bShowCycles || LocomotionWeight < 1.0f - UE_KINDA_SMALL_NUMBER;
+    if (bShowStance)
+    {
+        EvaluateStance(Output);
+    }
+    if (!bShowCycles)
+    {
+        return;
+    }
+    if (!bShowStance)
+    {
+        EvaluateCycles(Output);
+        return;
+    }
+    FPoseContext Cycles(this);
+    EvaluateCycles(Cycles);
+    BlendOnFloor(Output, Cycles, LocomotionWeight);
+}
+
+void FABFuriousFiveAnimProxy::EvaluateStance(FPoseContext& Output)
+{
+    if (!Stance)
+    {
+        Output.ResetToRefPose();
+        return;
+    }
+    FAnimationPoseData Result(Output);
+    Stance->GetAnimationPose(Result, FAnimExtractContext(0.0));
+    // The stance is the first frame of a take that was lifted to clear the floor over its whole length,
+    // so its feet can hover. Rest them on the floor instead.
+    const TOptional<float> StanceFeet = LowestJoint(Output.Pose, FuriousFootRole);
+    if (StanceFeet.IsSet() && ReferenceFeet.IsSet())
+    {
+        const float Drop = StanceFeet.GetValue() - ReferenceFeet.GetValue() - FuriousStanceClearance;
+        Output.Pose[FCompactPoseBoneIndex(0)].AddToTranslation(FVector(0.0, 0.0, -Drop));
+    }
+}
+
+void FABFuriousFiveAnimProxy::EvaluateCycles(FPoseContext& Output)
+{
+    FAnimationPoseData Result(Output);
+    if (RunAlpha < 1.0f - UE_KINDA_SMALL_NUMBER)
+    {
+        Walk->GetAnimationPose(Result, FAnimExtractContext(static_cast<double>(WalkTime)));
+        if (RunAlpha <= UE_KINDA_SMALL_NUMBER)
+        {
+            return;
+        }
+        FPoseContext RunPose(this);
+        FAnimationPoseData RunData(RunPose);
+        Run->GetAnimationPose(RunData, FAnimExtractContext(static_cast<double>(RunTime)));
+        BlendOnFloor(Output, RunPose, RunAlpha);
+        return;
+    }
+    Run->GetAnimationPose(Result, FAnimExtractContext(static_cast<double>(RunTime)));
+}
+
+void FABFuriousFiveAnimProxy::BlendOnFloor(FPoseContext& Into, FPoseContext& Other, float Weight) const
+{
+    const TOptional<float> IntoLowest = LowestJoint(Into.Pose, FuriousContactRole | FuriousSoleRole);
+    const TOptional<float> OtherLowest = LowestJoint(Other.Pose, FuriousContactRole | FuriousSoleRole);
+    FAnimationPoseData IntoData(Into);
+    FAnimationPoseData OtherData(Other);
+    FAnimationRuntime::BlendTwoPosesTogetherInPlace(IntoData, OtherData, 1.0f - Weight);
+    const TOptional<float> BlendLowest = LowestJoint(Into.Pose, FuriousContactRole | FuriousSoleRole);
+    if (IntoLowest.IsSet() && OtherLowest.IsSet() && BlendLowest.IsSet())
     {
         // Rotations blend along arcs while the hips blend in a straight line, so a standing pose blended into a
         // crouch pushes its feet through the floor. Keep the lowest joint where the two poses put it on average.
-        const float Lift = FMath::Lerp(StanceLowest.GetValue(), MoveLowest.GetValue(), MoveWeight) - BlendLowest.GetValue();
+        const float Lift = FMath::Lerp(IntoLowest.GetValue(), OtherLowest.GetValue(), Weight) - BlendLowest.GetValue();
         if (Lift > 0.0f)
         {
-            Output.Pose[Hips].AddToTranslation(FVector(0.0, 0.0, Lift));
+            Into.Pose[FCompactPoseBoneIndex(0)].AddToTranslation(FVector(0.0, 0.0, Lift));
         }
     }
-    return true;
 }
 
 FAnimInstanceProxy* UABFuriousFiveAnimInstance::CreateAnimInstanceProxy()

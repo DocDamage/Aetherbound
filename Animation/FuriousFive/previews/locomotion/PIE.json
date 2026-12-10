@@ -1,0 +1,316 @@
+{
+  "world": "/Game/Aetherbound/Characters/FuriousFive/UEDPIE_0_L_FuriousFivePlayground.L_FuriousFivePlayground",
+  "map": "/Game/Aetherbound/Characters/FuriousFive/L_FuriousFivePlayground",
+  "members": {
+    "dragon-master": {
+      "walk_cycle_speed": 202.7240753173828,
+      "run_cycle_speed": 480.3793640136719,
+      "walk": {
+        "frames": 117,
+        "steady_speed": 202.7240753173829,
+        "mesh_minimum_cm": 0.2524271011352539,
+        "facing_minimum": 0.9999993469013271,
+        "weight_minimum": 0.9987003803253174,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.8688331321572111,
+          1.1707040526719426,
+          1.0064601594990275
+        ]
+      },
+      "run": {
+        "frames": 135,
+        "steady_speed": 480.37936401367205,
+        "mesh_minimum_cm": 0.04861736297607422,
+        "facing_minimum": 0.9999993469013271,
+        "weight_minimum": 1.0,
+        "run_alpha": [
+          0.9996724724769592,
+          1.0
+        ],
+        "ball_slides_cm": [
+          1.4472138853869034,
+          1.701560471341346,
+          2.3921427123380306,
+          1.9723605651039589
+        ]
+      },
+      "stop": {
+        "mesh_minimum_cm": 0.08775758743286133,
+        "final_speed": 0.0,
+        "final_weight": 0.0,
+        "stance_feet_cm": 0.34002381563186646
+      },
+      "run_after_stop": false,
+      "light": {
+        "frames": 247,
+        "steady_speed": 91.22583007812459,
+        "mesh_minimum_cm": 0.2524147033691406,
+        "facing_minimum": 0.9999993469013271,
+        "weight_minimum": 0.9979335069656372,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.8153503603607724,
+          0.43739455540856814,
+          1.0744138155100311
+        ]
+      },
+      "mesh_minimum_cm": 0.04861736297607422,
+      "input": "keyboard"
+    },
+    "armed-turtle": {
+      "walk_cycle_speed": 152.9782257080078,
+      "run_cycle_speed": 367.8174743652344,
+      "walk": {
+        "frames": 170,
+        "steady_speed": 152.97822570800741,
+        "mesh_minimum_cm": 0.27352821826934814,
+        "facing_minimum": 0.9999964072897856,
+        "weight_minimum": 0.998421847820282,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.027115814197750443,
+          0.16139248296505937
+        ]
+      },
+      "run": {
+        "frames": 226,
+        "steady_speed": 367.8174743652341,
+        "mesh_minimum_cm": 0.07792510092258453,
+        "facing_minimum": 0.9999964072897856,
+        "weight_minimum": 1.0,
+        "run_alpha": [
+          0.9996764659881592,
+          1.0
+        ],
+        "ball_slides_cm": [
+          0.726716338741192,
+          0.6908182926541044,
+          0.2479434712479178
+        ]
+      },
+      "stop": {
+        "mesh_minimum_cm": 0.24490630626678467,
+        "final_speed": 0.0,
+        "final_weight": 0.0,
+        "stance_feet_cm": 0.29996201395988464
+      },
+      "run_after_stop": false,
+      "light": {
+        "frames": 384,
+        "steady_speed": 90.0000000000029,
+        "mesh_minimum_cm": 0.2669421434402466,
+        "facing_minimum": 0.9999964072897856,
+        "weight_minimum": 0.9976125955581665,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.1911908587730387,
+          0.18677849608948546
+        ]
+      },
+      "mesh_minimum_cm": 0.07792510092258453,
+      "input": "pad"
+    },
+    "galan-monster": {
+      "walk_cycle_speed": 284.1905212402344,
+      "run_cycle_speed": 665.9697875976562,
+      "walk": {
+        "frames": 227,
+        "steady_speed": 284.1905212402339,
+        "mesh_minimum_cm": -0.023218989372253418,
+        "facing_minimum": 0.9999993182153912,
+        "weight_minimum": 0.9977277517318726,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.7747949456555926,
+          1.1679731765562988,
+          1.1142654817557751
+        ]
+      },
+      "run": {
+        "frames": 229,
+        "steady_speed": 665.9697875976558,
+        "mesh_minimum_cm": -0.08619645237922668,
+        "facing_minimum": 0.9999993182153912,
+        "weight_minimum": 1.0,
+        "run_alpha": [
+          0.9993157386779785,
+          1.0
+        ],
+        "ball_slides_cm": [
+          1.123003135827346,
+          0.4561827035232071,
+          1.5669973499732468,
+          0.27108510624195153,
+          2.903294272560844,
+          2.3892025285574774
+        ]
+      },
+      "stop": {
+        "mesh_minimum_cm": 0.157032772898674,
+        "final_speed": 0.0,
+        "final_weight": 0.0,
+        "stance_feet_cm": 0.47567200660705566
+      },
+      "run_after_stop": false,
+      "light": {
+        "frames": 296,
+        "steady_speed": 127.88573455810564,
+        "mesh_minimum_cm": -0.02381730079650879,
+        "facing_minimum": 0.9999993182153912,
+        "weight_minimum": 0.9975243806838989,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.7921770533555967,
+          1.129135110523517
+        ]
+      },
+      "mesh_minimum_cm": -0.08619645237922668,
+      "input": "keyboard"
+    },
+    "panda": {
+      "walk_cycle_speed": 177.09458923339844,
+      "run_cycle_speed": 422.6070861816406,
+      "walk": {
+        "frames": 175,
+        "steady_speed": 177.09458923339852,
+        "mesh_minimum_cm": 0.25374120473861694,
+        "facing_minimum": 0.999999873607732,
+        "weight_minimum": 0.9983331561088562,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.6691579009150014,
+          0.3343647854243791,
+          0.6595391305920025,
+          0.6213367075805373
+        ]
+      },
+      "run": {
+        "frames": 225,
+        "steady_speed": 422.60708618164153,
+        "mesh_minimum_cm": 0.02845752239227295,
+        "facing_minimum": 0.999999873607732,
+        "weight_minimum": 1.0,
+        "run_alpha": [
+          0.9996751546859741,
+          1.0
+        ],
+        "ball_slides_cm": [
+          1.0418534330512794,
+          1.83255570740997,
+          1.84032670712302
+        ]
+      },
+      "stop": {
+        "mesh_minimum_cm": 0.24251008033752441,
+        "final_speed": 0.0,
+        "final_weight": 0.0,
+        "stance_feet_cm": 0.5075193047523499
+      },
+      "run_after_stop": false,
+      "light": {
+        "frames": 362,
+        "steady_speed": 89.99999999999991,
+        "mesh_minimum_cm": 0.22989675402641296,
+        "facing_minimum": 0.999999873607732,
+        "weight_minimum": 0.997619092464447,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          0.7249648973921188,
+          0.7653880833909266,
+          0.6144820935187763,
+          0.5500292724133605
+        ]
+      },
+      "mesh_minimum_cm": 0.02845752239227295,
+      "input": "pad"
+    },
+    "god-being": {
+      "walk_cycle_speed": 205.42190551757812,
+      "run_cycle_speed": 491.63653564453125,
+      "walk": {
+        "frames": 205,
+        "steady_speed": 205.4219055175785,
+        "mesh_minimum_cm": 0.24444961547851562,
+        "facing_minimum": 0.9999991325296269,
+        "weight_minimum": 0.9980787634849548,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          1.639829845990006,
+          1.4111456099422672,
+          0.7073720088497718,
+          0.6290060783794398
+        ]
+      },
+      "run": {
+        "frames": 215,
+        "steady_speed": 491.63653564453085,
+        "mesh_minimum_cm": 0.19097204506397247,
+        "facing_minimum": 0.9999991325296269,
+        "weight_minimum": 1.0,
+        "run_alpha": [
+          0.9995341300964355,
+          1.0
+        ],
+        "ball_slides_cm": [
+          1.5098827204935348,
+          1.4702473366164326,
+          2.1872564539555523
+        ]
+      },
+      "stop": {
+        "mesh_minimum_cm": 0.3265845775604248,
+        "final_speed": 0.0,
+        "final_weight": 0.0,
+        "stance_feet_cm": 0.3268343210220337
+      },
+      "run_after_stop": false,
+      "light": {
+        "frames": 321,
+        "steady_speed": 92.4398574829101,
+        "mesh_minimum_cm": 0.24404525756835938,
+        "facing_minimum": 0.9999991325296269,
+        "weight_minimum": 0.9978261590003967,
+        "run_alpha": [
+          0.0,
+          0.0
+        ],
+        "ball_slides_cm": [
+          1.4437724505984246,
+          0.797326655956719,
+          0.7231299802071778
+        ]
+      },
+      "mesh_minimum_cm": 0.19097204506397247,
+      "input": "keyboard"
+    }
+  },
+  "failures": []
+}

@@ -36,6 +36,8 @@ LEVELS = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 WORLDS = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 REVIEW = unreal.FuriousFiveReview
 PREVIEWS = os.environ.get("AB_FURIOUS_PREVIEWS", "frames")
+# A comma-separated list of member slugs to check (all of them when unset).
+ONLY = set(filter(None, os.environ.get("AB_FURIOUS_ONLY", "").split(",")))
 MEMBERS = [("dragon-master", "DragonMaster"), ("armed-turtle", "ArmedTurtle"), ("galan-monster", "GalanMonster"),
            ("panda", "Panda"), ("god-being", "GodBeing")]
 TAKES = [("Cartwheel", unreal.ABAcrobatic.CARTWHEEL, "One", "Gamepad_FaceButton_Right"),
@@ -193,7 +195,8 @@ def run_take(world, player, pawn, skin, slug, clip, move, press, interruptions, 
         samples.append({
             "seconds": seconds, "phase": seconds / length, "performing": performing,
             "left_cm": heights.hands_cm.x, "right_cm": heights.hands_cm.y,
-            "garment_cm": heights.garment_cm, "mesh_cm": heights.mesh_cm,
+            "garment_cm": heights.garment_cm, "mesh_cm": heights.mesh_cm, "lowest_bone": str(heights.lowest_bone),
+            "lowest_rest": [heights.lowest_rest.x, heights.lowest_rest.y, heights.lowest_rest.z],
             "track_error_cm": distance((location.x - start.x, location.y - start.y), flat(planned)),
             "left_wrist": flat(skin.get_socket_location(LEFT_WRIST)), "right_wrist": flat(skin.get_socket_location(RIGHT_WRIST)),
         })
@@ -235,6 +238,9 @@ def run_take(world, player, pawn, skin, slug, clip, move, press, interruptions, 
         "garment_minimum_cm": min(s["garment_cm"] for s in samples),
         "mesh_minimum_cm": min(s["mesh_cm"] for s in samples),
         "mesh_minimum_at_seconds": min(samples, key=lambda s: s["mesh_cm"])["seconds"],
+        # The bone carrying the lowest skinned point then, and where that point sits in the reference pose.
+        "mesh_minimum_bone": min(samples, key=lambda s: s["mesh_cm"])["lowest_bone"],
+        "mesh_minimum_rest_cm": min(samples, key=lambda s: s["mesh_cm"])["lowest_rest"],
         "blend_in_mesh_minimum_cm": min(s["mesh_cm"] for s in samples if s["performing"] and s["seconds"] <= BLEND_IN),
         "blend_out_mesh_minimum_cm": min(s["mesh_cm"] for s in samples if not s["performing"]),
         "blend_out_frames": sum(not s["performing"] for s in samples),
@@ -304,6 +310,9 @@ def run():
             yield from until(lambda: pawn.get_active_member() == index, 5, f"{NEXT_MEMBER[pad]} did not bring up {slug}")
         mesh = skin.get_skeletal_mesh_asset().get_path_name()
         require(f"/FuriousFive/{folder}/" in mesh, f"Member {index} shows {mesh}, expected the {folder} rig")
+        if ONLY and slug not in ONLY:
+            yield from sleeping(world, .6)  # the party ignores a member switch while the last one settles
+            continue
         for material in skin.get_materials():
             base = material.get_base_material()
             require(base.get_editor_property("used_with_skeletal_mesh"),

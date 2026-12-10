@@ -1,0 +1,88 @@
+{
+  "hangingChains": [
+    {
+      "bones": [
+        "Mane.L.1",
+        "Mane.L.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Mane.C.1",
+        "Mane.C.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Mane.R.1",
+        "Mane.R.2"
+      ],
+      "hang": 0.2,
+      "swing": 20
+    },
+    {
+      "bones": [
+        "Loin.F.1",
+        "Loin.F.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.F.L.1",
+        "Loin.F.L.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.L.1",
+        "Loin.B.L.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.1",
+        "Loin.B.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.B.R.1",
+        "Loin.B.R.2"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Loin.F.R.1",
+        "Loin.F.R.2"
+      ],
+      "floor": true
+    }
+  ],
+  "clips": [
+    {
+      "name": "Walk",
+      "file": "../realmotion/walking.blend",
+      "rootMotion": true,
+      "inPlace": true,
+      "hipsScale": "legs",
+      "plantFeet": true
+    },
+    {
+      "name": "Run",
+      "file": "../realmotion/running.blend",
+      "rootMotion": true,
+      "inPlace": true,
+      "hipsScale": "legs",
+      "plantFeet": true
+    }
+  ]
+}

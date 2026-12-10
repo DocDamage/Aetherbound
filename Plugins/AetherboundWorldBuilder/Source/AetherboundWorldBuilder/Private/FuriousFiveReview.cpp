@@ -182,6 +182,7 @@ FFuriousFivePoseHeights UFuriousFiveReview::MeasurePose(USkeletalMeshComponent* 
     Heights.HandsCm = FVector2D(MAX_flt);
     Heights.GarmentCm = MAX_flt;
     Heights.MeshCm = MAX_flt;
+    const FReviewVertex* Lowest = nullptr;
     for (const FReviewVertex& Vertex : Entry.Vertices)
     {
         float Height = -FloorZ;
@@ -190,7 +191,11 @@ FFuriousFivePoseHeights UFuriousFiveReview::MeasurePose(USkeletalMeshComponent* 
             const FReviewInfluence& Influence = Entry.Influences[Index];
             Height += Dot4(Vertex.Position, HeightRows[Influence.Bone]) * Influence.Weight;
         }
-        Heights.MeshCm = FMath::Min(Heights.MeshCm, Height);
+        if (Height < Heights.MeshCm)
+        {
+            Heights.MeshCm = Height;
+            Lowest = &Vertex;
+        }
         if (Vertex.Regions & RegionLeft)
         {
             Heights.HandsCm.X = FMath::Min(Heights.HandsCm.X, static_cast<double>(Height));
@@ -203,6 +208,19 @@ FFuriousFivePoseHeights UFuriousFiveReview::MeasurePose(USkeletalMeshComponent* 
         {
             Heights.GarmentCm = FMath::Min(Heights.GarmentCm, Height);
         }
+    }
+    if (Lowest)
+    {
+        const FReviewInfluence* Strongest = nullptr;
+        for (int32 Index = Lowest->FirstInfluence; Index < Lowest->FirstInfluence + Lowest->NumInfluences; ++Index)
+        {
+            Strongest = !Strongest || Entry.Influences[Index].Weight > Strongest->Weight ? &Entry.Influences[Index] : Strongest;
+        }
+        if (Strongest)
+        {
+            Heights.LowestBone = Mesh->GetSkeletalMeshAsset()->GetRefSkeleton().GetBoneName(Strongest->Bone);
+        }
+        Heights.LowestRest = FVector(Lowest->Position.X, Lowest->Position.Y, Lowest->Position.Z);
     }
     Heights.bValid = true;
     return Heights;

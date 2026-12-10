@@ -1,7 +1,11 @@
 #include "ABFuriousFiveExplorer.h"
 
 #include "ABAcrobaticRootMotion.h"
+#include "Animation/AnimationPoseData.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AttributesRuntime.h"
+#include "BoneContainer.h"
+#include "BonePose.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -20,9 +24,17 @@ namespace
 {
 constexpr int32 FuriousTakeCount = 3;
 constexpr float FuriousTravelSamplesPerSecond = 120.0f;
+/** Samples taken across a walk or run cycle to measure it. */
+constexpr int32 FuriousCycleSamples = 240;
+/** Share of a cycle, lowest first, for which a ball of the foot is certainly down. */
+constexpr double FuriousPlantedShare = 0.3;
+/** How far a planted step's velocity may differ from the planted estimate, as a share of the estimate. */
+constexpr double FuriousPlantedSpread = 0.25;
+/** Ground covered in one frame beyond which the member was moved, not walked, in centimetres. */
+constexpr double FuriousPhaseTeleport = 300.0;
 const TCHAR* const FuriousContentRoot = TEXT("/Game/Aetherbound/Characters/FuriousFive");
 
-FABFuriousFiveMember MakeFuriousMember(const FText& Name, const TCHAR* Folder, const TCHAR* Stem)
+FABFuriousFiveMember MakeFuriousMember(const FText& Name, const TCHAR* Folder, const TCHAR* Stem, const TCHAR* CycleStem)
 {
     auto Asset = [Folder](const FString& Name)
     {
@@ -34,7 +46,142 @@ FABFuriousFiveMember MakeFuriousMember(const FText& Name, const TCHAR* Folder, c
     Member.Cartwheel = TSoftObjectPtr<UAnimSequence>(Asset(FString(Stem) + TEXT("Cartwheel")));
     Member.MacacoSide = TSoftObjectPtr<UAnimSequence>(Asset(FString(Stem) + TEXT("MacacoSide")));
     Member.AuToRole = TSoftObjectPtr<UAnimSequence>(Asset(FString(Stem) + TEXT("AuToRole")));
+    Member.Walk = TSoftObjectPtr<UAnimSequence>(Asset(FString(CycleStem) + TEXT("Walk")));
+    Member.Run = TSoftObjectPtr<UAnimSequence>(Asset(FString(CycleStem) + TEXT("Run")));
     return Member;
+}
+
+struct FFuriousCycleShape
+{
+    float Speed = 0.0f;
+    float LeftReach = 0.0f;
+    FVector Forward = FVector::ZeroVector;
+};
+
+/**
+ * Measures an in-place cycle from its balls of the feet, in the mesh's component space. While a ball is down
+ * it moves back at exactly the speed the cycle walks at, so its movement gives the speed and direction. The left
+ * ball's furthest-forward moment gives a phase that the walk and run share.
+ */
+TOptional<FFuriousCycleShape> MeasureFuriousCycle(const UAnimSequence& Cycle, USkeletalMesh& Mesh)
+{
+    const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
+    int32 Balls[2] = {INDEX_NONE, INDEX_NONE};
+    for (int32 Bone = 0; Bone < Skeleton.GetNum(); ++Bone)
+    {
+        const FString Name = Skeleton.GetBoneName(Bone).ToString();
+        if (Name.EndsWith(TEXT("LeftToeBase")))
+        {
+            Balls[0] = Bone;
+        }
+        else if (Name.EndsWith(TEXT("RightToeBase")))
+        {
+            Balls[1] = Bone;
+        }
+    }
+    const double Length = Cycle.GetPlayLength();
+    if (Balls[0] == INDEX_NONE || Balls[1] == INDEX_NONE || Length <= 0.0)
+    {
+        return {};
+    }
+
+    FMemMark Mark(FMemStack::Get());
+    TArray<FBoneIndexType> Required;
+    for (int32 Bone = 0; Bone < Skeleton.GetNum(); ++Bone)
+    {
+        Required.Add(static_cast<FBoneIndexType>(Bone));
+    }
+    FBoneContainer Bones(Required, UE::Anim::FCurveFilterSettings(), Mesh);
+    const FCompactPoseBoneIndex Compact[2] = {
+        Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Balls[0])), Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Balls[1]))};
+    TArray<FVector> Track[2];
+    for (int32 Sample = 0; Sample < FuriousCycleSamples; ++Sample)
+    {
+        FCompactPose Pose;
+        Pose.SetBoneContainer(&Bones);
+        FBlendedCurve Curve;
+        Curve.InitFrom(Bones);
+        UE::Anim::FStackAttributeContainer Attributes;
+        FAnimationPoseData Data(Pose, Curve, Attributes);
+        Cycle.GetAnimationPose(Data, FAnimExtractContext(Length * Sample / FuriousCycleSamples));
+        FCSPose<FCompactPose> Space;
+        Space.InitPose(Pose);
+        for (int32 Side = 0; Side < 2; ++Side)
+        {
+            Track[Side].Add(Space.GetComponentSpaceTransform(Compact[Side]).GetTranslation());
+        }
+    }
+
+    // A ball is down for at least the lowest part of its track. Those samples give a first, robust (median) estimate
+    // of the planted velocity; the speed is then the mean over every step that moves close to it. The mean, because the
+    // cycles' keys interpolate in small steps and the median picks the slower ones in between, which reads a little
+    // slow and lets a planted foot creep over a stride.
+    const double Step = Length / FuriousCycleSamples;
+    TArray<FVector> Planted;
+    for (const TArray<FVector>& Ball : Track)
+    {
+        TArray<double> Heights;
+        for (const FVector& Point : Ball)
+        {
+            Heights.Add(Point.Z);
+        }
+        Heights.Sort();
+        const double Down = Heights[FMath::FloorToInt32(FuriousPlantedShare * (Heights.Num() - 1))];
+        for (int32 Sample = 0; Sample < FuriousCycleSamples; ++Sample)
+        {
+            const FVector& From = Ball[Sample];
+            const FVector& To = Ball[(Sample + 1) % FuriousCycleSamples];
+            if (From.Z <= Down && To.Z <= Down)
+            {
+                Planted.Add(FVector(To.X - From.X, To.Y - From.Y, 0.0) / Step);
+            }
+        }
+    }
+    if (Planted.Num() < 8)
+    {
+        return {};
+    }
+    TArray<double> X, Y;
+    for (const FVector& Velocity : Planted)
+    {
+        X.Add(Velocity.X);
+        Y.Add(Velocity.Y);
+    }
+    X.Sort();
+    Y.Sort();
+    const FVector Estimate(X[X.Num() / 2], Y[Y.Num() / 2], 0.0);
+    FVector Sum = FVector::ZeroVector;
+    int32 Count = 0;
+    for (const FVector& Velocity : Planted)
+    {
+        if (FVector::Dist(Velocity, Estimate) <= FuriousPlantedSpread * Estimate.Size())
+        {
+            Sum += Velocity;
+            ++Count;
+        }
+    }
+    if (Count < 8)
+    {
+        return {};
+    }
+    const FVector Back = Sum / Count;
+    FFuriousCycleShape Shape;
+    Shape.Speed = static_cast<float>(Back.Size());
+    if (Shape.Speed < 1.0f)
+    {
+        return {};
+    }
+    Shape.Forward = -Back / Shape.Speed;
+    int32 Reach = 0;
+    for (int32 Sample = 1; Sample < FuriousCycleSamples; ++Sample)
+    {
+        if (FVector::DotProduct(Track[0][Sample], Shape.Forward) > FVector::DotProduct(Track[0][Reach], Shape.Forward))
+        {
+            Reach = Sample;
+        }
+    }
+    Shape.LeftReach = static_cast<float>(Reach) / FuriousCycleSamples;
+    return Shape;
 }
 
 /** Samples the horizontal position of the rig's root (the hips) evenly across a take. */
@@ -66,16 +213,21 @@ AABFuriousFiveExplorer::AABFuriousFiveExplorer()
     GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
     Roster = {
-        MakeFuriousMember(LOCTEXT("DragonMaster", "DragonMaster"), TEXT("DragonMaster"), TEXT("dragon-master-hand-plants")),
-        MakeFuriousMember(LOCTEXT("ArmedTurtle", "Armed Turtle"), TEXT("ArmedTurtle"), TEXT("armed-turtle-hand-plants")),
-        MakeFuriousMember(LOCTEXT("GalanMonster", "Galan Monster"), TEXT("GalanMonster"), TEXT("galan-monster-hand-plants")),
-        MakeFuriousMember(LOCTEXT("Panda", "Panda"), TEXT("Panda"), TEXT("panda-hand-plants")),
-        MakeFuriousMember(LOCTEXT("GodBeing", "God Being"), TEXT("GodBeing"), TEXT("god-being-hand-plants")),
+        MakeFuriousMember(LOCTEXT("DragonMaster", "DragonMaster"), TEXT("DragonMaster"), TEXT("dragon-master-hand-plants"),
+            TEXT("dragon-master-locomotion")),
+        MakeFuriousMember(LOCTEXT("ArmedTurtle", "Armed Turtle"), TEXT("ArmedTurtle"), TEXT("armed-turtle-hand-plants"),
+            TEXT("armed-turtle-locomotion")),
+        MakeFuriousMember(LOCTEXT("GalanMonster", "Galan Monster"), TEXT("GalanMonster"), TEXT("galan-monster-hand-plants"),
+            TEXT("galan-monster-locomotion")),
+        MakeFuriousMember(LOCTEXT("Panda", "Panda"), TEXT("Panda"), TEXT("panda-hand-plants"), TEXT("panda-locomotion")),
+        MakeFuriousMember(LOCTEXT("GodBeing", "God Being"), TEXT("GodBeing"), TEXT("god-being-hand-plants"),
+            TEXT("god-being-locomotion")),
     };
 }
 
 void AABFuriousFiveExplorer::BeginPlay()
 {
+    GlideSpeed = GetCharacterMovement()->MaxWalkSpeed;
     LoadRoster();
     Super::BeginPlay();
     if (!SelectMember(FMath::Clamp(StartingMember, 0, FMath::Max(0, Loaded.Num() - 1))))
@@ -118,6 +270,31 @@ void AABFuriousFiveExplorer::LoadRoster()
             SampleFuriousTravel(*Member.Takes[Take], Member.Anchors[Take], Member.Travel[Take]);
             LoadedAssets.Add(Member.Takes[Take]);
         }
+        const TSoftObjectPtr<UAnimSequence>* CycleSources[2] = {&Entry.Walk, &Entry.Run};
+        for (int32 Index = 0; Index < 2; ++Index)
+        {
+            FLocomotionCycle& Cycle = Member.Cycles[Index];
+            Cycle.Sequence = CycleSources[Index]->LoadSynchronous();
+            const TOptional<FFuriousCycleShape> Shape = Cycle.Sequence && Cycle.Sequence->GetSkeleton() == Member.Mesh->GetSkeleton()
+                ? MeasureFuriousCycle(*Cycle.Sequence, *Member.Mesh) : TOptional<FFuriousCycleShape>();
+            if (!Shape.IsSet())
+            {
+                UE_LOG(LogFuriousFive, Warning, TEXT("%s has no usable %s cycle; the member glides in the stance"),
+                    *Entry.DisplayName.ToString(), Index == 0 ? TEXT("walk") : TEXT("run"));
+                Member.Cycles[0] = Member.Cycles[1] = FLocomotionCycle();
+                break;
+            }
+            Cycle.Speed = Shape->Speed;
+            Cycle.Stride = Shape->Speed * Cycle.Sequence->GetPlayLength();
+            Cycle.LeftReach = Shape->LeftReach;
+            Cycle.Forward = Shape->Forward;
+            LoadedAssets.Add(Cycle.Sequence);
+        }
+        if (Member.Cycles[0].Sequence)
+        {
+            UE_LOG(LogFuriousFive, Log, TEXT("%s walks at %.0f cm/s and runs at %.0f cm/s towards %s"),
+                *Entry.DisplayName.ToString(), Member.Cycles[0].Speed, Member.Cycles[1].Speed, *Member.Cycles[0].Forward.ToString());
+        }
         const FBoxSphereBounds Bounds = Member.Mesh->GetImportedBounds();
         Member.Bottom = Bounds.Origin.Z - Bounds.BoxExtent.Z;
         Member.Height = Bounds.BoxExtent.Z * 2.0f;
@@ -151,6 +328,7 @@ bool AABFuriousFiveExplorer::SelectMember(int32 Index)
     const FLoadedMember& Member = Loaded[Index];
     GetMesh()->SetSkeletalMeshAsset(Member.Mesh);
     ApplyMemberShape(Member);
+    ApplyMemberSpeed();
     return true;
 }
 
@@ -198,6 +376,7 @@ void AABFuriousFiveExplorer::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     UpdateFloorOffset();
+    UpdateLocomotion(DeltaSeconds);
     if (bPerforming)
     {
         const TSharedPtr<FRootMotionSource> Source = GetCharacterMovement()->GetRootMotionSourceByID(TakeSourceId);
@@ -210,6 +389,77 @@ void AABFuriousFiveExplorer::Tick(float DeltaSeconds)
     {
         RecoveryRemaining = FMath::Max(0.0f, RecoveryRemaining - DeltaSeconds);
     }
+}
+
+bool AABFuriousFiveExplorer::HasLocomotionCycles() const
+{
+    const FLoadedMember* Member = GetLoadedMember();
+    return Member && Member->Cycles[0].Sequence && Member->Cycles[1].Sequence;
+}
+
+float AABFuriousFiveExplorer::GetCycleSpeed(bool bRunning) const
+{
+    return HasLocomotionCycles() ? GetLoadedMember()->Cycles[bRunning ? 1 : 0].Speed : 0.0f;
+}
+
+FVector AABFuriousFiveExplorer::GetCycleForward() const
+{
+    return HasLocomotionCycles() ? GetMesh()->GetComponentQuat().RotateVector(GetLoadedMember()->Cycles[0].Forward) : FVector::ZeroVector;
+}
+
+void AABFuriousFiveExplorer::ApplyMemberSpeed()
+{
+    // Walking and running at the cycles' own speeds keeps the planted feet still; the stick scales them down.
+    GetCharacterMovement()->MaxWalkSpeed = HasLocomotionCycles() ? GetCycleSpeed(IsRunning()) : GlideSpeed;
+}
+
+void AABFuriousFiveExplorer::UpdateLocomotion(float DeltaSeconds)
+{
+    const UCharacterMovementComponent* Movement = GetCharacterMovement();
+    const bool bGrounded = Movement->IsMovingOnGround();
+    const float Speed = bGrounded && !bPerforming ? static_cast<float>(GetVelocity().Size2D()) : 0.0f;
+    if (bRunToggled && Speed < 1.0f && Movement->GetCurrentAcceleration().IsNearlyZero())
+    {
+        // Running from the left stick lasts until the member stops.
+        bRunToggled = false;
+    }
+    ApplyMemberSpeed();
+    if (!HasLocomotionCycles())
+    {
+        LocomotionWeight = RunAlpha = 0.0f;
+        return;
+    }
+    const FLocomotionCycle& WalkCycle = GetLoadedMember()->Cycles[0];
+    const FLocomotionCycle& RunCycle = GetLoadedMember()->Cycles[1];
+    const float TargetAlpha = RunCycle.Speed > WalkCycle.Speed
+        ? FMath::Clamp((Speed - WalkCycle.Speed) / (RunCycle.Speed - WalkCycle.Speed), 0.0f, 1.0f) : 0.0f;
+    const float TargetWeight = FMath::Clamp(Speed / (CycleStartFraction * WalkCycle.Speed), 0.0f, 1.0f);
+    RunAlpha = FMath::FInterpTo(RunAlpha, TargetAlpha, DeltaSeconds, LocomotionBlendRate);
+    LocomotionWeight = FMath::FInterpTo(LocomotionWeight, TargetWeight, DeltaSeconds, LocomotionBlendRate);
+}
+
+void AABFuriousFiveExplorer::AdvanceLocomotionPhase()
+{
+    const FVector Here = GetActorLocation();
+    const double Covered = PhaseLocation.IsSet() ? FVector::Dist2D(Here, PhaseLocation.GetValue()) : 0.0;
+    PhaseLocation = Here;
+    // Takes, jumps and teleports don't stride.
+    if (!HasLocomotionCycles() || bPerforming || !GetCharacterMovement()->IsMovingOnGround() || Covered > FuriousPhaseTeleport)
+    {
+        return;
+    }
+    // The walk and run share the phase: walking slower takes the same strides more slowly.
+    const FLoadedMember* Member = GetLoadedMember();
+    const float Stride = FMath::Lerp(Member->Cycles[0].Stride, Member->Cycles[1].Stride, RunAlpha);
+    if (Stride > UE_KINDA_SMALL_NUMBER)
+    {
+        LocomotionPhase = FMath::Frac(LocomotionPhase + static_cast<float>(Covered) / Stride);
+    }
+}
+
+float AABFuriousFiveExplorer::CycleTime(const FLocomotionCycle& Cycle) const
+{
+    return FMath::Frac(LocomotionPhase + Cycle.LeftReach) * Cycle.Sequence->GetPlayLength();
 }
 
 bool AABFuriousFiveExplorer::PerformAcrobatic(EABAcrobatic Move)
@@ -300,6 +550,15 @@ FABAcrobaticPose AABFuriousFiveExplorer::GetAcrobaticPose() const
         return Pose;
     }
     Pose.Stance = Member->Takes[static_cast<int32>(EABAcrobatic::Cartwheel)];
+    if (HasLocomotionCycles())
+    {
+        Pose.Walk = Member->Cycles[0].Sequence;
+        Pose.Run = Member->Cycles[1].Sequence;
+        Pose.WalkTime = CycleTime(Member->Cycles[0]);
+        Pose.RunTime = CycleTime(Member->Cycles[1]);
+        Pose.RunAlpha = RunAlpha;
+        Pose.LocomotionWeight = LocomotionWeight;
+    }
     if (!IsAcrobaticBusy())
     {
         return Pose;
@@ -349,6 +608,11 @@ void AABFuriousFiveExplorer::BuildPartyMapping()
     PartyMapping->MapKey(PreviousMemberAction, EKeys::Gamepad_LeftShoulder);
     PartyMapping->MapKey(NextMemberAction, EKeys::R);
     PartyMapping->MapKey(NextMemberAction, EKeys::Gamepad_RightShoulder);
+    RunAction = NewObject<UInputAction>(this);
+    PartyMapping->MapKey(RunAction, EKeys::LeftShift);
+    PartyMapping->MapKey(RunAction, EKeys::RightShift);
+    RunToggleAction = NewObject<UInputAction>(this);
+    PartyMapping->MapKey(RunToggleAction, EKeys::Gamepad_LeftThumbstick);
 }
 
 void AABFuriousFiveExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -378,6 +642,10 @@ void AABFuriousFiveExplorer::SetupPlayerInputComponent(UInputComponent* PlayerIn
     Enhanced->BindAction(TakeActions[2], ETriggerEvent::Started, this, &AABFuriousFiveExplorer::OnAuToRole);
     Enhanced->BindAction(PreviousMemberAction, ETriggerEvent::Started, this, &AABFuriousFiveExplorer::OnPreviousMember);
     Enhanced->BindAction(NextMemberAction, ETriggerEvent::Started, this, &AABFuriousFiveExplorer::OnNextMember);
+    Enhanced->BindAction(RunAction, ETriggerEvent::Started, this, &AABFuriousFiveExplorer::OnRunPressed);
+    Enhanced->BindAction(RunAction, ETriggerEvent::Completed, this, &AABFuriousFiveExplorer::OnRunReleased);
+    Enhanced->BindAction(RunAction, ETriggerEvent::Canceled, this, &AABFuriousFiveExplorer::OnRunReleased);
+    Enhanced->BindAction(RunToggleAction, ETriggerEvent::Started, this, &AABFuriousFiveExplorer::ToggleRun);
 }
 
 void AABFuriousFiveExplorer::EndPlay(const EEndPlayReason::Type EndPlayReason)

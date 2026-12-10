@@ -7,6 +7,7 @@
 class APlayerController;
 class USkeletalMeshComponent;
 class UAnimSequence;
+class USkeletalMesh;
 
 USTRUCT(BlueprintType)
 struct FFuriousFiveFloorReport
@@ -64,6 +65,14 @@ struct FFuriousFivePoseHeights
 
     UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
     float MeshCm = 0;
+
+    /** The bone with the most weight on the lowest skinned point. */
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    FName LowestBone;
+
+    /** Where the lowest skinned point sits in the mesh's reference pose, in centimetres. */
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    FVector LowestRest = FVector::ZeroVector;
 };
 
 UCLASS()

@@ -25,7 +25,20 @@ def load_objects(path, *, opening=False):
             bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False, use_scripts=False)
             return list(bpy.context.scene.objects)
     previous = set(bpy.data.objects)
-    if extension == ".fbx":
+    if extension == ".blend":
+        # A source rig saved with its take, such as a RealMotion Pro clip (see realmotion_load.py). The take plays at
+        # the frame rate of the file it was saved in.
+        with bpy.data.libraries.load(str(path), link=False) as (source, loaded):
+            loaded.objects = list(source.objects)
+            loaded.scenes = list(source.scenes[:1])
+        if loaded.scenes:
+            scene = bpy.context.scene
+            scene.render.fps, scene.render.fps_base = loaded.scenes[0].render.fps, loaded.scenes[0].render.fps_base
+            bpy.data.scenes.remove(loaded.scenes[0])
+        for obj in loaded.objects:
+            if obj:
+                bpy.context.scene.collection.objects.link(obj)
+    elif extension == ".fbx":
         bpy.ops.import_scene.fbx(filepath=str(path), use_image_search=False, ignore_leaf_bones=False)
     elif extension in {".glb", ".gltf"}:
         bpy.ops.import_scene.gltf(filepath=str(path))
@@ -423,7 +436,8 @@ def set_scene_frame(scene, frame):
     scene.frame_set(base, subframe=frame - base)
 
 
-def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_motion, oversample=1):
+def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_motion, oversample=1, in_place=False,
+              hips_scale="torso", foot_ik=False, ankle_lifts=None):
     scene = bpy.context.scene
     source_animation = assign_action(source, take)
     source_animation.use_nla = False
@@ -443,9 +457,73 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
     if min(source_height, target_height) < 0.001:
         raise ValueError("The pelvis and head must be separated in the rest pose.")
     translation_scale = target_height / source_height
+    if hips_scale == "legs":
+        # Locomotion scales the hips by leg length, so the hips rise and fall by what the planted foot allows.
+        def leg(rig, bones):
+            world = rig.matrix_world.to_3x3()
+            return sum((world @ (bones["hips"].head_local - bones[f"foot.{side}"].head_local)).z for side in "lr") / 2
+
+        source_leg, target_leg = leg(source, source_bones), leg(target, target_bones)
+        if min(source_leg, target_leg) < 0.001:
+            raise ValueError("The feet must hang below the pelvis in the rest pose.")
+        translation_scale = target_leg / source_leg
+    elif hips_scale != "torso":
+        raise ValueError(f"{name}: hipsScale is torso or legs.")
     source_pelvis = source.pose.bones[source_bones["hips"].name]
+    set_scene_frame(scene, end)
+    pelvis_end = source.matrix_world @ source_pelvis.head
+    set_scene_frame(scene, start)
     pelvis_start = source_world @ source_pelvis.head
     pelvis_rest = source_world @ source_bones["hips"].head_local
+    # A looping locomotion take keeps its sway and bob but not its straight-line travel, so it plays in place and its
+    # last frame meets its first. The game moves the character instead.
+    travel = world_offset @ (pelvis_end - pelvis_start)
+    travel.z = 0
+    if in_place and travel.length > 1e-6:
+        # The shoulders set the body's heading, but a cycle must travel straight along the mesh's own forward axis
+        # (-Y, the way the game faces it), or its planted feet creep sideways under a member walking straight ahead.
+        forward = Vector((0, -1, 0))
+        turn = Quaternion((0, 0, 1), math.atan2(travel.cross(forward).z, travel.dot(forward)))
+        world_offset = turn @ world_offset
+        axes = target_world.to_quaternion().inverted() @ world_offset @ source_world.to_quaternion()
+        travel = turn @ travel
+
+    # Feet are placed from where the source's own keys put them. Between keys each joint is interpolated on its own,
+    # which swings a planted foot a few centimetres back and forth; a curve through the keyed foot positions does not.
+    keys = range(math.ceil(start - 1e-6), math.floor(end + 1e-6) + 1)
+    loop = pelvis_end - pelvis_start
+    loop.z = 0
+    foot_tracks = {}
+    if foot_ik or in_place:
+        for role in (f"{part}.{side}" for part in ("foot", "toe") for side in "lr"):
+            if role in source_bones:
+                pose_bone = source.pose.bones[source_bones[role].name]
+                positions = {}
+                for frame in keys:
+                    scene.frame_set(frame)
+                    positions[frame] = (source.matrix_world @ pose_bone.head).copy()
+                foot_tracks[pose_bone.name] = positions
+        set_scene_frame(scene, start)
+
+    def source_point(pose_bone, time):
+        """World position of a source foot bone at a sub-frame time, on a Catmull-Rom curve through its keyed positions.
+        A looping take continues across its seam, shifted by a loop's travel."""
+        positions = foot_tracks.get(pose_bone.name)
+        if positions is None or len(keys) < 2:
+            return source.matrix_world @ pose_bone.head
+        first, last = keys[0], keys[-1]
+
+        def at(frame):
+            if frame < first:
+                return at(frame + last - first) - loop if in_place else positions[first]
+            if frame > last:
+                return at(frame - last + first) + loop if in_place else positions[last]
+            return positions[frame]
+
+        base = min(max(math.floor(time), first), last - 1)
+        u = time - base
+        p0, p1, p2, p3 = (at(base + offset) for offset in (-1, 0, 1, 2))
+        return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3)
 
     shared = target_bones.keys() & source_bones.keys()
     corrections = {}
@@ -472,16 +550,95 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
     inverse_axes = axes.inverted()
     to_target_units = target_world.to_3x3().inverted()
 
+    foot_parts = [part for part in ("toe", "foot") if all(f"{part}.{side}" in source_bones for side in "lr")]
+    foot_heights = []
+    legs, ik_shortfall = {}, 0.0
+    if foot_ik:
+        # Each ankle keeps the source ankle's offset from the pelvis, measured from the rest pose and scaled like the hips.
+        # Two-bone IK in the plane of the retargeted knee then places the thigh and shin, so differently proportioned
+        # legs still plant and clear the floor where the source's do. Feet and toes keep their retargeted rotations.
+        for side in "lr":
+            thigh, shin, foot = (target_bones[f"{part}.{side}"] for part in ("thigh", "shin", "foot"))
+            if thigh.parent != target_bones["hips"] or shin.parent != thigh or foot.parent != shin:
+                raise ValueError(f"{target.name}: plantFeet needs hips > thigh > shin > foot chains.")
+            legs[thigh.name] = {
+                "side": side, "shin": shin.name,
+                "upper": thigh.matrix_local.to_3x3().inverted() @ (shin.head_local - thigh.head_local),
+                "lower": shin.matrix_local.to_3x3().inverted() @ (foot.head_local - shin.head_local),
+                "rest": foot.head_local - target_bones["hips"].head_local,
+                "source_rest": source_world @ source_bones[f"foot.{side}"].head_local - pelvis_rest,
+                "source_foot": source.pose.bones[source_bones[f"foot.{side}"].name],
+            }
+            if f"toe.{side}" in target_bones and f"toe.{side}" in source_bones:
+                # While the source's ball of the foot is down, the foot pivots on it: place the ankle so the rig's own
+                # ball follows the source's, or a larger foot slides as the heel rises.
+                toe = target_bones[f"toe.{side}"]
+                source_toe = source.pose.bones[source_bones[f"toe.{side}"].name]
+                balls = []
+                for sample in range(steps + 1):
+                    balls.append(source_point(source_toe, start + (end - start) * sample / steps))
+                lows = [ball.z for ball in balls]
+                band = BALL_BAND * (pelvis_rest - source_world @ source_bones[f"foot.{side}"].head_local).z
+                # Where the source's ball of the foot stands still on the ground, including while it rises as the foot
+                # rolls onto its toes. A looping take's plants are repeated one loop back, across the seam.
+                step_seconds = (end - start) / source_fps / steps
+                still = BALL_STILL * (pelvis_end - pelvis_start).xy.length / (step_seconds * steps)
+                plants = []
+                for sample, ball in enumerate(balls):
+                    before, after = balls[max(0, sample - 1)], balls[min(steps, sample + 1)]
+                    speed = (after - before).xy.length / (step_seconds * (min(steps, sample + 1) - max(0, sample - 1)))
+                    if speed <= still and ball.z < min(lows) + BALL_ROLL * band:
+                        plants.append((sample, ball.xy))
+                if in_place:
+                    plants += [(sample - steps, ball - (pelvis_end - pelvis_start).xy) for sample, ball in plants]
+                # The foot leaves its ball once the source's ball has risen, but not before it has moved off the spot it
+                # stood on: a larger foot rolling onto its toes would otherwise slide forward along the floor. It lets go
+                # over BALL_RELEASE seconds, as a foot larger or smaller than the source's swings its ankle well away
+                # from where the source's ankle would put it.
+                raised = []
+                for sample, ball in enumerate(balls):
+                    lift = min(1.0, max(0.0, (ball.z - min(lows)) / band))
+                    stood = [spot for planted, spot in plants if planted <= sample]
+                    if stood:
+                        lift = min(lift, min((ball.xy - spot).length for spot in stood) / band)
+                    raised.append(lift)
+                release, cycle, rate = raised[:], steps if in_place else steps + 1, step_seconds / BALL_RELEASE
+                for sample in [*range(cycle)] * (2 if in_place else 1):
+                    if sample or in_place:
+                        release[sample] = min(raised[sample], release[sample - 1 if sample else cycle - 1] + rate)
+                if in_place:
+                    release[steps] = release[0]
+                legs[thigh.name].update({
+                    "foot": foot, "ball_local": foot.matrix_local.to_3x3().inverted() @ (toe.head_local - foot.head_local),
+                    "ball_rest": toe.head_local - target_bones["hips"].head_local, "source_ball": source_toe,
+                    "source_ball_rest": source_world @ source_bones[f"toe.{side}"].head_local - pelvis_rest,
+                    "release": release,
+                })
+        set_scene_frame(scene, start)
     for step in range(steps + 1):
-        set_scene_frame(scene, start + (end - start) * step / steps)
+        time = start + (end - start) * step / steps
+        set_scene_frame(scene, time)
+        if in_place:
+            foot_heights.append({side: [source_point(source.pose.bones[source_bones[f"{part}.{side}"].name], time).z
+                                        for part in foot_parts] for side in "lr"})
         source_actor_turn = source_world.to_quaternion().inverted() @ source.matrix_world.to_quaternion()
         world_hip = world_offset @ (source.matrix_world @ source_pelvis.head - pelvis_start)
         if not root_motion:
             world_hip.x = world_hip.y = 0
+        elif in_place:
+            world_hip -= travel * (step / steps)
         world_hip.z += (world_offset @ (pelvis_start - pelvis_rest)).z
         hip = to_target_units @ world_hip * translation_scale
         frame = step + 1
-        parent_poses = {}
+        parent_poses, solved = {}, {}
+
+        def retargeted(bone):
+            role = roles[bone.name]
+            source_bone = source_bones[role]
+            source_pose = source.pose.bones[source_bone.name]
+            delta = source_actor_turn @ source_pose.matrix.to_quaternion() @ source_bone.matrix_local.to_quaternion().inverted()
+            return axes @ delta @ inverse_axes @ corrections.get(role, default_rotation) @ bone.matrix_local.to_quaternion()
+
         for pose in order:
             bone = pose.bone
             parent = {"parent_matrix": parent_poses[bone.parent.name], "parent_matrix_local": bone.parent.matrix_local} if bone.parent else {}
@@ -490,10 +647,42 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
             if not role:
                 parent_poses[pose.name] = rest
                 continue
-            source_bone = source_bones[role]
-            source_pose = source.pose.bones[source_bone.name]
-            delta = source_actor_turn @ source_pose.matrix.to_quaternion() @ source_bone.matrix_local.to_quaternion().inverted()
-            rotation = axes @ delta @ inverse_axes @ corrections.get(role, default_rotation) @ bone.matrix_local.to_quaternion()
+            rotation = solved.pop(pose.name, None) or retargeted(bone)
+            leg = legs.get(pose.name)
+            if leg:
+                shin = target.data.bones[leg["shin"]]
+                shin_rotation = retargeted(shin)
+                hip_joint = rest.translation
+                knee = hip_joint + rotation @ leg["upper"]
+                world_pelvis = source.matrix_world @ source_pelvis.head
+                offset = (source_point(leg["source_foot"], time) - world_pelvis) - leg["source_rest"]
+                ankle = parent_poses[target_bones["hips"].name].translation + leg["rest"] \
+                    + to_target_units @ (world_offset @ offset) * translation_scale
+                if "ball_local" in leg:
+                    source_ball = source_point(leg["source_ball"], time)
+                    ball = parent_poses[target_bones["hips"].name].translation + leg["ball_rest"] \
+                        + to_target_units @ (world_offset @ (source_ball - world_pelvis - leg["source_ball_rest"])) * translation_scale
+                    pivot = ball - retargeted(leg["foot"]) @ leg["ball_local"]
+                    raised = leg["release"][step]
+                    ankle = pivot.lerp(ankle, raised * raised * (3 - 2 * raised))
+                if ankle_lifts:
+                    ankle += to_target_units @ Vector((0, 0, ankle_lifts[step][leg["side"]]))
+                upper, lower = leg["upper"].length, leg["lower"].length
+                reach = ankle - hip_joint
+                distance = min(max(reach.length, abs(upper - lower) + 1e-5), (upper + lower) * 0.9999)
+                ik_shortfall = max(ik_shortfall, reach.length - distance)
+                along = reach.normalized()
+                bend = knee - hip_joint
+                bend -= along * bend.dot(along)
+                if bend.length < 1e-6:
+                    bend = rotation @ Vector((0, 0, 1))
+                    bend -= along * bend.dot(along)
+                bend.normalize()
+                cosine = (upper * upper + distance * distance - lower * lower) / (2 * upper * distance)
+                new_knee = hip_joint + (along * cosine + bend * math.sqrt(max(0.0, 1 - cosine * cosine))) * upper
+                rotation = (knee - hip_joint).rotation_difference(new_knee - hip_joint) @ rotation
+                shin_direction = shin_rotation @ leg["lower"]
+                solved[shin.name] = shin_direction.rotation_difference(hip_joint + along * distance - new_knee) @ shin_rotation
             desired = rotation.to_matrix().to_4x4()
             desired.translation = rest.translation + hip if role == "hips" else rest.translation
             parent_poses[pose.name] = desired
@@ -515,7 +704,180 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
                 for curve in bag.fcurves:
                     for key in curve.keyframe_points:
                         key.interpolation = "LINEAR"
-    return baked, {"name": name, "frames": steps + 1, "seconds": steps / fps, "mappedBones": len(roles)}
+    info = {"name": name, "frames": steps + 1, "seconds": steps / fps, "mappedBones": len(roles)}
+    if root_motion:
+        info["travelMetres"] = travel.length * translation_scale
+    if legs:
+        info["footIkShortfallCm"] = round(ik_shortfall * 100, 2)
+        info["travelDirection"] = travel.normalized() if travel.length > 1e-6 else None
+    if in_place:
+        # A source foot is planted while its ankle or ball is within 2% of the leg of its lowest height in the take.
+        reach = 0.02 * sum((source_world @ source_bones["hips"].head_local - source_world @ source_bones[f"foot.{side}"].head_local).z
+                           for side in "lr") / 2
+        lowest = {side: [min(sample[side][i] for sample in foot_heights) for i in range(len(foot_parts))] for side in "lr"}
+        info["footContacts"] = [[side for side in "lr" if any(height < low + reach for height, low in zip(sample[side], lowest[side]))]
+                                for sample in foot_heights]
+    return baked, info
+
+
+FOOT_CLEARANCE = 0.003
+BALL_BAND = 0.03  # of the leg: how far the source's ball of the foot rises before the ankle stops pivoting on it
+BALL_STILL = 0.1  # of the take's travel speed: a source ball moving slower than this is standing on the ground
+BALL_ROLL = 3     # bands: how high a standing source ball may rise as the foot rolls onto its toes
+BALL_RELEASE = 0.2  # seconds a foot takes to stop pivoting on its ball once the source's ball has left the ground
+
+
+class Soles:
+    """The lowest skinned point of each leg: vertices whose strongest weight is a left or right leg, foot or toe bone
+    (or a floor helper of one). Thick shins can reach lower than the sole when the foot tilts."""
+    SIDES = {"l": "left", "r": "right"}
+
+    def __init__(self, target, meshes):
+        self.target, self.feet = target, []
+        for mesh in meshes:
+            groups = {group.index: group.name.lower() for group in mesh.vertex_groups}
+            picks = {side: [] for side in self.SIDES}
+            for vertex in mesh.data.vertices:
+                if vertex.groups:
+                    name = groups[max(vertex.groups, key=lambda item: item.weight).group]
+                    for side, long in self.SIDES.items():
+                        if long in name and ("foot" in name or "toe" in name or "leg" in name):
+                            picks[side].append(vertex.index)
+            self.feet.append((mesh, picks))
+        if not all(any(picks[side] for _, picks in self.feet) for side in self.SIDES):
+            raise ValueError("plantFeet needs mesh vertices weighted to the left and right legs.")
+        self.target.data.pose_position = "REST"
+        bpy.context.scene.frame_set(1)
+        self.floor = min(self.now().values()) + FOOT_CLEARANCE
+        self.target.data.pose_position = "POSE"
+
+    def now(self):
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        low = {side: math.inf for side in self.SIDES}
+        for mesh, picks in self.feet:
+            evaluated = mesh.evaluated_get(depsgraph)
+            data = evaluated.to_mesh()
+            world = evaluated.matrix_world
+            for side, indices in picks.items():
+                if indices:
+                    low[side] = min(low[side], min((world @ data.vertices[i].co).z for i in indices))
+            evaluated.to_mesh_clear()
+        return low
+
+    def take(self, frames, bones=None):
+        lows, ankles = [], []
+        for frame in range(1, frames + 1):
+            bpy.context.scene.frame_set(frame)
+            lows.append(self.now())
+            if bones:
+                ankles.append({side: self.target.matrix_world @ self.target.pose.bones[bones[f"foot.{side}"].name].head
+                               for side in self.SIDES})
+        return (lows, ankles) if bones else lows
+
+
+SWING_CLEARANCE = 0.025  # of the hips' rest height, at mid-swing
+LOCOMOTION_RATE = 100  # keys a second for plantFeet cycles
+
+
+def ankle_lifts(soles, frames, target_bones, forward):
+    """How far to raise each ankle so no sole goes below the floor and a swinging foot clears it, by up to
+    SWING_CLEARANCE of the hips' height in mid-swing. A rig whose feet are larger than the source's otherwise digs its
+    toes in as the foot rolls off the floor and drags them through the swing."""
+    lows, ankles = soles.take(frames, target_bones)
+    cycle = frames - 1  # The last frame repeats the first.
+    hips = soles.target.matrix_world @ target_bones["hips"].head_local
+    clearance = SWING_CLEARANCE * (hips.z - soles.floor)
+    lifts = [{side: max(0.0, soles.floor - low[side]) for side in soles.SIDES} for low in lows]
+    for side in soles.SIDES:
+        # In an in-place take a swinging foot moves forward; a planted one moves back.
+        swinging = [(ankles[(i + 1) % cycle][side] - ankles[i - 1][side]).dot(forward) > 0 for i in range(cycle)]
+        if all(swinging) or not any(swinging):
+            continue
+        begin = next(i for i in range(cycle) if swinging[i] and not swinging[i - 1])
+        index = begin
+        while True:
+            run = []
+            while swinging[index % cycle]:
+                run.append(index % cycle)
+                index += 1
+            for order, frame in enumerate(run):
+                wanted = soles.floor + clearance * math.sin(math.pi * (order + 0.5) / len(run))
+                lifts[frame][side] = max(lifts[frame][side], wanted - lows[frame][side])
+            while not swinging[index % cycle]:
+                index += 1
+            if index % cycle == begin:
+                break
+    lifts[cycle] = lifts[0] = {side: max(lifts[0][side], lifts[cycle][side]) for side in soles.SIDES}
+    return lifts
+
+
+def plant_feet(target, soles, target_bones, contacts):
+    """Raise or lower the hips of an in-place locomotion take so each planted sole rests FOOT_CLEARANCE above the floor.
+    Between plants (a run's flight) the correction is interpolated around the loop, and no sole is left below the floor."""
+    sides, floor = soles.SIDES, soles.floor
+    lows = soles.take(len(contacts))
+    count = len(lows)
+    shifts = [floor - min(low[side] for side in planted) if planted else None for low, planted in zip(lows, contacts)]
+    known = [index for index in range(count - 1) if shifts[index] is not None]
+    if not known:
+        raise ValueError("plantFeet found no planted foot in the source take.")
+    cycle = count - 1  # The last frame repeats the first.
+    for index in range(cycle):
+        if shifts[index] is None:
+            before = max((k for k in known if k < index), default=known[-1] - cycle)
+            after = min((k for k in known if k > index), default=known[0] + cycle)
+            blend = (index - before) / (after - before)
+            shifts[index] = shifts[before % cycle] * (1 - blend) + shifts[after % cycle] * blend
+    shifts[cycle] = shifts[0]
+    shifts = [max(shift, floor - min(low.values())) for shift, low in zip(shifts, lows)]
+    shifts[cycle] = max(shifts[0], shifts[cycle])
+    shifts[0] = shifts[cycle]
+
+    shift_hips(target, target_bones, shifts)
+    return {"floorShiftCm": [round(min(shifts) * 100, 2), round(max(shifts) * 100, 2)],
+            "plantedFrames": {side: sum(side in planted for planted in contacts) for side in sides}}
+
+
+def shift_hips(target, target_bones, shifts):
+    """Move the hips keys of the target's current action up by shifts[frame - 1] metres in world space."""
+    hips = target.pose.bones[target_bones["hips"].name]
+    to_local = hips.bone.matrix_local.to_3x3().inverted() @ target.matrix_world.to_3x3().inverted()
+    animation = target.animation_data
+    bag = next(strip.channelbag(animation.action_slot) for layer in animation.action.layers for strip in layer.strips)
+    path = f'pose.bones["{hips.name}"].location'
+    for frame, shift in enumerate(shifts, 1):
+        delta = to_local @ Vector((0, 0, shift))
+        for axis in range(3):
+            curve = bag.fcurves.find(path, index=axis)
+            point = next(point for point in curve.keyframe_points if abs(point.co.x - frame) < 1e-3)
+            point.co.y += delta[axis]
+            point.handle_left.y += delta[axis]
+            point.handle_right.y += delta[axis]
+    for axis in range(3):
+        bag.fcurves.find(path, index=axis).update()
+
+
+def lift_body_clear(target, target_bones, meshes, floor, frames):
+    """Raise the hips on any frame where some other part of the body (a hem, a tail, low-slung skin) dips below the
+    floor during a locomotion take, easing the lift in over the neighbouring frames."""
+    scene = bpy.context.scene
+    deficits = []
+    for frame in range(1, frames + 1):
+        scene.frame_set(frame)
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        low = math.inf
+        for mesh in meshes:
+            evaluated = mesh.evaluated_get(depsgraph)
+            data = evaluated.to_mesh()
+            low = min(low, min((evaluated.matrix_world @ vertex.co).z for vertex in data.vertices))
+            evaluated.to_mesh_clear()
+        deficits.append(max(0.0, floor - low))
+    cycle = frames - 1
+    shifts = [max(deficits[i], 0.5 * deficits[(i - 1) % cycle], 0.5 * deficits[(i + 1) % cycle]) for i in range(cycle)]
+    shifts.append(shifts[0])
+    if max(shifts) > 0:
+        shift_hips(target, target_bones, shifts)
+    return round(max(shifts) * 100, 2)
 
 
 HANG_COLLIDERS = (
@@ -678,17 +1040,33 @@ def hang_chains(target, hanging, frames, fps, oversample=1):
                     away = offset if offset.length > 1e-6 else rigid_now[joint] - closest
                     push = closest + away.normalized() * radius - point
                     move = (push - axis * push.dot(axis)) / fraction
-                    # Slide along the body instead of bouncing off it.
+                    # Slide along the body instead of bouncing off it: the push carries the point without speeding it
+                    # up, and the point stops moving into the body. Cloth that kept pressing into a leg stored that
+                    # speed and whipped away when the leg left.
                     current[joint] += move
                     previous_positions[joint] += move
+                    normal = move.normalized()
+                    inward = (current[joint] - previous_positions[joint]).dot(normal)
+                    if inward < 0:
+                        previous_positions[joint] += normal * inward
+
+        def floor(joint):
+            # A robe panel that reaches the ground slides out along it in a crouch instead of sinking.
+            below = current[joint].dot(up) - hanging["floor"]
+            if chain["floor"] and below < 0:
+                current[joint] -= up * below
+                previous_positions[joint] -= up * below
 
         current = [point.copy() for point in goals[sequence[0]]]
         previous_positions = [point.copy() for point in current]
-        previous_goal, solved = goals[sequence[0]], {}
+        previous_goal, previous_rigid, solved = goals[sequence[0]], rigid_points[sequence[0]], {}
         for step in sequence:
-            goal, rigid_now, capsules = goals[step], rigid_points[step], samples[step]["capsules"]
+            goal, rigid_key, capsules = goals[step], rigid_points[step], samples[step]["capsules"]
             for substep in range(1, HANG_SUBSTEPS + 1):
                 blend = [a.lerp(b, substep / HANG_SUBSTEPS) for a, b in zip(previous_goal, goal)]
+                # The swing limit turns with the body through the substeps. Had it jumped a whole key at the first
+                # substep, it would throw the chain at several times the body's speed.
+                rigid_now = [a.lerp(b, substep / HANG_SUBSTEPS) for a, b in zip(previous_rigid, rigid_key)]
                 current[0] = blend[0].copy()
                 previous_positions[0] = blend[0].copy()
                 for joint in range(1, len(current)):
@@ -702,16 +1080,25 @@ def hang_chains(target, hanging, frames, fps, oversample=1):
                         if direction.length < 1e-6:
                             direction = reference.copy()
                         swing = direction.angle(reference, 0)
-                        if swing > chain["swing"]:
+                        clamped = swing > chain["swing"]
+                        if clamped:
                             direction = reference.normalized().slerp(direction.normalized(), chain["swing"] / swing)
-                        current[joint] = current[joint - 1] + direction.normalized() * lengths[joint - 1]
+                        placed = current[joint - 1] + direction.normalized() * lengths[joint - 1]
+                        if clamped and (placed - current[joint]).length_squared > 1e-12:
+                            # The limit stops the swing instead of bouncing the chain back off it.
+                            normal = (placed - current[joint]).normalized()
+                            outward = -(current[joint] - previous_positions[joint]).dot(normal)
+                            if outward > 0:
+                                previous_positions[joint] -= normal * outward
+                        current[joint] = placed
                         collide(joint, rigid_now, capsules)
-                        # A robe panel that reaches the ground slides out along it in a crouch instead of sinking.
-                        below = current[joint].dot(up) - hanging["floor"]
-                        if chain["floor"] and below < 0:
-                            current[joint] -= up * below
-                            previous_positions[joint] -= up * below
-            previous_goal = goal
+                        floor(joint)
+                # A collision pushes a point sideways, which stretches its segment a little. End each substep with the
+                # chain at its full length.
+                for joint in range(1, len(current)):
+                    current[joint] = current[joint - 1] + (current[joint] - current[joint - 1]).normalized() * lengths[joint - 1]
+                    floor(joint)
+            previous_goal, previous_rigid = goal, rigid_key
             solved[step] = [point.copy() for point in current]
 
         last = {}
@@ -936,8 +1323,14 @@ def retarget(args):
     if target_animation.action:
         target_animation.action.use_fake_user = True
 
-    # Give planted takes subframe keys without changing the timing of existing actions.
-    oversample = max(1, 400 // args.fps) if plant_probes else 1
+    # Give planted takes subframe keys without changing the timing of existing actions. Walk and run cycles get
+    # fewer: enough that a landing heel doesn't sink between keys.
+    if plant_probes:
+        oversample = max(1, 400 // args.fps)
+    elif any(clip.get("plantFeet") for clip in clips):
+        oversample = max(1, LOCOMOTION_RATE // args.fps)
+    else:
+        oversample = 1
     bake_fps = args.fps * oversample
     baked_actions = []
     report = []
@@ -945,17 +1338,37 @@ def retarget(args):
         scene.render.fps, scene.render.fps_base = args.fps, 1.0
         before = set(bpy.data.actions)
         imported = load_objects((args.job.parent / clip["file"]).resolve())
+        if clip.get("inPlace") and not clip.get("rootMotion"):
+            raise ValueError(f"{clip['name']}: inPlace keeps the take's sway, so it needs rootMotion as well.")
         source = pick_rig(imported, clip.get("rig"))
         source_bones = bone_map(source, clip.get("bones", {}))
         imported_actions = set(bpy.data.actions) - before
         take = choose_take(source, imported_actions, clip.get("take"))
         baked, info = bake_clip(target, target_bones, source, source_bones, take, clip["name"],
-                                bake_fps, clip.get("rootMotion", False), oversample)
+                                bake_fps, clip.get("rootMotion", False), oversample, clip.get("inPlace", False),
+                                clip.get("hipsScale", "torso"), clip.get("plantFeet", False))
+        contacts = info.pop("footContacts", None)
+        if clip.get("plantFeet"):
+            if contacts is None:
+                raise ValueError(f"{clip['name']}: plantFeet works on inPlace takes.")
+            # Bake again with each ankle raised by however far its sole went below the floor.
+            source_rate = scene.render.fps, scene.render.fps_base
+            soles = Soles(target, meshes)
+            lifts = ankle_lifts(soles, info["frames"], target_bones, info.pop("travelDirection"))
+            bpy.data.actions.remove(baked)
+            scene.render.fps, scene.render.fps_base = source_rate
+            baked, info = bake_clip(target, target_bones, source, source_bones, take, clip["name"], bake_fps, True,
+                                    oversample, True, clip.get("hipsScale", "torso"), True, lifts)
+            contacts = info.pop("footContacts")
+            info.pop("travelDirection")
+            info["ankleLiftCm"] = round(max(lift[side] for lift in lifts for side in lift) * 100, 2)
         scene.render.fps, scene.render.fps_base = bake_fps, 1.0
         baked_actions.append(baked)
         report.append(info)
         bpy.data.batch_remove([*imported, *imported_actions])
         baked.name = clip["name"]
+        if clip.get("plantFeet"):
+            info["plantFeet"] = plant_feet(target, soles, target_bones, contacts)
         if "handPlants" in clip:
             info["handPlants"] = bake_hand_plants(
                 target, target_bones, plant_probes, clip["handPlants"], info["frames"], bake_fps,
@@ -966,6 +1379,8 @@ def retarget(args):
             # Keep deeply inverted poses from stretching a robe panel to reach a low-weight vertex.
             limit = 0.30 if "handPlants" in clip else None
             info["clothFloor"] = bake_cloth_floor(target, cloth_floor, info["frames"], max_lift_m=limit)
+        if clip.get("plantFeet"):
+            info["bodyLiftCm"] = lift_body_clear(target, target_bones, meshes, soles.floor - FOOT_CLEARANCE, info["frames"])
         if clip.get("robeFloorContact"):
             frames = range(1, info["frames"] + 1)
             if clip.get("accessoryFloorContact"):

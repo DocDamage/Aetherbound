@@ -1,0 +1,71 @@
+{
+  "hangingChains": [
+    {
+      "bones": [
+        "Hair.1",
+        "Hair.2",
+        "Hair.3",
+        "Hair.4"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Robe.F.L.1",
+        "Robe.F.L.2",
+        "Robe.F.L.3"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Robe.L.1",
+        "Robe.L.2",
+        "Robe.L.3"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Robe.B.L.1",
+        "Robe.B.L.2",
+        "Robe.B.L.3"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Robe.R.1",
+        "Robe.R.2",
+        "Robe.R.3"
+      ],
+      "floor": true
+    },
+    {
+      "bones": [
+        "Robe.F.R.1",
+        "Robe.F.R.2",
+        "Robe.F.R.3"
+      ],
+      "floor": true
+    }
+  ],
+  "clips": [
+    {
+      "name": "Walk",
+      "file": "../realmotion/walking.blend",
+      "rootMotion": true,
+      "inPlace": true,
+      "hipsScale": "legs",
+      "plantFeet": true
+    },
+    {
+      "name": "Run",
+      "file": "../realmotion/running.blend",
+      "rootMotion": true,
+      "inPlace": true,
+      "hipsScale": "legs",
+      "plantFeet": true
+    }
+  ]
+}
