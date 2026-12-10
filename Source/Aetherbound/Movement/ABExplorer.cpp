@@ -1,18 +1,19 @@
 #include "ABExplorer.h"
 #include "../Core/ABPlayerController.h"
+#include "../Party/ABFieldAppearance.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "GameFramework/RootMotionSource.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 
 AABExplorer::AABExplorer()
 {
+    FieldAppearance = CreateDefaultSubobject<UABFieldAppearance>(TEXT("FieldAppearance"));
     PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(32.0f, 88.0f);
     GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -88.0), FRotator(0.0, -90.0, 0.0));
@@ -147,36 +148,6 @@ void AABExplorer::ReleaseMove()
 {
     HeldMoveYaw.Reset();
     ClimbInput = 0.0;
-}
-
-bool AABExplorer::IsWardDodging() const
-{
-    return GetWorld()->GetTimeSeconds() < WardDodgeEndsAt;
-}
-
-void AABExplorer::TryWardDodge()
-{
-    UCharacterMovementComponent* Movement = GetCharacterMovement();
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (Now < WardDodgeReadyAt || !Movement->IsMovingOnGround() || IsMantling() || IsOnLadder())
-    {
-        return;
-    }
-    const FVector Input = GetLastMovementInputVector().GetSafeNormal2D();
-    const FVector Direction = Input.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : Input;
-    constexpr float Duration = 0.23f;
-    TSharedPtr<FRootMotionSource_ConstantForce> Dodge = MakeShared<FRootMotionSource_ConstantForce>();
-    Dodge->InstanceName = TEXT("CatacombsDodge");
-    Dodge->Priority = 400;
-    Dodge->AccumulateMode = ERootMotionAccumulateMode::Override;
-    Dodge->Force = Direction * 960.0;
-    Dodge->Duration = Duration;
-    Dodge->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
-    Dodge->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::ClampVelocity;
-    Dodge->FinishVelocityParams.ClampVelocity = Movement->MaxWalkSpeed;
-    Movement->ApplyRootMotionSource(Dodge);
-    WardDodgeEndsAt = Now + Duration;
-    WardDodgeReadyAt = Now + 0.48;
 }
 
 void AABExplorer::EndPlay(const EEndPlayReason::Type EndPlayReason)

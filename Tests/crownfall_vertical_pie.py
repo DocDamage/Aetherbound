@@ -92,7 +92,8 @@ def play():
 
     yield from navigate(world, pc, pawn, unreal.Vector(151, 1460, 92))
     yield from step(world, pawn, 124, 1460, tolerance=3)
-    yield from step(world, pawn, 178, 1460, tolerance=3)
+    # Face the ledge from outside capsule contact so the vertical mantle sweep has room.
+    yield from step(world, pawn, 168, 1460, tolerance=3)
     yield from tap(world, pc, "SpaceBar")
     yield from wait_until(lambda: not pawn.is_mantling() and pawn.get_actor_location().z > 195,
                           8, f"Mantle did not reach the 120 cm ledge. Pawn {pawn.get_actor_location()}")

@@ -8,6 +8,8 @@
 /Saved/
 /Plugins/**/Binaries/
 /Plugins/**/Intermediate/
+# Install the owned Fab plugin locally.
+/Plugins/SolidCompassSystem/
 /Artifacts/
 /AssetRegistry/Local/
 /Config/User*.ini
@@ -26,14 +28,19 @@ __pycache__/
 !/Content/Aetherbound/
 /Content/Aetherbound/Local/
 /Content/Aetherbound/World/Eldervale/Elderboom/
+/Content/Aetherbound/World/Eldervale/CoastalHometown/
 /Content/Aetherbound/World/Eldervale/Whisperwood/
 /Content/Aetherbound/World/Eldervale/Faymere/
 /Content/Aetherbound/World/Eldervale/Crownfall/
 /Content/Aetherbound/World/Eldervale/Highcrest/
 /Content/Aetherbound/World/Eldervale/HighcrestCastle/
 /Content/Aetherbound/World/Eldervale/ZeppelinStation/
+/Content/Aetherbound/World/Ironreach/
 /Content/Aetherbound/World/Overworld/
 /Content/Aetherbound/Marketplace/
+# Individual meshes, textures and animations imported from the owned Fab archives.
+/Content/Aetherbound/Characters/Enemies/
+/Content/Aetherbound/Characters/Townsfolk/
 /Content/Aetherbound/**/__ExternalActors__/
 /Content/Aetherbound/**/__ExternalObjects__/
 # RealMotion Pro library clips and the walk/run bakes made from them carry licensed animation and the character

@@ -6,6 +6,7 @@
 
 struct FInputActionValue;
 class AABTraversalLadder;
+class UABFieldAppearance;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputAction;
 class UInputMappingContext;
@@ -29,11 +30,10 @@ public:
     FText GetTraversalPrompt() const;
 
     bool InteractWithTraversal();
-    bool IsWardDodging() const;
-    void TryWardDodge();
 
     void MoveFromView(const FVector2D& Axis);
     void ReleaseMove();
+    UABFieldAppearance* GetFieldAppearance() const { return FieldAppearance; }
 
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -65,6 +65,9 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> InteractAction;
 
+    UPROPERTY(VisibleAnywhere, Category="Party")
+    TObjectPtr<UABFieldAppearance> FieldAppearance;
+
     TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> AppliedSubsystem;
     TOptional<double> HeldMoveYaw;
     TWeakObjectPtr<AABTraversalLadder> ActiveLadder;
@@ -72,6 +75,4 @@ private:
     FVector MantlePeak = FVector::ZeroVector;
     FVector MantleTarget = FVector::ZeroVector;
     bool bMantling = false;
-    double WardDodgeEndsAt = 0.0;
-    double WardDodgeReadyAt = 0.0;
 };

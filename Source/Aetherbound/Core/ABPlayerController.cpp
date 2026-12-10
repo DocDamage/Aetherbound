@@ -1,8 +1,8 @@
 #include "ABPlayerController.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
-#include "../Combat/ABCatacombsWard.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABPartyBattleComponent.h"
 #include "../World/ABDiscoveryMarker.h"
 #include "../World/ABTravelExit.h"
 #include "../World/ABWaystation.h"
@@ -15,8 +15,22 @@
 
 AABPlayerController::AABPlayerController()
 {
+    PartyBattle = CreateDefaultSubobject<UABPartyBattleComponent>(TEXT("PartyBattle"));
     PlayerCameraManagerClass = AABCameraManager::StaticClass();
     bShowMouseCursor = false;
+}
+
+void AABPlayerController::PlayerTick(float DeltaSeconds)
+{
+    Super::PlayerTick(DeltaSeconds);
+    UpdateRandomEncounters();
+    UpdateCompass();
+}
+
+void AABPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    ClearRoutePing();
+    Super::EndPlay(EndPlayReason);
 }
 
 void AABPlayerController::UpdateHiddenComponents(const FVector& ViewLocation,
@@ -72,9 +86,8 @@ void AABPlayerController::Interact()
     {
         return;
     }
-    if (IsInCatacombsCombat())
+    if (HandlePartyInteraction())
     {
-        RetryCatacombsWard();
         return;
     }
     if (FindBuildingDoor() || FindInteriorLamp())
@@ -89,12 +102,6 @@ void AABPlayerController::Interact()
     if (FindCatacombsArchive())
     {
         InteractWithCatacombsArchive();
-        return;
-    }
-    if (AABCatacombsWard* Ward = FindCatacombsWard())
-    {
-        CatacombsWard = Ward;
-        Ward->BeginEncounter(*this);
         return;
     }
     if (const AABDiscoveryMarker* Marker = FindDiscovery())

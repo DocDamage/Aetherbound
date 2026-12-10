@@ -16,11 +16,33 @@ if (!(Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Elder
     throw 'Import and commission the licensed local Elderboom map before packaging.'
 }
 $maps = @($map)
-$regionalMaps = 'Eldervale/Whisperwood/L_Whisperwood', 'Eldervale/Faymere/L_Faymere',
+$regionalMaps = 'Eldervale/CoastalHometown/L_CoastalHometown',
+    'Eldervale/Whisperwood/L_Whisperwood', 'Eldervale/Faymere/L_Faymere',
+    'Eldervale/Whisperwood/Hamlet/L_WhisperwoodHamlet', 'Eldervale/Faymere/Docks/L_FaymereDocks',
     'Eldervale/Crownfall/L_Crownfall', 'Eldervale/Crownfall/ForgottenCatacombs/L_ForgottenCatacombs',
+    'Eldervale/Crownfall/Ruins/L_CrownfallRuins',
     'Eldervale/Highcrest/L_Highcrest', 'Eldervale/HighcrestCastle/L_HighcrestCastle',
+    'Eldervale/Highcrest/ServiceTunnels/L_HighcrestServiceTunnels',
     'Eldervale/HighcrestCastle/Keep/L_HighcrestKeep', 'Eldervale/ZeppelinStation/L_ZeppelinStation',
     'Eldervale/ZeppelinStation/Cabin/L_ZeppelinCabin',
+    'Ironreach/Brassport/L_BrassportLanding',
+    'Ironreach/RivetMarket/L_RivetMarket', 'Ironreach/Foundry/L_IronreachFoundry',
+    'Ironreach/BoilerTunnels/L_BoilerTunnels', 'Ironreach/Stormrail/L_StormrailStation',
+    'Ironreach/Meridian/L_MeridianObservatory',
+    'Ironreach/FarSideRoute/L_FarSideRoute', 'Ironreach/FarSideOutpost/L_FarSideOutpost',
+    'Ironreach/FarSideObservatory/L_FarSideObservatory',
+    'Underdeep/RelayDescent/L_RelayDescent', 'Underdeep/LanternCamp/L_LanternCamp',
+    'Underdeep/CrystalAquifer/L_CrystalAquifer', 'Underdeep/Veinward/L_Veinward',
+    'Underdeep/DeepwayGate/L_DeepwayGate',
+    'Ashara/DustgatePass/L_DustgatePass', 'Ashara/SaffronBazaar/L_SaffronBazaar',
+    'Ashara/SunkenCistern/L_SunkenCistern', 'Ashara/GlassDunes/L_GlassDunes',
+    'Ashara/SunspireCrossing/L_SunspireCrossing',
+    'Verdanth/CanopyRoad/L_CanopyRoad', 'Verdanth/Rainmarket/L_Rainmarket',
+    'Verdanth/VinewaterBasin/L_VinewaterBasin', 'Verdanth/RootTemple/L_RootTemple',
+    'Verdanth/EstuaryWatch/L_EstuaryWatch',
+    'Tidebreak/SaltwindApproach/L_SaltwindApproach', 'Tidebreak/Driftmarket/L_Driftmarket',
+    'Tidebreak/TideglassMarsh/L_TideglassMarsh', 'Tidebreak/WreckwaterCove/L_WreckwaterCove',
+    'Tidebreak/BreakwaterCitadel/L_BreakwaterCitadel',
     'Overworld/L_EldervaleOverworld'
 foreach ($region in $regionalMaps) {
     $localMap = "Aetherbound/World/$region"

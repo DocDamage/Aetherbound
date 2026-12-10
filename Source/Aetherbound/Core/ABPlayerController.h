@@ -7,14 +7,22 @@
 #include "ABPlayerController.generated.h"
 
 class UPrimitiveComponent;
+class USceneComponent;
+class UUserWidget;
 class AABBuildingDoor;
-class AABCatacombsWard;
 class AABDiscoveryMarker;
 class ULevelStreamingDynamic;
 class UABBuildingSaveGame;
 class AABRoomLamp;
 class AABTravelExit;
+class AABOpeningGathering;
+class AABPartyBattleEncounter;
+class AABPartyShop;
+class UABPartyBattleComponent;
+enum class EABPartyBattleOutcome : uint8;
 struct FABDiscoveryEntry;
+struct FABGearStats;
+struct FABGearItem;
 
 UCLASS()
 class AETHERBOUND_API AABPlayerController : public APlayerController
@@ -42,6 +50,16 @@ public:
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Travel")
     AABTravelExit* FindTravelExit() const;
 
+    UFUNCTION(Exec)
+    void ToggleRoutePing();
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Compass")
+    bool IsCompassVisible() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Compass")
+    FName GetRoutePingId() const;
+
+
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Waystation")
     AABWaystation* FindWaystation() const;
 
@@ -54,20 +72,58 @@ public:
     bool CanUseTravelExit(const AABTravelExit& Exit) const;
     FText GetWaystationNotice() const;
 
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    bool IsFieldSelectionOpen() const { return bFieldSelectionOpen; }
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    FName GetFieldRepresentative() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    bool HasCompletedOpening() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    AABOpeningGathering* FindOpeningGathering() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    AABPartyBattleEncounter* FindPartyEncounter() const;
+    FText DescribePartyEncounter(const AABPartyBattleEncounter& Encounter) const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Party")
+    bool HasClearedPartyEncounter(FName EncounterId) const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
+    int32 GetPartyGold() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
+    FName GetEquippedGear(FName Warrior, bool bWeapon) const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
+    bool IsEquipmentOpen() const { return bEquipmentOpen; }
+
+    FABGearStats GetBattleGear(FName Warrior) const;
+    AABPartyShop* FindPartyShop() const;
+    FText DescribePartyShop(const AABPartyShop& Shop) const;
+    bool IsShopping() const { return bShopping; }
+    int32 GetGearCursor() const { return GearCursor; }
+    int32 GetGearWarrior() const { return GearWarrior; }
+    bool OwnsGear(FName Item) const;
+    TArray<const FABGearItem*> GetGearMenuItems() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
+    UABPartyBattleComponent* GetPartyBattle() const { return PartyBattle; }
+
+    int32 GetFieldSelectionIndex() const { return FieldSelectionIndex; }
+    const AABOpeningGathering* GetActiveOpeningGathering() const;
+    bool IsPartyInputModal() const;
+    bool ConfirmPartyFromJump();
+
     UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
     EABCatacombsProgress GetCatacombsProgress() const;
 
     UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
     AABCatacombsArchive* FindCatacombsArchive() const;
 
-    UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
-    AABCatacombsWard* FindCatacombsWard() const;
-
     bool IsCatacombsJournalPage() const { return GetJournalSelection() == CatacombsPageId; }
-    bool IsInCatacombsCombat() const;
-    AABCatacombsWard* GetActiveCatacombsWard() const;
-    bool DispelCatacombsWard();
-    void OnCatacombsDefeat(const AABCatacombsWard& Ward);
 
     void Interact();
     bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }
@@ -98,6 +154,7 @@ public:
 
     bool IsJournalAvailable() const;
     bool IsCourierJournalPage() const { return GetJournalSelection() == CourierPageId; }
+    bool IsIronreachJournalPage() const { return GetJournalSelection() == IronreachPageId; }
     int32 GetJournalPageIndex() const { return JournalPageIndex; }
     int32 GetJournalPageCount() const { return JournalPages.Num(); }
     const FABDiscoveryEntry* GetJournalEntry() const;
@@ -105,9 +162,16 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void OnPossess(APawn* InPawn) override;
     virtual void SetupInputComponent() override;
+    virtual void PlayerTick(float DeltaSeconds) override;
 
 private:
+    void UpdateCompass();
+    void ClearRoutePing();
+    AABTravelExit* FindReachableCompassRoute() const;
+
     UFUNCTION()
     void EnterLoadedInterior();
 
@@ -117,6 +181,7 @@ private:
     void RecordBuildingVisit(FName BuildingId);
     void FlushExplorationSave();
     void ReadDiscovery(const AABDiscoveryMarker& Marker);
+    void RefreshDiscoveryPresentations();
     void OpenJournal(FName Selection);
     void ToggleJournal();
     void PreviousJournalPage();
@@ -125,16 +190,49 @@ private:
     void RestAtWaystation();
     void RestoreExplorationTimeAndCheckpoint();
     const FABDiscoveryEntry* GetCourierPage() const;
+    const FABDiscoveryEntry* GetIronreachPage() const;
     void SetWaystationNotice(const FText& Text);
     static const FName CourierPageId;
     static const FName CatacombsPageId;
+    static const FName IronreachPageId;
     const FABDiscoveryEntry* GetCatacombsPage() const;
     bool SaveCatacombsProgress(EABCatacombsProgress Progress);
-    void RestoreCatacombsWard();
     void InteractWithCatacombsArchive();
-    void RetryCatacombsWard();
-    void StrikeCatacombsWard();
-    void DodgeCatacombsWard();
+    void RetryCatacombsEncounter();
+    void FinishCatacombsEncounter(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter& Encounter);
+
+    bool IsCoastalHometown() const;
+    void RestoreOpeningState();
+    bool ApplyFieldAppearance(FName Member);
+    void ToggleFieldSelection();
+    void CancelFieldSelection();
+    void PreviousPartyOption();
+    void NextPartyOption();
+    void MovePartySelection(int32 Direction);
+    void ConfirmPartyOption();
+    void CloseFieldSelection();
+    bool HandlePartyInteraction();
+    void FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter* Encounter);
+    void SetPartyMenuMovementLock(bool bLock);
+    void UpdateRandomEncounters();
+    void ToggleEquipment();
+    void CloseEquipment();
+    void OpenEquipment(bool bAtShop);
+    void PreviousGearWarrior();
+    void NextGearWarrior();
+    void ConfirmEquipment();
+
+    UPROPERTY(VisibleAnywhere, Category="Party")
+    TObjectPtr<UABPartyBattleComponent> PartyBattle;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UActorComponent> CompassComponent;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UUserWidget> CompassWidget;
+
+    UPROPERTY(Transient)
+    TObjectPtr<USceneComponent> RoutePingComponent;
 
     UPROPERTY(Transient)
     TObjectPtr<ULevelStreamingDynamic> Interior;
@@ -143,13 +241,23 @@ private:
     TObjectPtr<UABBuildingSaveGame> BuildingSave;
 
     TWeakObjectPtr<AABBuildingDoor> ExteriorDoor;
-    TWeakObjectPtr<AABCatacombsWard> CatacombsWard;
+    TWeakObjectPtr<AABTravelExit> CompassRoute;
+    TWeakObjectPtr<AABOpeningGathering> OpeningGathering;
+    TWeakObjectPtr<AABPartyBattleEncounter> RandomEncounterZone;
+    FVector PreviousEncounterPosition = FVector::ZeroVector;
     FTimerHandle InteriorLoadTimeout;
     TArray<FName> JournalPages;
     FText WaystationNotice;
     double WaystationNoticeUntil = 0.0;
     int32 JournalPageIndex = 0;
+    int32 FieldSelectionIndex = 0;
+    int32 GearCursor = 0;
+    int32 GearWarrior = 0;
+    double RemainingEncounterDistance = 0.0;
     bool bExplorationSaveDirty = false;
     bool bJournalOpen = false;
-    bool bCatacombsRetryQueued = false;
+    bool bFieldSelectionOpen = false;
+    bool bEquipmentOpen = false;
+    bool bShopping = false;
+    bool bCompassSetupAttempted = false;
 };

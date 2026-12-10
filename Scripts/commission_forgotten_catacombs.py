@@ -24,6 +24,12 @@ MEMORIAL = (3670, 0, -CRYPT_DEPTH)
 PASSAGE_TURN = (3190, 1190, -CRYPT_DEPTH)
 LADDER_TOP = (140, 286, 0)
 LADDER_FOOT = (140, 566, -CRYPT_DEPTH)
+VESTIBULE_LANDING = (-830, 30, 108)
+VESTIBULE_THRESHOLD = (-1159, 30, 108)
+CATHEDRAL_APPROACH = (-920, -660, 0)
+CATHEDRAL_LANDING = (-1235, -660, 72)
+CATHEDRAL_THRESHOLD = (-1570, -660, 72)
+WARD_STAIR_THRESHOLD = (3225, 1910, -252)
 
 
 def asset(path):
@@ -83,6 +89,53 @@ def point_light(name, at, colour, intensity, radius):
     light.set_editor_property("cast_shadows", False)
 
 
+def stone_stairway(name, low_tread, yaw, threshold, risers, materials):
+    cube, floor, masonry, trim = materials
+    low = unreal.Vector(*low_tread)
+    rotation = unreal.Rotator(yaw=yaw)
+    forward = unreal.MathLibrary.get_forward_vector(rotation)
+    across = unreal.MathLibrary.get_right_vector(rotation)
+    rise = threshold[2] - low.z
+    run = 43
+    flight = run * risers
+    offset = unreal.Vector(*threshold) - low
+    portal = offset.x * forward.x + offset.y * forward.y
+    width = 318
+
+    def piece(suffix, distance, side, height, size, material):
+        center = low + forward * distance + across * side + unreal.Vector(0, 0, height)
+        return block(f"{name} {suffix}", cube, material, (center.x, center.y, center.z), size,
+                     rotation=rotation)
+
+    for index in range(risers):
+        top = rise * (index + 1) / risers
+        distance = run * (index + .5)
+        piece(f"Step {index + 1}", distance, 0, (top - 24) / 2, (run + 2, width, top + 24), floor)
+        for side in (-1, 1):
+            piece(f"Step {index + 1} Rail {side}", distance, side * (width / 2 + 18), (top + 60) / 2,
+                  (run + 2, 38, top + 60), masonry)
+
+    landing_end = portal + 92
+    length = landing_end - flight
+    landing_center = (landing_end + flight) / 2
+    piece("Landing", landing_center, 0, (rise - 24) / 2, (length, width, rise + 24), floor)
+    for side in (-1, 1):
+        piece(f"Landing Rail {side}", landing_center, side * (width / 2 + 18), rise / 2 + 44,
+              (length, 38, rise + 88), masonry)
+        piece(f"Door Jamb {side}", portal, side * (width / 2 + 13), rise + 145, (70, 68, 290), masonry)
+    piece("Arch", portal, 0, rise + 279, (74, width + 94, 46), trim)
+    piece("Door", portal + 87, 0, rise + 132, (33, width + 32, 264), trim)
+    for side in (-1, 1):
+        piece(f"Door Inset {side}", portal + 67, side * 85, rise + 128, (14, 42, 240), masonry)
+
+
+def stair_gate(label, exit_id, destination_name, destination, tag, floor, yaw):
+    gate = travel_exit(label, exit_id, destination_name, destination, tag, unreal.Vector(*floor))
+    gate.set_actor_rotation(unreal.Rotator(yaw=yaw), True)
+    gate.get_editor_property("interaction_bounds").set_box_extent(unreal.Vector(93, 142, 108))
+    return gate
+
+
 def build_layout(cube, floor, masonry, trim):
     for name, x1, x2, y1, y2, level in (
         ("Vestibule", -520, 550, -410, 410, 0),
@@ -100,7 +153,8 @@ def build_layout(cube, floor, masonry, trim):
           rotation=unreal.Rotator(pitch=-math.degrees(angle)))
 
     for name, x, y, floor_z, sx, sy, height in (
-        ("Vestibule West Wall", -525, 0, 0, 58, 825, 345),
+        ("Vestibule West Wall", -525, -305, 0, 58, 210, 345),
+        ("Vestibule West Wall North", -525, 317, 0, 58, 190, 345),
         ("Vestibule South Wall", 10, -416, 0, 1080, 58, 355),
         ("Vestibule North West Rail", -230, 410, 0, 570, 36, 92),
         ("Vestibule North East Rail", 389, 410, 0, 310, 36, 92),
@@ -115,7 +169,8 @@ def build_layout(cube, floor, masonry, trim):
         ("Chamber North Rail West", 2675, 751, -360, 320, 40, 96),
         ("Chamber North Rail East", 3823, 751, -360, 565, 40, 96),
         ("North Passage East Rail", 3530, 1108, -360, 40, 700, 102),
-        ("Return Passage Outer Rail", 1684, 1475, -360, 3720, 55, 116),
+        ("Return Passage Outer Rail", 1425, 1475, -360, 3200, 55, 116),
+        ("Ward Stair Outer Rail", 3478, 1475, -360, 132, 55, 116),
         ("Return Passage Inner Wall", 1690, 908, -360, 2390, 52, 275),
         ("Ladder Bay West Wall", -174, 940, -360, 55, 1110, 260),
         ("Ladder Bay East Wall", 487, 659, -360, 55, 480, 278),
@@ -134,6 +189,10 @@ def build_layout(cube, floor, masonry, trim):
         ("Memorial Back Wall Base", 4049, 0, -342, 50, 1390),
     ):
         block(name, cube, trim, (x, y, z), (sx, sy, 32), collision=False)
+
+    materials = (cube, floor, masonry, trim)
+    stone_stairway("Vestibule Door", (-516, 30, 0), 180, VESTIBULE_THRESHOLD, 6, materials)
+    stone_stairway("Ward Stair", (3225, 1430, -360), 90, WARD_STAIR_THRESHOLD, 6, materials)
 
 
 def furnish(cube, masonry, trim):
@@ -162,8 +221,14 @@ def furnish(cube, masonry, trim):
                                                 (145, 905, -12, 800)), 1):
         point_light(f"Cool Fill {index}", (x, y, z), (163, 180, 207), 1500, radius)
 
+    prop("Vestibule Door Lantern", lantern, (-1094, -152, 265), 46)
+    point_light("Vestibule Door Glow", (-1050, 10, 337), (118, 188, 252), 930, 660)
+    point_light("Vestibule Steps Fill", (-776, 30, 344), (195, 216, 244), 560, 575)
+    prop("Ward Stair Lantern", lantern, (3053, 1843, -76), 46)
+    point_light("Ward Stair Door Glow", (3200, 1829, 11), (120, 194, 243), 770, 620)
+
     sign("Entry Plaque", "Forgotten Catacombs", (-105, -351, 202), size=34)
-    sign("Crownfall Sign", "Crownfall Cathedral", (-342, -222, 172))
+    sign("Crownfall Sign", "Crownfall Cathedral", (-1117, 30, 404), yaw=0, size=21)
     sign("Memorial Plaque", "The Keepers' Rest", (3800, -194, -142), size=35)
     sign("Passage Sign", "Service passage", (3270, 665, -218))
     sign("Ladder Sign", "Ladder to entrance", (201, 552, -147), size=22)
@@ -181,7 +246,7 @@ def furnish(cube, masonry, trim):
 def camera():
     kind = unreal.load_class(None, "/Script/Aetherbound.ABCameraZone")
     for name, center, extent, distance, pitch, priority in (
-        ("Exploration Camera", (1800, 550, 0), (2550, 1200, 950), 1050, -44, 1),
+        ("Exploration Camera", (1530, 620, 0), (2890, 1470, 950), 1050, -44, 1),
         ("Memorial Camera", (3340, 50, -335), (790, 785, 300), 1370, -45, 3),
         ("Service Camera", (1480, 1190, -335), (1740, 340, 285), 940, -56, 4),
     ):
@@ -233,12 +298,12 @@ def commission():
     camera()
     default = tagged_start("PlayerStart", "DefaultArrival", unreal.Vector(*UPPER_START) + CAPSULE_OFFSET, 0)
     arrival = tagged_start(label("Arrival from Crownfall"), "Catacombs.FromCrownfall",
-                           unreal.Vector(*UPPER_START) + CAPSULE_OFFSET + unreal.Vector(132, 0, 0), 0)
-    gate = travel_exit(label("Return to Crownfall"), "catacombs.to-crownfall", "Crownfall Cathedral",
-                       CROWNFALL, "Crownfall.FromCatacombs", unreal.Vector(-411, 0, 0))
-    volume = place(unreal.NavMeshBoundsVolume, label("Navigation"), unreal.Vector(1800, 510, -84),
+                           unreal.Vector(*VESTIBULE_LANDING) + CAPSULE_OFFSET, 0)
+    gate = stair_gate(label("Return to Crownfall"), "catacombs.to-crownfall", "Crownfall Cathedral",
+                      CROWNFALL, "Crownfall.FromCatacombs", VESTIBULE_THRESHOLD, 180)
+    volume = place(unreal.NavMeshBoundsVolume, label("Navigation"), unreal.Vector(1450, 675, -84),
                    unreal.Rotator())
-    if not unreal.WBLevelTools.configure_navigation_volume(volume, unreal.Vector(4800, 2600, 1400)):
+    if not unreal.WBLevelTools.configure_navigation_volume(volume, unreal.Vector(5700, 3150, 1400)):
         raise RuntimeError("Could not set the Catacombs navigation bounds")
     yield from wait_for_navigation(world)
     tiles, projected = unreal.WBLevelTools.build_navigation_for_start(volume, default.get_actor_location())
@@ -247,13 +312,7 @@ def commission():
     lengths = nav_checks(world)
     returned = validate_route(world, default, gate, arrival)
 
-    world = world_for(CROWNFALL)
-    yield
-    gate, arrival = commission_west_aisle()
-    default = next(actor for actor in ACTORS.get_all_level_actors()
-                   if isinstance(actor, unreal.PlayerStart) and
-                   str(actor.get_editor_property("player_start_tag")) == "DefaultArrival")
-    entry = validate_route(world, default, gate, arrival)
+    entry = yield from commission_cathedral_entrance()
     report = {"catacombs_tiles": tiles, "walking_legs_cm": lengths, "entrance": entry, "return": returned}
     folder = Path(unreal.Paths.project_saved_dir()).resolve() / "FabImport"
     folder.mkdir(parents=True, exist_ok=True)
@@ -262,16 +321,50 @@ def commission():
 
 
 def commission_west_aisle():
-    position = unreal.Vector(-975, -615, 0)
+    materials = (
+        asset("/Engine/BasicShapes/Cube"),
+        asset("/Game/Crownfall/Assets/AltarAssets/MI_Stone2"),
+        asset("/Game/Crownfall/Assets/AltarAssets/MI_BrickStone"),
+        asset("/Game/Crownfall/Assets/AltarAssets/MI_Stone3"),
+    )
+    stone_stairway("Crownfall Crypt Door", (-1020, -660, 0), 180, CATHEDRAL_THRESHOLD, 4, materials)
     arrival = tagged_start("Crownfall Arrival from Catacombs", "Crownfall.FromCatacombs",
-                           unreal.Vector(-1200, -350, 0) + CAPSULE_OFFSET, 32)
-    gate = travel_exit("Crownfall Entrance to Forgotten Catacombs", "crownfall.to-catacombs",
-                       "Forgotten Catacombs", CATACOMBS, "Catacombs.FromCrownfall", position)
-    sign("Crownfall Entrance Sign", "Forgotten Catacombs", (-1100, -655, 176), size=25)
+                           unreal.Vector(*CATHEDRAL_LANDING) + CAPSULE_OFFSET, 0)
+    gate = stair_gate("Crownfall Entrance to Forgotten Catacombs", "crownfall.to-catacombs",
+                      "Forgotten Catacombs", CATACOMBS, "Catacombs.FromCrownfall", CATHEDRAL_THRESHOLD, 180)
+    sign("Crownfall Entrance Sign", "Forgotten Catacombs", (-1530, -660, 350), yaw=0, size=23)
     lamp = asset("/Game/Hearthvale/Meshes/Details/SM_Lantern_a")
-    prop("Crownfall Entrance Lantern", lamp, (-1120, -603, 3), 75)
-    point_light("Crownfall Entrance Glow", (-1120, -603, 108), (165, 200, 255), 135, 390)
+    prop("Crownfall Entrance Lantern", lamp, (-1495, -837, 162), 51)
+    point_light("Crownfall Entrance Glow", (-1465, -800, 200), (145, 202, 240), 72, 370)
+
+    kind = unreal.load_class(None, "/Script/Aetherbound.ABCameraZone")
+    view = place(kind, "Crownfall Crypt Entrance Camera", unreal.Vector(-1255, -660, 180), unreal.Rotator())
+    view.set_editor_property("zone_id", "crownfall.crypt-entrance")
+    view.set_editor_property("priority", 5)
+    view.get_editor_property("bounds").set_box_extent(unreal.Vector(480, 295, 435))
+    settings = view.get_editor_property("local_settings")
+    settings.set_editor_property("follow_rotation", unreal.Rotator(pitch=-47, yaw=170))
+    settings.set_editor_property("distance", 790.0)
+    settings.set_editor_property("focus_height", 44.0)
+    settings.set_editor_property("fov", 49.0)
+    view.set_editor_property("local_settings", settings)
     return gate, arrival
+
+
+def commission_cathedral_entrance():
+    world = world_for(CROWNFALL)
+    yield
+    gate, arrival = commission_west_aisle()
+    yield from wait_for_navigation(world)
+    volume = next(actor for actor in ACTORS.get_all_level_actors()
+                  if actor.get_actor_label() == "Crownfall Nave and Gallery Navigation")
+    default = next(actor for actor in ACTORS.get_all_level_actors()
+                   if isinstance(actor, unreal.PlayerStart) and
+                   str(actor.get_editor_property("player_start_tag")) == "DefaultArrival")
+    tiles, projected = unreal.WBLevelTools.build_navigation_for_start(volume, default.get_actor_location())
+    if not tiles or not projected:
+        raise RuntimeError("Crownfall did not rebuild navigation for the west-aisle stairs")
+    return validate_route(world, default, gate, arrival)
 
 
 def main():

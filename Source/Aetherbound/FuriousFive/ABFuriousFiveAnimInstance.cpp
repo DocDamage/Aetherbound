@@ -2,6 +2,7 @@
 
 #include "ABFuriousFiveExplorer.h"
 #include "ABFuriousSoleData.h"
+#include "../Party/ABFieldAppearance.h"
 #include "AnimationRuntime.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/AnimSequence.h"
@@ -35,6 +36,10 @@ void FABFuriousFiveAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float Del
     {
         Member->AdvanceLocomotionPhase();
         Pose = Member->GetAcrobaticPose();
+    }
+    else if (AABExplorer* Explorer = Cast<AABExplorer>(InAnimInstance->GetOwningActor()))
+    {
+        Pose = Explorer->GetFieldAppearance()->UpdatePose(DeltaSeconds);
     }
     Stance = Pose.Stance;
     Walk = Pose.Walk;

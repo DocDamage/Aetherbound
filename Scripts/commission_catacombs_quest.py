@@ -9,15 +9,14 @@ import unreal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commission_eldervale_discoveries import KEEP, at_start, native_actors
-from commission_forgotten_catacombs import CATACOMBS, CROWNFALL, asset, block, prop, sign
-from regional_trailheads import ASSETS, CAPSULE_OFFSET, LEVELS, place, tagged_start, travel_exit, world_for
+from commission_forgotten_catacombs import CATACOMBS, CROWNFALL, WARD_STAIR_THRESHOLD, asset, block, prop, sign, stair_gate
+from regional_trailheads import CAPSULE_OFFSET, LEVELS, place, tagged_start, world_for
 
 REQUEST = (1930, 865, 0)
 WARD = (3280, 120, -360)
 CHECKPOINT = (2260, 0, -360)
-STAIR = (3225, 1095, -360)
 WARD_EXIT = "catacombs.ward-stair"
-LOCAL = "/Game/Aetherbound/Local/CatacombsQuest"
+WARD_ENCOUNTER = "catacombs.hollow-sentinel"
 
 
 def project(world, position):
@@ -33,46 +32,6 @@ def verify_path(world, origin, target):
     if not path or not path.is_valid() or path.is_partial():
         raise RuntimeError(f"No walkable route from {origin} to {target}")
     return round(path.get_path_length(), 2)
-
-
-def ring_material():
-    saved = f"{LOCAL}/M_WardPulse"
-    if ASSETS.does_asset_exist(saved):
-        return asset(saved)
-    tools = unreal.AssetToolsHelpers.get_asset_tools()
-    material = tools.create_asset("M_WardPulse", LOCAL, unreal.Material, unreal.MaterialFactoryNew())
-    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
-    material.set_editor_property("two_sided", True)
-    material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-    edit = unreal.MaterialEditingLibrary
-
-    def node(kind, x, y, **properties):
-        result = edit.create_material_expression(material, kind, x, y)
-        for name, value in properties.items():
-            result.set_editor_property(name, value)
-        return result
-
-    uv = node(unreal.MaterialExpressionTextureCoordinate, -1000, 210)
-    center = node(unreal.MaterialExpressionConstant2Vector, -1000, 345, r=0.5, g=0.5)
-    distance = node(unreal.MaterialExpressionDistance, -790, 240)
-    radius = node(unreal.MaterialExpressionSubtract, -625, 240, const_b=0.46)
-    band = node(unreal.MaterialExpressionAbs, -455, 240)
-    width = node(unreal.MaterialExpressionSubtract, -315, 240, const_a=0.020)
-    mask = node(unreal.MaterialExpressionMultiply, -145, 240, const_b=100.0)
-    glow = node(unreal.MaterialExpressionVectorParameter, -145, -20, parameter_name="Glow",
-                default_value=unreal.LinearColor(2.0, 0.44, 0.055))
-    for source, target, slot in (
-        (uv, distance, "A"), (center, distance, "B"), (distance, radius, "A"),
-        (radius, band, ""), (band, width, "B"), (width, mask, "A"),
-    ):
-        if not edit.connect_material_expressions(source, "", target, slot):
-            raise RuntimeError(f"Could not connect the pulse material input {slot}")
-    edit.connect_material_property(glow, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    edit.connect_material_property(mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
-    edit.recompile_material(material)
-    if not ASSETS.save_loaded_asset(material, False):
-        raise RuntimeError("Could not save the ward pulse material")
-    return material
 
 
 def build_archive(world):
@@ -99,7 +58,7 @@ def build_catacombs(world):
     approach = project(world, center + unreal.Vector(-445, 0, 0))
     close = project(world, center + unreal.Vector(-155, 0, 0))
     retry = project(world, CHECKPOINT)
-    exit_point = project(world, STAIR)
+    exit_point = project(world, WARD_STAIR_THRESHOLD)
     initial = project(world, at_start("DefaultArrival") - CAPSULE_OFFSET)
     walk = verify_path(world, initial, approach)
     verify_path(world, approach, close)
@@ -121,12 +80,23 @@ def build_catacombs(world):
     mesh_center, mesh_extent, _ = unreal.SystemLibrary.get_component_bounds(sentinel)
     sentinel.set_relative_location(center - mesh_center + unreal.Vector(0, 0, mesh_extent.z), False, True)
 
-    ring = ward.get_editor_property("telegraph")
-    ring.set_static_mesh(asset("/Engine/BasicShapes/Plane"))
-    ring.set_material(0, ring_material())
-    # The visual ring at UV radius 0.46 matches the 265 cm pulse.
-    ring.set_relative_location(unreal.Vector(0, 0, 3), False, True)
-    ring.set_relative_scale3d(unreal.Vector(265 / 46.0, 265 / 46.0, 1.0))
+    encounter_type = unreal.load_class(None, "/Script/Aetherbound.ABPartyBattleEncounter")
+    encounter = place(encounter_type, "Ward Seal Party Encounter", approach + CAPSULE_OFFSET, unreal.Rotator())
+    encounter.set_editor_property("encounter_id", WARD_ENCOUNTER)
+    encounter.set_editor_property("enemy_name", unreal.Text("Hollow Sentinel"))
+    encounter.set_editor_property("focused_attack_name", unreal.Text("Graveward Spear"))
+    encounter.set_editor_property("party_attack_name", unreal.Text("Burial Chime"))
+    encounter.set_editor_property("defeat_exit_text", unreal.Text("Return to the lower hall"))
+    encounter.set_editor_property("enemy_health", 116)
+    encounter.set_editor_property("enemy_power", 16)
+    encounter.set_editor_property("enemy_visual", ward)
+    encounter.set_editor_property("use_battle_camera", True)
+    camera = encounter.get_editor_property("battle_camera")
+    view = unreal.Vector(124, -660, 355)
+    focus = center - encounter.get_actor_location() + unreal.Vector(0, 0, 101)
+    camera.set_relative_location(view, False, True)
+    camera.set_relative_rotation(unreal.MathLibrary.find_look_at_rotation(view, focus), False, True)
+    camera.set_field_of_view(55)
 
     tagged_start("Lower Hall Ward Retry", "Catacombs.FromWardDefeat", retry + CAPSULE_OFFSET, 0)
     stone = asset("/Game/Crownfall/Assets/AltarAssets/MI_BrickStone")
@@ -137,19 +107,17 @@ def build_catacombs(world):
     block("Ward Seal Gold", cube, gold, (approach.x, approach.y + 109, approach.z + 65),
           (46, 40, 12), collision=False)
     sign("Ward Seal Sign", "Ward Seal", (approach.x, approach.y + 109, approach.z + 125), yaw=90)
-    gate = travel_exit("Ward Stair to Crownfall", WARD_EXIT, "Crownfall via the Ward Stair",
-                       CROWNFALL, "Crownfall.FromCatacombs", exit_point)
+    gate = stair_gate("Ward Stair to Crownfall", WARD_EXIT, "Crownfall via the Ward Stair",
+                      CROWNFALL, "Crownfall.FromCatacombs", WARD_STAIR_THRESHOLD, 90)
     gate.set_editor_property("requires_catacombs_clear", True)
-    arch = asset("/Game/Crownfall/Assets/NaveAssets/SM_S_ArchDoorV1")
-    prop("Ward Stair Arch", arch, (exit_point.x + 130, exit_point.y - 14, exit_point.z), 276, -90)
-    sign("Ward Stair Sign", "Ward Stair", (exit_point.x + 64, exit_point.y - 38, exit_point.z + 183), yaw=90)
+    sign("Ward Stair Sign", "Ward Stair", (exit_point.x, exit_point.y - 43, exit_point.z + 280), yaw=-90)
     if not LEVELS.save_current_level():
         raise RuntimeError("Could not save the Forgotten Catacombs quest")
     return {
         "activation_floor_cm": [approach.x, approach.y, approach.z],
         "retry_floor_cm": [retry.x, retry.y, retry.z],
         "stair_floor_cm": [exit_point.x, exit_point.y, exit_point.z], "default_to_ward_cm": walk,
-        "retry_to_ward_cm": retry_walk, "ward_to_stair_cm": stair_walk,
+        "retry_to_ward_cm": retry_walk, "ward_to_stair_cm": stair_walk, "party_encounter": WARD_ENCOUNTER,
     }
 
 

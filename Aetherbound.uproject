@@ -9,6 +9,7 @@
     "Plugins": [
         { "Name": "EnhancedInput", "Enabled": true },
         { "Name": "AetherboundWorldBuilder", "Enabled": true },
+        { "Name": "SolidCompassSystem", "Enabled": true, "Optional": true },
         { "Name": "AndroidFileServer", "Enabled": false }
     ],
     "TargetPlatforms": ["Windows"]

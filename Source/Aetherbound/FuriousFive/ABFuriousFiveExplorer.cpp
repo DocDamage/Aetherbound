@@ -41,6 +41,7 @@ FABFuriousFiveMember MakeFuriousMember(const FText& Name, const TCHAR* Folder, c
         return FSoftObjectPath(FString::Printf(TEXT("%s/%s/%s.%s"), FuriousContentRoot, Folder, *Name, *Name));
     };
     FABFuriousFiveMember Member;
+    Member.MemberId = FName(Folder);
     Member.DisplayName = Name;
     Member.Mesh = TSoftObjectPtr<USkeletalMesh>(Asset(Stem));
     Member.Cartwheel = TSoftObjectPtr<UAnimSequence>(Asset(FString(Stem) + TEXT("Cartwheel")));
@@ -223,6 +224,21 @@ AABFuriousFiveExplorer::AABFuriousFiveExplorer()
         MakeFuriousMember(LOCTEXT("GodBeing", "God Being"), TEXT("GodBeing"), TEXT("god-being-hand-plants"),
             TEXT("god-being-locomotion")),
     };
+}
+
+bool AABFuriousFiveExplorer::SampleLocomotionCycle(const UAnimSequence& Sequence, USkeletalMesh& Mesh,
+    float& OutSpeed, float& OutLeftReach)
+{
+    if (Sequence.GetSkeleton() == Mesh.GetSkeleton())
+    {
+        if (const TOptional<FFuriousCycleShape> Shape = MeasureFuriousCycle(Sequence, Mesh); Shape.IsSet())
+        {
+            OutSpeed = Shape->Speed;
+            OutLeftReach = Shape->LeftReach;
+            return true;
+        }
+    }
+    return false;
 }
 
 void AABFuriousFiveExplorer::BeginPlay()

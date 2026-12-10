@@ -6,7 +6,7 @@ public class AetherboundWorldBuilder : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "UnrealEd", "Slate", "SlateCore", "InputCore", "ToolMenus", "AssetRegistry", "Json", "NavigationSystem", "ApplicationCore", "PropertyEditor"
+            "Core", "CoreUObject", "Engine", "UnrealEd", "Slate", "SlateCore", "InputCore", "ToolMenus", "AssetRegistry", "Json", "NavigationSystem", "ApplicationCore", "PropertyEditor", "AnimationBlueprintLibrary"
         });
     }
 }

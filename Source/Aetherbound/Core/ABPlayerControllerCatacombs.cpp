@@ -1,33 +1,15 @@
 #include "ABPlayerController.h"
 
 #include "../Combat/ABCatacombsWard.h"
-#include "../Movement/ABExplorer.h"
+#include "../Party/ABPartyBattleComponent.h"
+#include "../Party/ABPartyBattleEncounter.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 
 #define LOCTEXT_NAMESPACE "ABCatacombsQuest"
-
-namespace
-{
-template <class T>
-T* FindOverlapping(const APawn* Pawn)
-{
-    if (Pawn)
-    {
-        TArray<AActor*> Hits;
-        Pawn->GetOverlappingActors(Hits, T::StaticClass());
-        if (!Hits.IsEmpty())
-        {
-            return CastChecked<T>(Hits[0]);
-        }
-    }
-    return nullptr;
-}
-}
 
 const FName AABPlayerController::CatacombsPageId(TEXT("eldervale.silent-watch"));
 
@@ -38,23 +20,12 @@ EABCatacombsProgress AABPlayerController::GetCatacombsProgress() const
 
 AABCatacombsArchive* AABPlayerController::FindCatacombsArchive() const
 {
-    return FindOverlapping<AABCatacombsArchive>(GetPawn());
-}
-
-AABCatacombsWard* AABPlayerController::FindCatacombsWard() const
-{
-    return FindOverlapping<AABCatacombsWard>(GetPawn());
-}
-
-AABCatacombsWard* AABPlayerController::GetActiveCatacombsWard() const
-{
-    AABCatacombsWard* Ward = CatacombsWard.Get();
-    return Ward && (Ward->IsFighting() || Ward->GetPhase() == EABWardPhase::Defeated) ? Ward : nullptr;
-}
-
-bool AABPlayerController::IsInCatacombsCombat() const
-{
-    return GetActiveCatacombsWard() != nullptr;
+    TArray<AActor*> Hits;
+    if (const APawn* ControlledPawn = GetPawn())
+    {
+        ControlledPawn->GetOverlappingActors(Hits, AABCatacombsArchive::StaticClass());
+    }
+    return Hits.IsEmpty() ? nullptr : CastChecked<AABCatacombsArchive>(Hits[0]);
 }
 
 bool AABPlayerController::SaveCatacombsProgress(EABCatacombsProgress Progress)
@@ -94,49 +65,22 @@ void AABPlayerController::InteractWithCatacombsArchive()
     OpenJournal(CatacombsPageId);
 }
 
-void AABPlayerController::RestoreCatacombsWard()
+void AABPlayerController::FinishCatacombsEncounter(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter& Encounter)
 {
-    if (GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled)
+    if (Outcome == EABPartyBattleOutcome::Defeat)
     {
-        for (AABCatacombsWard* Ward : TActorRange<AABCatacombsWard>(GetWorld()))
-        {
-            Ward->RestoreCleared();
-        }
+        RetryCatacombsEncounter();
+    }
+    else if (Outcome == EABPartyBattleOutcome::Victory && GetCatacombsProgress() == EABCatacombsProgress::Investigating &&
+        SaveCatacombsProgress(EABCatacombsProgress::WardDispelled))
+    {
+        Encounter.SetCleared(true);
+        SetWaystationNotice(LOCTEXT("StairOpened", "Hollow Sentinel defeated. The Ward Stair is open."));
     }
 }
 
-bool AABPlayerController::DispelCatacombsWard()
+void AABPlayerController::RetryCatacombsEncounter()
 {
-    if (!SaveCatacombsProgress(EABCatacombsProgress::WardDispelled))
-    {
-        return false;
-    }
-    SetWaystationNotice(LOCTEXT("StairOpened", "Hollow Sentinel defeated. The Ward Stair is open."));
-    return true;
-}
-
-void AABPlayerController::OnCatacombsDefeat(const AABCatacombsWard& Ward)
-{
-    if (CatacombsWard.Get() != &Ward)
-    {
-        return;
-    }
-    SetIgnoreMoveInput(true);
-    StopMovement();
-    if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()))
-    {
-        Explorer->ReleaseMove();
-        Explorer->GetCharacterMovement()->StopMovementImmediately();
-    }
-}
-
-void AABPlayerController::RetryCatacombsWard()
-{
-    const AABCatacombsWard* Ward = GetActiveCatacombsWard();
-    if (!Ward || Ward->GetPhase() != EABWardPhase::Defeated || bCatacombsRetryQueued)
-    {
-        return;
-    }
     int32 NumStarts = 0;
     for (const APlayerStart* Start : TActorRange<APlayerStart>(GetWorld()))
     {
@@ -148,28 +92,10 @@ void AABPlayerController::RetryCatacombsWard()
         SetWaystationNotice(LOCTEXT("RetryBlocked", "The retry checkpoint could not be loaded."));
         return;
     }
-    bCatacombsRetryQueued = true;
+    SetPartyMenuMovementLock(true);
     const FString Package = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
     UGameplayStatics::OpenLevel(this, FName(*Package), true,
         TEXT("Arrival=") + AABCatacombsWard::RetryArrival.ToString());
-}
-
-void AABPlayerController::StrikeCatacombsWard()
-{
-    AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
-    if (AABCatacombsWard* Ward = GetActiveCatacombsWard(); Explorer && Ward && IsLocalController())
-    {
-        Ward->Strike(*Explorer);
-    }
-}
-
-void AABPlayerController::DodgeCatacombsWard()
-{
-    const AABCatacombsWard* Ward = GetActiveCatacombsWard();
-    if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()); Explorer && Ward && Ward->IsFighting() && IsLocalController())
-    {
-        Explorer->TryWardDodge();
-    }
 }
 
 const FABDiscoveryEntry* AABPlayerController::GetCatacombsPage() const
@@ -177,7 +103,7 @@ const FABDiscoveryEntry* AABPlayerController::GetCatacombsPage() const
     static const FText Title = LOCTEXT("Title", "The Silent Watch");
     static const FABDiscoveryEntry Investigating{
         Title, LOCTEXT("Investigate", "Next stop | Keepers' Rest"),
-        LOCTEXT("Request", "The Royal Archive asks you to quiet the Hollow Sentinel. Enter the Catacombs from Crownfall's west aisle and touch the Ward Seal. Dodge its amber pulse, then strike when the ward turns blue.")};
+        LOCTEXT("RequestParty", "The Royal Archive asks the five to quiet the Hollow Sentinel. Enter the Catacombs from Crownfall's west aisle and touch the Ward Seal. Watch which warrior it targets and use Guard to soften its attacks.")};
     static const FABDiscoveryEntry Cleared{
         Title, LOCTEXT("Dispelled", "Next stop | Royal Archive"),
         LOCTEXT("Return", "The Hollow Sentinel has fallen silent. Use the Ward Stair on the north side of Keepers' Rest to return directly to Crownfall, then report to the Royal Archive.")};

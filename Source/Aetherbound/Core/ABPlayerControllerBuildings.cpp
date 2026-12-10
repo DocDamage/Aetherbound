@@ -28,7 +28,7 @@ void AABPlayerController::BeginPlay()
             BuildingSave = NewObject<UABBuildingSaveGame>(this);
         }
         RestoreExplorationTimeAndCheckpoint();
-        RestoreCatacombsWard();
+        RestoreOpeningState();
     }
 }
 

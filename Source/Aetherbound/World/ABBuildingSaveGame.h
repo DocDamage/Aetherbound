@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "../Combat/ABCatacombsQuest.h"
+#include "../Party/ABPartyGear.h"
 #include "ABDiscoveryMarker.h"
 #include "ABWaystation.h"
 #include "GameFramework/SaveGame.h"
@@ -36,4 +37,22 @@ public:
 
     UPROPERTY(SaveGame)
     EABCatacombsProgress CatacombsProgress = EABCatacombsProgress::NotStarted;
+
+    UPROPERTY(SaveGame)
+    FName FieldRepresentative;
+
+    UPROPERTY(SaveGame)
+    bool bOpeningGathered = false;
+
+    UPROPERTY(SaveGame)
+    TSet<FName> ClearedPartyEncounters;
+
+    UPROPERTY(SaveGame)
+    int32 PartyGold = 0;
+
+    UPROPERTY(SaveGame)
+    TSet<FName> OwnedGear;
+
+    UPROPERTY(SaveGame)
+    TMap<FName, FABGearLoadout> GearLoadouts;
 };

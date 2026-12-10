@@ -57,8 +57,10 @@ void AABPlayerController::RestoreExplorationTimeAndCheckpoint()
     const AABExplorationMode* Mode = World->GetAuthGameMode<AABExplorationMode>();
     const FString& Map = BuildingSave->CheckpointMap;
     const FString Arrival = BuildingSave->CheckpointArrival.ToString();
+    const bool bCanResumeHere = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == ElderboomPackage ||
+        (IsCoastalHometown() && HasCompletedOpening());
     if (!Mode || GetNetMode() != NM_Standalone ||
-        UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) != ElderboomPackage ||
+        !bCanResumeHere ||
         UGameplayStatics::HasOption(Mode->OptionsString, TEXT("Arrival")) ||
         FParse::Param(FCommandLine::Get(), TEXT("ABStayAtStart")) ||
         !Map.StartsWith(EldervalePath) || !Arrival.StartsWith(WaystationTagPrefix) ||
@@ -113,12 +115,14 @@ EABCourierProgress AABPlayerController::GetCourierProgress() const
 bool AABPlayerController::CanUseTravelExit(const AABTravelExit& Exit) const
 {
     return (!Exit.bRequiresCourierDelivery || GetCourierProgress() == EABCourierProgress::Delivered) &&
-        (!Exit.bRequiresCatacombsClear || GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled);
+        (!Exit.bRequiresCatacombsClear || GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled) &&
+        (Exit.RequiredDiscovery.IsNone() || HasDiscovered(Exit.RequiredDiscovery)) &&
+        (Exit.ExitId != TEXT("hometown.to-elderboom") || HasCompletedOpening());
 }
 
 void AABPlayerController::RestAtWaystation()
 {
-    if (IsLocalController() && !IsJournalOpen() && !FindBuildingDoor())
+    if (IsLocalController() && !IsJournalOpen() && !IsPartyInputModal() && !FindBuildingDoor())
     {
         if (const AABWaystation* Station = FindWaystation())
         {

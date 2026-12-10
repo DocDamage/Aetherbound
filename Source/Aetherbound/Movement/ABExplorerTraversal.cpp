@@ -1,5 +1,6 @@
 #include "ABExplorer.h"
 
+#include "../Core/ABPlayerController.h"
 #include "../World/ABTraversalLadder.h"
 #include "../World/ABTraversalLift.h"
 #include "Components/CapsuleComponent.h"
@@ -159,6 +160,10 @@ void AABExplorer::Dismount(const AABTraversalLadder& Ladder, bool bUpper)
 
 void AABExplorer::OnJumpStarted()
 {
+    if (AABPlayerController* Player = Cast<AABPlayerController>(GetController()); Player && Player->ConfirmPartyFromJump())
+    {
+        return;
+    }
     if (!IsOnLadder() && !IsMantling() && !TryMantle())
     {
         Jump();

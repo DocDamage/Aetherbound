@@ -2,19 +2,41 @@
 
 Each location receives a stable region and location identifier. The four travel layers are a scaled overworld, regional wilderness, settlements and dungeons, and interiors and hidden areas.
 
-Eldervale connects Elderboom Village to Whisperwood Forest, Faymere River Village and Highcrest Capital. Highcrest has branches to Highcrest Castle, Crownfall Cathedral and Zeppelin Station. The cathedral connects to the Forgotten Catacombs. Use reciprocal direct links and overworld entrances for travel nodes. Zeppelin Station reserves the departure route for future regions.
+The coastal hometown opens on the east lane into a fountain square above a working harbor. The five reunite there before taking the inland road to Elderboom. The pier hosts an optional Tideglass Sentinel encounter.
+
+Eldervale connects Elderboom Village to Whisperwood Forest, Faymere River Village and Highcrest Capital. Highcrest has branches to Highcrest Castle, Crownfall Cathedral and Zeppelin Station. The cathedral connects to the Forgotten Catacombs and the Crownfall ruins. Use reciprocal direct links and overworld entrances for travel nodes.
 
 The playable Eldervale overworld covers 202 by 142 metres at miniature scale. The road runs from Elderboom in the west past Whisperwood to Faymere on the far bank of the river. Highcrest sits on the east ridge beyond Faymere. Each settlement has a labeled entrance and a separate spawn on the road. The widened following camera shows upcoming turns and the river crossing while the local levels keep their existing player-scale routes.
 
 Crownfall Cathedral has a signed approach on the east side of the current overworld beyond Faymere. Inside, the east spiral tower connects the nave and the upper gallery. The cathedral's return marker leads back to the overworld approach.
 
-The west aisle of Crownfall leads to the Forgotten Catacombs. A sloped processional descends to the Keepers' Rest burial chamber. A service passage loops back to a two-way ladder that links the lower crypt to the vestibule.
+A stone stair in Crownfall's west aisle leads to the crypt door. Its paired threshold opens onto the vestibule stairs inside the Forgotten Catacombs. A sloped processional descends from there to the Keepers' Rest burial chamber. A service passage loops back to a two-way ladder that links the lower crypt to the vestibule.
 
-The Hollow Sentinel waits at Keepers' Rest. The Ward Seal stands at the chamber entrance. Victory opens a separate Ward Stair off the north passage, which leads directly to Crownfall's west aisle. The lower hall before the seal supplies the retry arrival.
+The Hollow Sentinel waits at Keepers' Rest. The Ward Seal stands at the chamber entrance. Victory unlocks the door at the top of the Ward Stair off the north passage. That route leads back to the west-aisle crypt door. The lower hall before the seal supplies the retry arrival.
 
 Highcrest's gate market opens onto a marble stair and upper promenade. The promenade connects the castle court, Crownfall's east aisle and the Zeppelin Station boarding gallery. The castle's two ramps form a loop between the court and the raised keep terrace.
 
 The keep terrace leads to the Royal Archive, council chamber and raised dais. The station gallery gives access to the moored zeppelin's passenger cabin and pilot's chart. Both branches return to their named entrances.
+
+Splitbank Hamlet links two Whisperwood trailheads through matched woodland gateways. The bridge tally records an optional journal discovery. Matched timber gates link Faymere's west-bank trail to the waterfront, market and two connected piers with a high-water ledger. Highcrest's Service Tunnels join the lower market and upper terrace by two stairwells and a walkable cistern.
+
+Crownfall's east aisle leads to a stone threshold and a ruined cloister walk. The route returns through the same doorway and holds a tablet that records an earlier eclipse.
+
+The gate at Zeppelin Station's upper berth connects to Brassport Landing, the first district in Ironreach. The Brassport berth opens onto a railed cargo ramp to the workers' concourse and café. Its matching gate returns to the station.
+
+The freight gate links Brassport to Rivet Market, where the stranded railway crew can be reached through a dispatch speaking tube. Ironreach Foundry's raised walkway holds a dispatch report. The gauge and marked pipe below it lead toward the Boiler Tunnels.
+
+Boiler Tunnels connect the foundry to Stormrail Station. The optional inspection passage makes a loop through a lower annex with a night-shift log, a stair and a return ramp. Restoring boiler pressure opens the maintenance shortcut to Brassport and starts the Meridian service at Stormrail. Meridian's boarding platform leads to the chart room, where the five gather at the telescope.
+
+After the telescope council, Meridian's service gallery opens onto the far-side ridge. A ravine bridge and an exposed railway walk lead to the staffed outpost. The dispatch crew point the party to an abandoned observatory. Its guardian seals the relay grille until victory, then the party can reach the chart and return through the same gates.
+
+Past the observatory's relay chart, Underdeep begins at Relay Descent and leads through Lantern Camp, Crystal Aquifer and Veinward to Deepway Gate. Side passages bring the party to old railway, survey and mining stations. Two of the side passages rejoin the route beyond their entrances.
+
+Deepway Gate opens onto Ashara at Dustgate Pass. Saffron Bazaar, Sunken Cistern and Glass Dunes lead to the Sunspire Crossing bridge. Market lanes, old waterworks and desert survey sites tell the history of the eclipse along that route.
+
+Sunspire Crossing leads into Verdanth at Canopy Road. The river route passes through Rainmarket, Vinewater Basin and Root Temple before reaching Estuary Watch. Each district has three optional stops with field evidence and a way back to the road.
+
+The Estuary Watch saltwater gate opens onto Tidebreak. Saltwind Approach follows the headland, Driftmarket serves the harbor, Tideglass Marsh crosses the sluices, and Wreckwater Cove leads to Breakwater Citadel. Twenty optional sites include watch shelters, an old ferry wharf, elevated marsh walks, salvage stations and relief stores. Each boundary has a named, reciprocal arrival.
 
 Four signed waystations follow the regional road. Elderboom's stands near the village arrival, Whisperwood's at the birch trail, Faymere's near the river approach and Highcrest's in Terrace Plaza. Coach boards beside the two endpoints connect their waystation arrivals once the River Dispatch is delivered.
 
@@ -32,5 +54,3 @@ Four signed waystations follow the regional road. Elderboom's stands near the vi
 | Solkaris | Ancient advanced technology |
 | Kenzora | Eastern civilizations |
 | Ashlands | Volcanic wastelands |
-
-Complete Eldervale before constructing the other regions.

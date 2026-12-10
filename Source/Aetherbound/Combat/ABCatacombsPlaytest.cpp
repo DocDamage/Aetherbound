@@ -4,10 +4,11 @@
 #include "ABCatacombsWard.h"
 #include "../Core/ABPlayerController.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABPartyBattleComponent.h"
+#include "../Party/ABPartyBattleEncounter.h"
 #include "../World/ABDiscoveryMarker.h"
 #include "../World/ABTravelExit.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
-#include "Components/BoxComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -64,11 +65,14 @@ struct FScene
     AABPlayerController& Player;
     AABExplorer& Pawn;
 
-    AABCatacombsWard* Ward() const
+    AABPartyBattleEncounter* Ward() const
     {
-        for (AABCatacombsWard* Ward : TActorRange<AABCatacombsWard>(&World))
+        for (AABPartyBattleEncounter* Ward : TActorRange<AABPartyBattleEncounter>(&World))
         {
-            return Ward;
+            if (Ward->EncounterId == AABCatacombsWard::EncounterId)
+            {
+                return Ward;
+            }
         }
         return nullptr;
     }
@@ -98,6 +102,7 @@ struct FQuestRun
     {
         FString Label;
         TFunction<EStepResult(const FScene&)> Run;
+        double TimeoutSeconds;
     };
     TArray<FStep> Steps;
 
@@ -107,9 +112,9 @@ struct FQuestRun
         return EStepResult::Failed;
     }
 
-    void Add(FString Label, TFunction<EStepResult(const FScene&)> Run)
+    void Add(FString Label, TFunction<EStepResult(const FScene&)> Run, double TimeoutSeconds = 65.0)
     {
-        Steps.Add({MoveTemp(Label), MoveTemp(Run)});
+        Steps.Add({MoveTemp(Label), MoveTemp(Run), TimeoutSeconds});
     }
 
     void Expect(FString Label, TFunction<bool(const FScene&)> Check)
@@ -232,11 +237,11 @@ struct FQuestRun
                     }
                     break;
                 case EInteraction::Seal:
-                    if (AABCatacombsWard* Ward = Scene.Ward())
+                    if (AABPartyBattleEncounter* Ward = Scene.Ward())
                     {
                         Target = Ward;
-                        Nearby = Scene.Player.FindCatacombsWard();
-                        Position = Ward->ActivationBounds->GetComponentLocation();
+                        Nearby = Scene.Player.FindPartyEncounter();
+                        Position = Ward->GetActorLocation();
                     }
                     break;
                 case EInteraction::Exit:
@@ -305,39 +310,32 @@ struct FQuestRun
         Arrive(Map, Tag);
     }
 
-    void EnterPulseRange()
+    void BattleToResult(EABPartyBattleOutcome Expected, const FKey& Confirm)
     {
-        Add(TEXT("Walk into the pulse radius"), [this](const FScene& Scene)
+        Add(Expected == EABPartyBattleOutcome::Defeat
+            ? TEXT("Guard through the party battle to test defeat")
+            : TEXT("Use each warrior's strikes to defeat the Sentinel"),
+            [this, Expected, Confirm](const FScene& Scene)
         {
-            const AABCatacombsWard* Ward = Scene.Ward();
-            const FVector Goal = Ward->GetActorLocation() + FVector(-120, 0, 0);
-            return Walk(Scene, Goal, FVector::Dist2D(Scene.Pawn.GetActorLocation(), Ward->GetActorLocation()) < 155.0);
-        });
-    }
-
-    void WaitForPhase(EABWardPhase Phase, FString Label)
-    {
-        Add(MoveTemp(Label), [Phase](const FScene& Scene)
-        {
-            return Scene.Ward()->GetPhase() == Phase ? EStepResult::Done : EStepResult::Waiting;
-        });
-    }
-
-    void Strike(const FKey& Key, int32 Remaining)
-    {
-        Add(TEXT("Strike during recovery"), [this, Key](const FScene& Scene)
-        {
-            if (!Scene.Ward()->IsReadyToStrike(&Scene.Pawn) || Scene.Pawn.IsWardDodging())
+            const UABPartyBattleComponent* Battle = Scene.Player.GetPartyBattle();
+            if (!Battle || !Battle->IsBattleOpen())
+            {
+                return Fail(TEXT("The party battle closed before reaching its result"));
+            }
+            if (Battle->GetPhase() == EABPartyBattlePhase::Result)
+            {
+                return Battle->GetLastOutcome() == Expected ? EStepResult::Done : Fail(TEXT("Wrong battle result"));
+            }
+            if (Battle->GetPhase() == EABPartyBattlePhase::ExecutingAttack)
             {
                 return EStepResult::Waiting;
             }
-            Press(Scene.Player, Key);
-            return EStepResult::Done;
-        });
-        Expect(TEXT("Verify a single point of ward damage"), [Remaining](const FScene& Scene)
-        {
-            return Scene.Ward()->GetWardHealth() == Remaining;
-        });
+            const bool bSelectGuard = Expected == EABPartyBattleOutcome::Defeat &&
+                Battle->GetPhase() == EABPartyBattlePhase::PartyTurn &&
+                Battle->GetSelectedCommand() != EABPartyBattleCommand::Guard;
+            Press(Scene.Player, bSelectGuard ? EKeys::Gamepad_DPad_Down : Confirm);
+            return EStepResult::Waiting;
+        }, 240.0);
     }
 
     void BuildSteps()
@@ -350,7 +348,8 @@ struct FQuestRun
             Expect(TEXT("Restore the completed journal, discovery and cleared Sentinel"), [](const FScene& Scene)
             {
                 return Scene.Player.GetCatacombsProgress() == EABCatacombsProgress::Complete &&
-                    Scene.HasRoll() && Scene.Ward() && Scene.Ward()->IsHidden() && Scene.Ward()->GetWardHealth() == 0;
+                    Scene.HasRoll() && Scene.Ward() && Scene.Ward()->IsCleared() &&
+                    Scene.Ward()->EnemyVisual && Scene.Ward()->EnemyVisual->IsHidden();
             });
             Travel(WardStair, Crownfall, TEXT("Crownfall.FromCatacombs"), West);
             return;
@@ -385,14 +384,18 @@ struct FQuestRun
             return Exit && Exit->ExitId == WardStair && !Scene.Player.CanUseTravelExit(*Exit);
         });
         Use(TEXT("Wake the Hollow Sentinel"), EInteraction::Seal, NAME_None, EKeys::E);
-        EnterPulseRange();
-        WaitForPhase(EABWardPhase::Windup, TEXT("Read the first pulse telegraph"));
-        Capture(TEXT("HollowSentinelPulse.png"));
-        WaitForPhase(EABWardPhase::Defeated, TEXT("Take three pulses and reach defeat"));
+        Expect(TEXT("Open a separate battle for all five warriors"), [](const FScene& Scene)
+        {
+            const UABPartyBattleComponent* Battle = Scene.Player.GetPartyBattle();
+            return Battle && Battle->IsBattleOpen() && Battle->GetRound() == 1 && Battle->GetActingMember() == 0 &&
+                Battle->GetMemberHealth(4) > 0 && Battle->GetEnemyHealth() == 116 &&
+                Scene.Player.GetViewTarget() == Scene.Ward() && Scene.Player.IsMoveInputIgnored();
+        });
+        BattleToResult(EABPartyBattleOutcome::Defeat, West);
         Expect(TEXT("Keep the archive discovery and active quest after defeat"), [](const FScene& Scene)
         {
-            return Scene.Ward()->GetPlayerHealth() == 0 && Scene.Ward()->GetWardHealth() == AABCatacombsWard::MaxHealth &&
-                Scene.HasRoll() && Scene.Player.IsMoveInputIgnored() &&
+            const UABPartyBattleComponent* Battle = Scene.Player.GetPartyBattle();
+            return Battle->GetEnemyHealth() == 116 && Scene.HasRoll() && Scene.Player.IsMoveInputIgnored() &&
                 Scene.Player.GetCatacombsProgress() == EABCatacombsProgress::Investigating;
         });
         Add(TEXT("Retry with the west button"), [this, West](const FScene& Scene)
@@ -404,40 +407,25 @@ struct FQuestRun
         Arrive(Catacombs, AABCatacombsWard::RetryArrival);
         Expect(TEXT("Reset combat health and retain the save at the lower hall"), [](const FScene& Scene)
         {
-            return Scene.Ward() && Scene.Ward()->GetPhase() == EABWardPhase::Dormant &&
-                Scene.Ward()->GetPlayerHealth() == AABCatacombsWard::MaxHealth && !Scene.Player.IsMoveInputIgnored() &&
+            return Scene.Ward() && !Scene.Ward()->IsCleared() &&
+                !Scene.Player.GetPartyBattle()->IsBattleOpen() && !Scene.Player.IsMoveInputIgnored() &&
                 Scene.HasRoll() && Scene.Player.GetCatacombsProgress() == EABCatacombsProgress::Investigating;
         });
         Use(TEXT("Wake the Sentinel again"), EInteraction::Seal, NAME_None, West);
-        EnterPulseRange();
-        WaitForPhase(EABWardPhase::Windup, TEXT("Wait for the retry telegraph"));
-        Key(TEXT("Strike while the ward is shielded"), EKeys::F);
-        Expect(TEXT("The shield blocks an early strike"), [](const FScene& Scene)
+        Expect(TEXT("Retry starts with the same five healthy warriors"), [](const FScene& Scene)
         {
-            return Scene.Ward()->GetWardHealth() == AABCatacombsWard::MaxHealth;
+            const UABPartyBattleComponent* Battle = Scene.Player.GetPartyBattle();
+            return Battle->GetPhase() == EABPartyBattlePhase::PartyTurn && Battle->GetActingMember() == 0 &&
+                Battle->GetMemberHealth(0) == 28 && Battle->GetMemberHealth(4) == 24 && Battle->GetEnemyHealth() == 116;
         });
-        Add(TEXT("Dodge the pulse with right shoulder"), [this](const FScene& Scene)
-        {
-            if (Scene.Ward()->GetPhase() != EABWardPhase::Windup || Scene.Ward()->GetWindupRemaining() > 0.16)
-            {
-                return EStepResult::Waiting;
-            }
-            Press(Scene.Player, EKeys::Gamepad_RightShoulder);
-            return EStepResult::Done;
-        });
-        WaitForPhase(EABWardPhase::Recovery, TEXT("Wait for the pulse to resolve"));
-        Expect(TEXT("The in-range pulse was dodged with full player health"), [](const FScene& Scene)
-        {
-            return Scene.Ward()->GetLastImpact() == EABWardImpact::Dodged &&
-                Scene.Ward()->GetPlayerHealth() == AABCatacombsWard::MaxHealth;
-        });
-        Strike(EKeys::F, 2);
-        Strike(EKeys::Gamepad_FaceButton_Right, 1);
-        Strike(EKeys::F, 0);
+        Capture(TEXT("HollowSentinelPartyBattle.png"));
+        BattleToResult(EABPartyBattleOutcome::Victory, EKeys::Enter);
+        Key(TEXT("Return to the catacombs after victory"), West);
         Expect(TEXT("Save victory and unlock the Ward Stair"), [](const FScene& Scene)
         {
             return Scene.Player.GetCatacombsProgress() == EABCatacombsProgress::WardDispelled &&
-                Scene.Ward()->GetPhase() == EABWardPhase::Victory;
+                Scene.Ward()->IsCleared() && Scene.Ward()->EnemyVisual && Scene.Ward()->EnemyVisual->IsHidden() &&
+                Scene.Player.GetViewTarget() == &Scene.Pawn && !Scene.Player.IsMoveInputIgnored();
         });
         Travel(WardStair, Crownfall, TEXT("Crownfall.FromCatacombs"), West);
         Travel(TEXT("crownfall.to-highcrest"), TEXT("L_Highcrest"), TEXT("Highcrest.FromCrownfall"));
@@ -470,6 +458,7 @@ struct FQuestRun
                 SendKey(*Player, HeldKey, false);
             }
             HeldKey = FKey();
+            return true;
         }
         if (StepIndex == Steps.Num())
         {
@@ -494,7 +483,7 @@ struct FQuestRun
                 return true;
             }
         }
-        if (!Error.IsEmpty() || Now - StepStarted > 65.0)
+        if (!Error.IsEmpty() || Now - StepStarted > Step.TimeoutSeconds)
         {
             UE_LOG(LogTemp, Error, TEXT("AB_CATACOMBS_QUEST_FAILED %s | %s | pawn=%s"),
                 *Step.Label, Error.IsEmpty() ? TEXT("Timed out") : *Error,

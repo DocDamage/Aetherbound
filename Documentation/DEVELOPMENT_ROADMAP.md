@@ -20,3 +20,12 @@
 18. Add defeat and a safe retry in the lower hall without losing exploration progress.
 19. Open the Ward Stair on victory and close the quest at the Royal Archive.
 20. Verify the full quest and saved clear in PIE and the Windows Development package.
+21. Commission the coastal hometown, harbor and inland road to Elderboom.
+22. Add field-leader selection and the five-warrior reunion at the fountain.
+23. Add the first separate, turn-based party encounter at the pier.
+24. Add Splitbank in Whisperwood, Faymere's river docks and Highcrest's Service Tunnels.
+25. Bring The Silent Watch into the party battle system.
+26. Open the Crownfall ruins trail and connect Zeppelin Station to Brassport Landing in Ironreach.
+27. Build Rivet Market, Ironreach Foundry, Boiler Tunnels, Stormrail Station and Meridian Observatory. Tie the maintenance shortcut and train service to restored boiler pressure.
+28. Give Ironreach its own journal quest with the dispatch conversation, foundry investigation, optional inspection route, visible return of train service and the five-warrior observatory scene.
+29. Add the first repeatable encounters, signature weapons and saved equipment. Reopen the Rivet Market shop and follow the ridge route through the staffed outpost to the far-side guardian and relay chart.

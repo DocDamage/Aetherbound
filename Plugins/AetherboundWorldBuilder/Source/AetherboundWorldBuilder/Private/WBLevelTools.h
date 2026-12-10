@@ -10,6 +10,7 @@ class APlayerController;
 class ULevel;
 class UNavigationPath;
 class UStaticMeshComponent;
+class UAnimSequence;
 
 UCLASS()
 class UWBLevelTools : public UBlueprintFunctionLibrary
@@ -40,4 +41,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Playtest")
     static bool SendPIEKey(APlayerController* Controller, FName KeyName, bool bPressed);
+
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Animation")
+    static bool BakeFootContacts(UAnimSequence* Sequence, bool bInPlaceLocomotion,
+        float HeightTolerance, float SpeedTolerance, int32& LeftContactFrames, int32& RightContactFrames);
 };

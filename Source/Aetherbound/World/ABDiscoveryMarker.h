@@ -33,7 +33,13 @@ public:
     FName DiscoveryId;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
+    FName RequiredClear;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
     FABDiscoveryEntry Entry;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
+    FText InteractionLabel;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Discovery")
     TObjectPtr<UBoxComponent> InteractionBounds;

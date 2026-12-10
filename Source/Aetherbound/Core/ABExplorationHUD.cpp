@@ -1,8 +1,13 @@
 #include "ABExplorationHUD.h"
 
 #include "ABPlayerController.h"
-#include "../Combat/ABCatacombsWard.h"
+#include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABOpeningGathering.h"
+#include "../Party/ABPartyBattleComponent.h"
+#include "../Party/ABPartyBattleEncounter.h"
+#include "../Party/ABPartyGear.h"
+#include "../Party/ABPartyShop.h"
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABDiscoveryMarker.h"
 #include "../World/ABRoomLamp.h"
@@ -23,12 +28,31 @@ void AABExplorationHUD::DrawHUD()
     {
         return;
     }
+    if (Player->IsFieldSelectionOpen())
+    {
+        DrawFieldSelection(*Player);
+        return;
+    }
+    if (Player->IsEquipmentOpen())
+    {
+        DrawEquipment(*Player);
+        return;
+    }
+    if (const AABOpeningGathering* Gathering = Player->GetActiveOpeningGathering())
+    {
+        DrawOpeningGathering(*Gathering, Player->GetWaystationNotice());
+        return;
+    }
+    if (const UABPartyBattleComponent* Battle = Player->GetPartyBattle(); Battle && Battle->IsBattleOpen())
+    {
+        Battle->DrawBattle(*Canvas);
+        return;
+    }
     if (Player->IsJournalOpen())
     {
         DrawJournal(*Player);
         return;
     }
-    const AABCatacombsWard* ActiveWard = Player->GetActiveCatacombsWard();
     if (Player->IsJournalAvailable())
     {
         const FLinearColor Ink(0.95f, 0.91f, 0.79f);
@@ -49,29 +73,36 @@ void AABExplorationHUD::DrawHUD()
         {
             const int32 Minutes = FMath::FloorToInt32(Clock->GetHour() * 60.0);
             const FText Time = FText::FromString(FString::Printf(TEXT("%02d:%02d"), Minutes / 60, Minutes % 60));
-            const FText ClockLabel = ActiveWard ? LOCTEXT("Clock", "Day {0}  {1}")
-                : LOCTEXT("ClockAndJournal", "Day {0}  {1}    |    J / View   Journal");
-            DrawCaption(FText::Format(ClockLabel,
-                Clock->GetDay() + 1, Time), 27.0f);
+            FText Shortcuts = FText::Format(LOCTEXT("ClockAndJournal", "Day {0}  {1}    |    J / View   Journal"),
+                Clock->GetDay() + 1, Time);
+            if (Player->IsCompassVisible())
+            {
+                const FText PingHint = Player->GetRoutePingId().IsNone()
+                    ? LOCTEXT("MarkRoute", "P / LT   Mark route") : LOCTEXT("ClearRoute", "P / LT   Clear route");
+                Shortcuts = FText::Format(LOCTEXT("ExplorationShortcuts", "{0}    |    {1}"), Shortcuts, PingHint);
+            }
+            DrawCaption(Shortcuts, 27.0f);
         }
         DrawCaption(Player->GetWaystationNotice(), 50.0f);
+        if (!Player->GetFieldRepresentative().IsNone())
+        {
+            DrawCaption(LOCTEXT("PartyShortcut", "Tab / Menu   Field leader    |    I / R3   Equipment"), 73.0f);
+        }
     }
     const AABBuildingDoor* Door = Player->FindBuildingDoor();
     const AABRoomLamp* Lamp = !Door ? Player->FindInteriorLamp() : nullptr;
     const AABExplorer* Explorer = Cast<AABExplorer>(Player->GetPawn());
-    if (ActiveWard)
-    {
-        DrawWardCombat(*ActiveWard, Explorer);
-        return;
-    }
     const FText Traversal = Explorer && !Door && !Lamp ? Explorer->GetTraversalPrompt() : FText::GetEmpty();
     const bool bCanInteract = !Door && !Lamp && Traversal.IsEmpty();
+    const AABOpeningGathering* Gathering = bCanInteract ? Player->FindOpeningGathering() : nullptr;
+    const AABPartyBattleEncounter* Encounter = bCanInteract && !Gathering ? Player->FindPartyEncounter() : nullptr;
+    const AABPartyShop* Shop = bCanInteract && !Gathering && !Encounter ? Player->FindPartyShop() : nullptr;
     const AABCatacombsArchive* Archive = bCanInteract ? Player->FindCatacombsArchive() : nullptr;
-    const AABCatacombsWard* Ward = bCanInteract && !Archive ? Player->FindCatacombsWard() : nullptr;
-    const AABDiscoveryMarker* Discovery = bCanInteract && !Archive && !Ward ? Player->FindDiscovery() : nullptr;
-    const AABWaystation* Station = bCanInteract && !Discovery ? Player->FindWaystation() : nullptr;
-    const AABTravelExit* Exit = bCanInteract && !Archive && !Ward && !Discovery && !Station ? Player->FindTravelExit() : nullptr;
-    if (!Door && !Lamp && Traversal.IsEmpty() && !Archive && !Ward && !Discovery && !Station && !Exit)
+    const bool bCanUseLandmark = bCanInteract && !Gathering && !Encounter && !Shop && !Archive;
+    const AABDiscoveryMarker* Discovery = bCanUseLandmark ? Player->FindDiscovery() : nullptr;
+    const AABWaystation* Station = bCanUseLandmark && !Discovery ? Player->FindWaystation() : nullptr;
+    const AABTravelExit* Exit = bCanUseLandmark && !Discovery && !Station ? Player->FindTravelExit() : nullptr;
+    if (!Door && !Lamp && Traversal.IsEmpty() && !Gathering && !Encounter && !Shop && !Archive && !Discovery && !Station && !Exit)
     {
         return;
     }
@@ -92,6 +123,18 @@ void AABExplorationHUD::DrawHUD()
     {
         Message = Traversal;
     }
+    else if (Gathering)
+    {
+        Message = Gathering->GetPrompt();
+    }
+    else if (Encounter)
+    {
+        Message = Player->DescribePartyEncounter(*Encounter);
+    }
+    else if (Shop)
+    {
+        Message = Player->DescribePartyShop(*Shop);
+    }
     else if (Archive)
     {
         switch (Player->GetCatacombsProgress())
@@ -107,15 +150,11 @@ void AABExplorationHUD::DrawHUD()
                 break;
         }
     }
-    else if (Ward)
-    {
-        Message = Player->GetCatacombsProgress() == EABCatacombsProgress::Investigating
-            ? LOCTEXT("WakeWard", "E / West   Touch the Ward Seal")
-            : LOCTEXT("WardLocked", "The Ward Seal awaits a request from the Royal Archive.");
-    }
     else if (Discovery)
     {
-        Message = FText::Format(LOCTEXT("ReadDiscovery", "E / West button   Examine {0}"), Discovery->Entry.Title);
+        Message = Discovery->InteractionLabel.IsEmpty()
+            ? FText::Format(LOCTEXT("ReadDiscovery", "E / West button   Examine {0}"), Discovery->Entry.Title)
+            : FText::Format(LOCTEXT("UseDiscovery", "E / West button   {0}"), Discovery->InteractionLabel);
     }
     else if (Station)
     {
@@ -124,14 +163,103 @@ void AABExplorationHUD::DrawHUD()
     }
     else if (!Player->CanUseTravelExit(*Exit))
     {
-        Message = Exit->bRequiresCatacombsClear ? LOCTEXT("WardStairClosed", "The Hollow Sentinel seals the Ward Stair.")
-                                               : LOCTEXT("CoachClosed", "Coach route closed until the River Dispatch is delivered.");
+        if (Exit->ExitId == TEXT("hometown.to-elderboom"))
+        {
+            Message = LOCTEXT("MeetFirst", "Meet the others at the fountain before leaving.");
+        }
+        else if (!Exit->RequiredDiscovery.IsNone() && !Player->HasDiscovered(Exit->RequiredDiscovery))
+        {
+            Message = Exit->LockedMessage.IsEmpty() ? LOCTEXT("RouteLocked", "This route is closed.")
+                                                    : Exit->LockedMessage;
+        }
+        else
+        {
+            Message = Exit->bRequiresCatacombsClear ? LOCTEXT("WardStairClosed", "The Hollow Sentinel seals the Ward Stair.")
+                                                   : LOCTEXT("CoachClosed", "Coach route closed until the River Dispatch is delivered.");
+        }
     }
     else
     {
         Message = FText::Format(LOCTEXT("Travel", "E / West button   Travel to {0}"), Exit->DestinationName);
     }
     DrawInteraction(Message);
+}
+
+void AABExplorationHUD::DrawFieldSelection(const AABPlayerController& Player)
+{
+    const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
+    const float Scale = FMath::Clamp(Canvas->ClipY / 720.0f, 0.75f, 1.5f);
+    const float Width = FMath::Min(Canvas->ClipX * 0.44f, 392.0f * Scale);
+    const float Left = Canvas->ClipX - Width - 34.0f * Scale;
+    const float Top = (Canvas->ClipY - 375.0f * Scale) * 0.5f;
+    const float Pad = 20.0f * Scale;
+    const FLinearColor Text(0.97f, 0.93f, 0.84f);
+    const FLinearColor Soft(0.74f, 0.80f, 0.78f);
+    const FLinearColor Accent(0.50f, 0.86f, 0.79f);
+    const FLinearColor Panel(0.022f, 0.035f, 0.045f, 0.97f);
+    UFont* Medium = GEngine->GetMediumFont();
+    UFont* Small = GEngine->GetSmallFont();
+    DrawRect(Panel, Left, Top, Width, 375.0f * Scale);
+    DrawRect(Accent, Left, Top, Width, 3.0f * Scale);
+    DrawText(LOCTEXT("ChooseFieldLeader", "Choose a field leader").ToString(), Text,
+        Left + Pad, Top + 22.0f * Scale, Medium, 1.35f * Scale);
+    DrawText(LOCTEXT("FieldLeaderAppearance", "Who appears while the five travel").ToString(), Soft,
+        Left + Pad, Top + 53.0f * Scale, Small, Scale);
+    for (int32 Index = 0; Index < Roster.Num(); ++Index)
+    {
+        const bool bSelected = Index == Player.GetFieldSelectionIndex();
+        const float Row = Top + (87.0f + 39.0f * Index) * Scale;
+        if (bSelected)
+        {
+            DrawRect(FLinearColor(0.10f, 0.27f, 0.28f, 1.0f), Left + 10.0f * Scale, Row, Width - 20.0f * Scale, 32.0f * Scale);
+            DrawRect(Accent, Left + 10.0f * Scale, Row, 3.0f * Scale, 32.0f * Scale);
+        }
+        DrawText(Roster[Index].DisplayName.ToString(), bSelected ? Text : Soft,
+            Left + Pad, Row + 7.0f * Scale, Medium, Scale);
+    }
+    DrawText(LOCTEXT("FieldChooseControls", "Up / Down or D-pad    Select").ToString(),
+        Soft, Left + Pad, Top + 292.0f * Scale, Small, Scale);
+    DrawText(LOCTEXT("FieldConfirmControls", "Enter / South    Confirm").ToString(),
+        Soft, Left + Pad, Top + 313.0f * Scale, Small, Scale);
+    const FText Notice = Player.GetWaystationNotice();
+    if (!Notice.IsEmpty())
+    {
+        DrawInteraction(Notice);
+    }
+    else if (!Player.GetFieldRepresentative().IsNone())
+    {
+        DrawText(LOCTEXT("FieldCancelControls", "Esc / East    Cancel").ToString(),
+            Soft, Left + Pad, Top + 334.0f * Scale, Small, Scale);
+    }
+}
+
+void AABExplorationHUD::DrawOpeningGathering(const AABOpeningGathering& Gathering, const FText& Notice)
+{
+    const float Scale = FMath::Clamp(Canvas->ClipY / 720.0f, 0.75f, 1.55f);
+    const float Width = FMath::Min(Canvas->ClipX - 36.0f, 770.0f * Scale);
+    const float Left = (Canvas->ClipX - Width) * 0.5f;
+    const float Pad = 23.0f * Scale;
+    UFont* BodyFont = GEngine->GetMediumFont();
+    UFont* SmallFont = GEngine->GetSmallFont();
+    FTextSizingParameters Bounds(0.0f, 0.0f, Width - 2.0f * Pad, 0.0f, BodyFont);
+    Bounds.Scaling = FVector2D(Scale, Scale);
+    TArray<FWrappedStringElement> Lines;
+    Canvas->WrapString(Bounds, 0.0f, Gathering.GetLine().ToString(), Lines);
+    const float Height = (91.0f + 22.0f * Lines.Num()) * Scale;
+    const float Top = Canvas->ClipY - Height - 29.0f * Scale;
+    const FLinearColor Accent(0.54f, 0.86f, 0.78f);
+    DrawRect(FLinearColor(0.022f, 0.035f, 0.045f, 0.97f), Left, Top, Width, Height);
+    DrawRect(Accent, Left, Top, Width, 3.0f * Scale);
+    DrawText(Gathering.GetSpeaker().ToString(), Accent, Left + Pad, Top + 15.0f * Scale, BodyFont, 1.12f * Scale);
+    float Y = Top + 42.0f * Scale;
+    for (const FWrappedStringElement& Line : Lines)
+    {
+        DrawText(Line.Value, FLinearColor(0.97f, 0.93f, 0.84f), Left + Pad, Y, BodyFont, Scale);
+        Y += 22.0f * Scale;
+    }
+    const FText Footer = Notice.IsEmpty() ? LOCTEXT("ContinueOpening", "E / West   Continue") : Notice;
+    DrawText(Footer.ToString(), FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad,
+        Top + Height - 29.0f * Scale, SmallFont, Scale);
 }
 
 void AABExplorationHUD::DrawInteraction(const FText& Message)
@@ -147,23 +275,66 @@ void AABExplorationHUD::DrawInteraction(const FText& Message)
     DrawText(Text, FLinearColor(0.98f, 0.92f, 0.81f), Left, Top, Font);
 }
 
-void AABExplorationHUD::DrawWardCombat(const AABCatacombsWard& Ward, const AABExplorer* Explorer)
+void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
 {
-    const float Left = (Canvas->ClipX - 314.0f) * 0.5f;
-    DrawRect(FLinearColor(0.018f, 0.024f, 0.025f, 0.92f), Left, 25.0f, 314.0f, 54.0f);
-    UFont* Font = GEngine->GetSmallFont();
-    const FLinearColor Ink(0.99f, 0.94f, 0.84f);
-    DrawText(LOCTEXT("PlayerWardHealth", "Explorer").ToString(), Ink, Left + 14.0f, 34.0f, Font);
-    DrawText(LOCTEXT("SentinelHealth", "Hollow Sentinel").ToString(), Ink, Left + 164.0f, 34.0f, Font);
-    for (int32 Index = 0; Index < AABCatacombsWard::MaxHealth; ++Index)
+    const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
+    if (!Roster.IsValidIndex(Player.GetGearWarrior()))
     {
-        const FLinearColor Empty(0.16f, 0.18f, 0.18f);
-        DrawRect(Index < Ward.GetPlayerHealth() ? FLinearColor(0.68f, 0.86f, 0.68f) : Empty,
-            Left + 14.0f + 42.0f * Index, 57.0f, 35.0f, 8.0f);
-        DrawRect(Index < Ward.GetWardHealth() ? FLinearColor(1.0f, 0.61f, 0.32f) : Empty,
-            Left + 164.0f + 42.0f * Index, 57.0f, 35.0f, 8.0f);
+        return;
     }
-    DrawInteraction(Ward.GetPrompt(Explorer));
+    const FABFuriousFiveMember& Warrior = Roster[Player.GetGearWarrior()];
+    const FABGearStats Gear = Player.GetBattleGear(Warrior.MemberId);
+    const auto Items = Player.GetGearMenuItems();
+    const float Scale = FMath::Clamp(FMath::Min(Canvas->ClipY / 720.0f, Canvas->ClipX / 960.0f), 0.62f, 1.4f);
+    const float Width = FMath::Min(Canvas->ClipX - 24.0f, 780.0f * Scale);
+    const float Height = (184.0f + 31.0f * FMath::Max(1, Items.Num())) * Scale;
+    const float X = (Canvas->ClipX - Width) * 0.5f;
+    const float Y = (Canvas->ClipY - Height) * 0.5f;
+    const FLinearColor Ink(0.97f, 0.93f, 0.84f);
+    const FLinearColor Muted(0.69f, 0.75f, 0.74f);
+    const FLinearColor Accent(0.60f, 0.88f, 0.78f);
+    DrawRect(FLinearColor(0.02f, 0.032f, 0.042f, 0.98f), X, Y, Width, Height);
+    DrawRect(Accent, X, Y, Width, 3.0f * Scale);
+    const auto Caption = [this, X, Y, Scale](FText Text, float Left, float Top, FLinearColor Color, bool bHeading = false)
+    {
+        DrawText(Text.ToString(), Color, X + Left * Scale, Y + Top * Scale,
+            bHeading ? GEngine->GetMediumFont() : GEngine->GetSmallFont(), (bHeading ? 1.22f : 1.10f) * Scale);
+    };
+    Caption(Player.IsShopping() ? LOCTEXT("RailwaySupplies", "Railway supplies") :
+        LOCTEXT("PartyEquipment", "Party equipment"), 22, 19, Ink, true);
+    Caption(FText::Format(LOCTEXT("GearGold", "{0} gold"), Player.GetPartyGold()), 640, 24, Accent);
+    Caption(FText::Format(LOCTEXT("GearWarrior", "{0}  •  {1}"), Warrior.DisplayName,
+        ABPartyGear::WeaponFamily(Warrior.MemberId)), 22, 54, Accent, true);
+    Caption(FText::Format(LOCTEXT("GearTotal", "Power +{0}    Armor +{1}    Max HP +{2}"),
+        Gear.Power, Gear.Armor, Gear.Health), 22, 85, Muted);
+    if (Items.IsEmpty())
+    {
+        Caption(LOCTEXT("EmptyGear", "The shared inventory has no equipment yet."), 22, 116, Muted);
+    }
+    for (int32 Index = 0; Index < Items.Num(); ++Index)
+    {
+        const FABGearItem& Item = *Items[Index];
+        const float Row = 112.0f + Index * 31.0f;
+        if (Index == Player.GetGearCursor())
+        {
+            DrawRect(FLinearColor(0.095f, 0.215f, 0.235f, 1.0f), X + 12.0f * Scale,
+                Y + Row * Scale, Width - 24.0f * Scale, 28.0f * Scale);
+        }
+        const FLinearColor Color = Item.CanEquip(Warrior.MemberId) ? Ink : Muted;
+        Caption(Item.Name, 22, Row + 4, Color);
+        Caption(FText::Format(LOCTEXT("GearEffect", "Power +{0}   Armor +{1}   HP +{2}"),
+            Item.Stats.Power, Item.Stats.Armor, Item.Stats.Health), 280, Row + 4, Color);
+        const bool bEquipped = Player.GetEquippedGear(Warrior.MemberId, Item.IsWeapon()) == Item.Id;
+        const FText Status = bEquipped ? LOCTEXT("Equipped", "Equipped") : Player.OwnsGear(Item.Id)
+            ? LOCTEXT("Owned", "Owned") : FText::Format(LOCTEXT("GearPrice", "{0} gold"), Item.Price);
+        Caption(Status, 640, Row + 4, bEquipped ? Accent : Color);
+    }
+    if (!Player.GetWaystationNotice().IsEmpty())
+    {
+        Caption(Player.GetWaystationNotice(), 22, Height / Scale - 64, Accent);
+    }
+    Caption(LOCTEXT("GearKeys", "← / →  Warrior    ↑ / ↓  Item    Enter / West  Select    Esc / East  Close"),
+        22, Height / Scale - 34, Muted);
 }
 
 void AABExplorationHUD::DrawJournal(const AABPlayerController& Player)
@@ -207,7 +378,8 @@ void AABExplorationHUD::DrawJournal(const AABPlayerController& Player)
         TextX, Top + 19.0f * Scale, BodyFont, 1.30f * Scale);
     DrawText(Progress.ToString(), Accent, TextX, Top + 55.0f * Scale, CaptionFont, 1.12f * Scale);
     DrawText(Page->Title.ToString(), Ink, TextX, Top + 86.0f * Scale, BodyFont, 1.16f * Scale);
-    const FText Location = Player.IsCourierJournalPage() || Player.IsCatacombsJournalPage() ? Page->Location :
+    const FText Location = Player.IsCourierJournalPage() || Player.IsCatacombsJournalPage() ||
+        Player.IsIronreachJournalPage() ? Page->Location :
         FText::Format(LOCTEXT("JournalLocation", "{0}   |   {1}"), Page->Location, PageStatus);
     DrawText(Location.ToString(),
         Muted, TextX, Top + 114.0f * Scale, CaptionFont, 1.11f * Scale);

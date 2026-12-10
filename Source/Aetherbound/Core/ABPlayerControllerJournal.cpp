@@ -3,12 +3,16 @@
 #include "../Movement/ABExplorer.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "../World/ABDiscoveryMarker.h"
+#include "../World/ABDiscoveryPresentation.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "InputCoreTypes.h"
 
 #define LOCTEXT_NAMESPACE "ABExplorationJournal"
+
+const FName AABPlayerController::IronreachPageId(TEXT("quest.ironreach.last-train"));
 
 namespace
 {
@@ -52,16 +56,29 @@ void AABPlayerController::SetupInputComponent()
     };
     BindKey(EKeys::J, &AABPlayerController::ToggleJournal);
     BindKey(EKeys::Gamepad_Special_Left, &AABPlayerController::ToggleJournal);
+    BindKey(EKeys::P, &AABPlayerController::ToggleRoutePing);
+    BindKey(EKeys::Gamepad_LeftTrigger, &AABPlayerController::ToggleRoutePing);
     BindKey(EKeys::PageUp, &AABPlayerController::PreviousJournalPage);
     BindKey(EKeys::PageDown, &AABPlayerController::NextJournalPage);
     BindKey(EKeys::Gamepad_LeftShoulder, &AABPlayerController::PreviousJournalPage);
     BindKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::NextJournalPage);
     BindKey(EKeys::R, &AABPlayerController::RestAtWaystation);
     BindKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::RestAtWaystation);
-    BindKey(EKeys::F, &AABPlayerController::StrikeCatacombsWard);
-    BindKey(EKeys::Gamepad_FaceButton_Right, &AABPlayerController::StrikeCatacombsWard);
-    BindKey(EKeys::LeftShift, &AABPlayerController::DodgeCatacombsWard);
-    BindKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::DodgeCatacombsWard);
+    BindKey(EKeys::Tab, &AABPlayerController::ToggleFieldSelection);
+    BindKey(EKeys::Gamepad_Special_Right, &AABPlayerController::ToggleFieldSelection);
+    BindKey(EKeys::I, &AABPlayerController::ToggleEquipment);
+    BindKey(EKeys::Left, &AABPlayerController::PreviousGearWarrior);
+    BindKey(EKeys::Right, &AABPlayerController::NextGearWarrior);
+    BindKey(EKeys::Gamepad_DPad_Left, &AABPlayerController::PreviousGearWarrior);
+    BindKey(EKeys::Gamepad_DPad_Right, &AABPlayerController::NextGearWarrior);
+    BindKey(EKeys::Gamepad_RightThumbstick, &AABPlayerController::ToggleEquipment);
+    BindKey(EKeys::Up, &AABPlayerController::PreviousPartyOption);
+    BindKey(EKeys::Gamepad_DPad_Up, &AABPlayerController::PreviousPartyOption);
+    BindKey(EKeys::Down, &AABPlayerController::NextPartyOption);
+    BindKey(EKeys::Gamepad_DPad_Down, &AABPlayerController::NextPartyOption);
+    BindKey(EKeys::Enter, &AABPlayerController::ConfirmPartyOption);
+    BindKey(EKeys::Escape, &AABPlayerController::CancelFieldSelection);
+    BindKey(EKeys::Gamepad_FaceButton_Right, &AABPlayerController::CancelFieldSelection);
 }
 
 bool AABPlayerController::IsJournalAvailable() const
@@ -70,6 +87,11 @@ bool AABPlayerController::IsJournalAvailable() const
     {
         const FString Package = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
         return Package.StartsWith(TEXT("/Game/Aetherbound/World/Eldervale/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Ironreach/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Underdeep/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Ashara/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Verdanth/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Tidebreak/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Overworld/"));
     }
     return false;
@@ -92,6 +114,7 @@ AABDiscoveryMarker* AABPlayerController::FindDiscovery() const
         AABDiscoveryMarker* Marker = CastChecked<AABDiscoveryMarker>(Actor);
         const double Distance = FVector::DistSquared(Explorer->GetActorLocation(), Marker->GetActorLocation());
         if (!Marker->DiscoveryId.IsNone() && !Marker->Entry.Title.IsEmpty() &&
+            (Marker->RequiredClear.IsNone() || HasClearedPartyEncounter(Marker->RequiredClear)) &&
             (Distance < NearestDistance ||
              (Nearest && Distance == NearestDistance && Marker->DiscoveryId.LexicalLess(Nearest->DiscoveryId))))
         {
@@ -143,6 +166,10 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     {
         return GetCatacombsPage();
     }
+    if (Selection == IronreachPageId)
+    {
+        return GetIronreachPage();
+    }
     if (BuildingSave)
     {
         if (const FABDiscoveryEntry* Discovered = BuildingSave->Discoveries.Find(Selection))
@@ -158,6 +185,62 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     return Clue ? &Clue->Page : nullptr;
 }
 
+const FABDiscoveryEntry* AABPlayerController::GetIronreachPage() const
+{
+    const FText Title = LOCTEXT("LastTrain", "The Last Train to Meridian");
+    static const FTrailClue Steps[] = {
+        {TEXT("ironreach.far-side-observatory.relay-chart"),
+            {Title, LOCTEXT("FarSideComplete", "Far-Side Observatory   |   Complete"),
+             LOCTEXT("RelayComplete", "The five recovered the far-side relay chart and confirmed that the signal continued beyond the observatory.")}},
+        {TEXT("ironreach.far-side-outpost.crew-directions"),
+            {Title, LOCTEXT("FarSideRuin", "Far-Side Observatory"),
+             LOCTEXT("FollowCrewDirections", "Follow the crew's route from the railway outpost to the abandoned observatory. Recover its relay chart.")}},
+        {TEXT("ironreach.meridian.alignment-council"),
+            {Title, LOCTEXT("FarSideRoad", "Far-Side Rail Route"),
+             LOCTEXT("CouncilComplete", "Take the far-side route from Meridian and ask the railway crew where to find the second observatory. The supply shop in Rivet Market has reopened.")}},
+        {TEXT("ironreach.meridian.eclipse-chart"),
+            {Title, LOCTEXT("MeridianObjective", "Meridian Observatory"),
+             LOCTEXT("CompareAtTelescope", "Gather the five by the telescope and compare Crownfall's tablet with the chart.")}},
+        {TEXT("ironreach.boiler-tunnels.pressure-restored"),
+            {Title, LOCTEXT("StormrailObjective", "Stormrail Station"),
+             LOCTEXT("BoardMeridian", "The Meridian service has reopened. Board at Stormrail, then climb to the chart room. The maintenance door also leads back to Brassport.")}},
+        {TEXT("ironreach.foundry.return-line"),
+            {Title, LOCTEXT("BoilerObjective", "Boiler Tunnels"),
+             LOCTEXT("FollowReturnLine", "The return line leads into the Boiler Tunnels. Find the pressure regulator there and restore service.")}},
+        {TEXT("ironreach.foundry.pressure-hold"),
+            {Title, LOCTEXT("BoilerObjective", "Boiler Tunnels"),
+             LOCTEXT("TraceBoiler", "Check the return-line gauge below the foundry catwalk. Follow the marked line into the Boiler Tunnels and use the regulator. The old inspection passage is optional.")}},
+        {TEXT("ironreach.rivet-market.worker-briefing"),
+            {Title, LOCTEXT("FoundryObjective", "Ironreach Foundry"),
+             LOCTEXT("FindDispatchHold", "Read the pressure report on the foundry catwalk, then check the return line on the shop floor.")}},
+        {TEXT("ironreach.rivet-market.worker-account"),
+            {Title, LOCTEXT("RivetObjective", "Rivet Market"),
+             LOCTEXT("FollowWorker", "Ask riveter Pell at the dispatch speaking tube, or check the pressure report at Ironreach Foundry.")}},
+    };
+    for (const FTrailClue& Step : Steps)
+    {
+        if (HasDiscovered(Step.Id))
+        {
+            return &Step.Page;
+        }
+    }
+    const UWorld* World = GetWorld();
+    static const FABDiscoveryEntry FirstStop = {
+        Title, LOCTEXT("RivetObjective", "Rivet Market"),
+        LOCTEXT("SpeakToRiveter", "Take Brassport's freight gate to Rivet Market. Ask riveter Pell at the dispatch speaking tube why service to Meridian stopped.")
+    };
+    return World && UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()).StartsWith(
+        TEXT("/Game/Aetherbound/World/Ironreach/")) ? &FirstStop : nullptr;
+}
+
+void AABPlayerController::RefreshDiscoveryPresentations()
+{
+    for (AABDiscoveryPresentation* Presentation : TActorRange<AABDiscoveryPresentation>(GetWorld()))
+    {
+        Presentation->ApplyState(!Presentation->DiscoveryId.IsNone() && HasDiscovered(Presentation->DiscoveryId));
+    }
+}
+
 void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
 {
     if (!BuildingSave)
@@ -168,6 +251,7 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
     {
         BuildingSave->Discoveries.Add(Marker.DiscoveryId, Marker.Entry);
         bExplorationSaveDirty = true;
+        RefreshDiscoveryPresentations();
     }
     FlushExplorationSave();
     OpenJournal(Marker.DiscoveryId);
@@ -175,7 +259,7 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
 
 void AABPlayerController::OpenJournal(FName Selection)
 {
-    if (!IsLocalController() || bJournalOpen || IsInCatacombsCombat() || !IsJournalAvailable())
+    if (!IsLocalController() || bJournalOpen || IsPartyInputModal() || !IsJournalAvailable())
     {
         return;
     }
@@ -201,6 +285,14 @@ void AABPlayerController::OpenJournal(FName Selection)
     if (GetCatacombsPage())
     {
         JournalPages.Add(CatacombsPageId);
+    }
+    if (GetIronreachPage())
+    {
+        JournalPages.Add(IronreachPageId);
+        if (Selection.IsNone())
+        {
+            Selection = IronreachPageId;
+        }
     }
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));
     bJournalOpen = true;

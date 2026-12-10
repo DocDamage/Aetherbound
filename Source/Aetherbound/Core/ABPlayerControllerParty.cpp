@@ -1,0 +1,528 @@
+#include "ABPlayerController.h"
+
+#include "../Combat/ABCatacombsWard.h"
+#include "../FuriousFive/ABFuriousFiveExplorer.h"
+#include "../Movement/ABExplorer.h"
+#include "../Party/ABFieldAppearance.h"
+#include "../Party/ABOpeningGathering.h"
+#include "../Party/ABPartyBattleComponent.h"
+#include "../Party/ABPartyBattleEncounter.h"
+#include "../Party/ABPartyShop.h"
+#include "../World/ABBuildingSaveGame.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+#define LOCTEXT_NAMESPACE "ABFieldParty"
+
+namespace ABFieldParty
+{
+const TCHAR* HometownPackage = TEXT("/Game/Aetherbound/World/Eldervale/CoastalHometown/L_CoastalHometown");
+
+const TArray<FABFuriousFiveMember>& Roster()
+{
+    return GetDefault<AABFuriousFiveExplorer>()->Roster;
+}
+
+int32 FindIndex(FName Member)
+{
+    return Roster().IndexOfByPredicate([Member](const FABFuriousFiveMember& Entry) { return Entry.MemberId == Member; });
+}
+
+}
+
+bool AABPlayerController::IsCoastalHometown() const
+{
+    return GetWorld() &&
+        UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName()) == ABFieldParty::HometownPackage;
+}
+
+void AABPlayerController::OnPossess(APawn* InPawn)
+{
+    Super::OnPossess(InPawn);
+    if (IsLocalController() && IsJournalAvailable())
+    {
+        const auto& Roster = ABFieldParty::Roster();
+        if (bFieldSelectionOpen && Roster.IsValidIndex(FieldSelectionIndex))
+        {
+            ApplyFieldAppearance(Roster[FieldSelectionIndex].MemberId);
+        }
+        else
+        {
+            ApplyFieldAppearance(GetFieldRepresentative());
+        }
+    }
+}
+
+void AABPlayerController::RestoreOpeningState()
+{
+    PartyBattle->OnBattleFinished.AddUObject(this, &AABPlayerController::FinishPartyBattle);
+    if (!IsJournalAvailable())
+    {
+        return;
+    }
+    ApplyFieldAppearance(GetFieldRepresentative());
+    for (AABOpeningGathering* Gathering : TActorRange<AABOpeningGathering>(GetWorld()))
+    {
+        Gathering->SetCompleted(Gathering->StoryDiscovery.IsNone()
+            ? HasCompletedOpening() : HasDiscovered(Gathering->StoryDiscovery));
+    }
+    RefreshDiscoveryPresentations();
+    if (IsCoastalHometown())
+    {
+        if (ABFieldParty::FindIndex(GetFieldRepresentative()) == INDEX_NONE)
+        {
+            ToggleFieldSelection();
+        }
+    }
+    for (AABPartyBattleEncounter* Encounter : TActorRange<AABPartyBattleEncounter>(GetWorld()))
+    {
+        const bool bCleared = Encounter->EncounterId == AABCatacombsWard::EncounterId
+            ? GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled
+            : BuildingSave->ClearedPartyEncounters.Contains(Encounter->EncounterId);
+        Encounter->SetCleared(bCleared);
+    }
+}
+
+FName AABPlayerController::GetFieldRepresentative() const
+{
+    return BuildingSave ? BuildingSave->FieldRepresentative : NAME_None;
+}
+
+bool AABPlayerController::ApplyFieldAppearance(FName Member)
+{
+    const int32 Index = ABFieldParty::FindIndex(Member);
+    AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
+    return Index != INDEX_NONE && Explorer && !Explorer->IsA<AABFuriousFiveExplorer>() &&
+        Explorer->GetFieldAppearance()->Apply(ABFieldParty::Roster()[Index]);
+}
+
+bool AABPlayerController::HasCompletedOpening() const
+{
+    return BuildingSave && BuildingSave->bOpeningGathered;
+}
+
+AABOpeningGathering* AABPlayerController::FindOpeningGathering() const
+{
+    const APawn* Explorer = GetPawn();
+    if (!Explorer || !BuildingSave || !IsJournalAvailable())
+    {
+        return nullptr;
+    }
+    TArray<AActor*> Overlaps;
+    Explorer->GetOverlappingActors(Overlaps, AABOpeningGathering::StaticClass());
+    for (AActor* Actor : Overlaps)
+    {
+        AABOpeningGathering* Gathering = CastChecked<AABOpeningGathering>(Actor);
+        const bool bAvailable = Gathering->StoryDiscovery.IsNone()
+            ? IsCoastalHometown() && !HasCompletedOpening()
+            : !HasDiscovered(Gathering->StoryDiscovery) &&
+                (Gathering->RequiredDiscovery.IsNone() || HasDiscovered(Gathering->RequiredDiscovery));
+        if (bAvailable && !Gathering->GetPrompt().IsEmpty())
+        {
+            return Gathering;
+        }
+    }
+    return nullptr;
+}
+
+AABPartyBattleEncounter* AABPlayerController::FindPartyEncounter() const
+{
+    TArray<AActor*> Overlaps;
+    if (const APawn* Explorer = GetPawn())
+    {
+        Explorer->GetOverlappingActors(Overlaps, AABPartyBattleEncounter::StaticClass());
+    }
+    for (AActor* Actor : Overlaps)
+    {
+        AABPartyBattleEncounter* Encounter = CastChecked<AABPartyBattleEncounter>(Actor);
+        if (!Encounter->bRandomEncounter && !Encounter->IsCleared() &&
+            (!IsCoastalHometown() || HasCompletedOpening() || Encounter->EncounterId == AABCatacombsWard::EncounterId))
+        {
+            return Encounter;
+        }
+    }
+    return nullptr;
+}
+
+bool AABPlayerController::HasClearedPartyEncounter(FName EncounterId) const
+{
+    if (EncounterId == AABCatacombsWard::EncounterId)
+    {
+        return GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled;
+    }
+    return BuildingSave && BuildingSave->ClearedPartyEncounters.Contains(EncounterId);
+}
+
+void AABPlayerController::UpdateRandomEncounters()
+{
+    const AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
+    if (!IsLocalController() || !BuildingSave || !Explorer || IsInBuildingInterior() ||
+        (IsCoastalHometown() && !HasCompletedOpening()))
+    {
+        RandomEncounterZone.Reset();
+        return;
+    }
+
+    AABPartyBattleEncounter* Zone = RandomEncounterZone.Get();
+    const FVector Position = Explorer->GetActorLocation();
+    const auto RollDistance = [](const AABPartyBattleEncounter& Encounter)
+    {
+        return FMath::FRandRange(FMath::Max(100.0f, Encounter.MinimumTravel),
+            FMath::Max3(100.0f, Encounter.MinimumTravel, Encounter.MaximumTravel));
+    };
+    if (!Zone || !Zone->Bounds->IsOverlappingActor(Explorer))
+    {
+        RandomEncounterZone.Reset();
+        if (IsPartyInputModal() || IsJournalOpen())
+        {
+            return;
+        }
+        TArray<AActor*> Overlaps;
+        Explorer->GetOverlappingActors(Overlaps, AABPartyBattleEncounter::StaticClass());
+        for (AActor* Actor : Overlaps)
+        {
+            Zone = CastChecked<AABPartyBattleEncounter>(Actor);
+            if (Zone->bRandomEncounter)
+            {
+                RandomEncounterZone = Zone;
+                RemainingEncounterDistance = RollDistance(*Zone);
+                PreviousEncounterPosition = Position;
+                break;
+            }
+        }
+        return;
+    }
+
+    const double Step = FVector::Dist2D(Position, PreviousEncounterPosition);
+    PreviousEncounterPosition = Position;
+    if (IsPartyInputModal() || IsJournalOpen() || !Explorer->GetCharacterMovement()->IsMovingOnGround() ||
+        Explorer->IsOnLadder() || Explorer->IsMantling() || Step > 220.0)
+    {
+        return;
+    }
+    RemainingEncounterDistance -= Step;
+    if (RemainingEncounterDistance <= 0.0 && PartyBattle->StartEncounter(Zone))
+    {
+        RemainingEncounterDistance = RollDistance(*Zone);
+        SetPartyMenuMovementLock(true);
+    }
+}
+
+FText AABPlayerController::DescribePartyEncounter(const AABPartyBattleEncounter& Encounter) const
+{
+    if (Encounter.EncounterId == AABCatacombsWard::EncounterId)
+    {
+        return GetCatacombsProgress() == EABCatacombsProgress::Investigating
+            ? LOCTEXT("TouchWardSeal", "E / West   Touch the Ward Seal")
+            : LOCTEXT("WardSealLocked", "The Ward Seal awaits a request from the Royal Archive.");
+    }
+    return Encounter.GetPrompt();
+}
+
+const AABOpeningGathering* AABPlayerController::GetActiveOpeningGathering() const
+{
+    const AABOpeningGathering* Gathering = OpeningGathering.Get();
+    return Gathering && Gathering->IsOpenFor(*this) ? Gathering : nullptr;
+}
+
+bool AABPlayerController::IsPartyInputModal() const
+{
+    return bFieldSelectionOpen || bEquipmentOpen || GetActiveOpeningGathering() || PartyBattle->IsBattleOpen();
+}
+
+bool AABPlayerController::ConfirmPartyFromJump()
+{
+    if (!IsPartyInputModal())
+    {
+        return false;
+    }
+    ConfirmPartyOption();
+    return true;
+}
+
+void AABPlayerController::SetPartyMenuMovementLock(bool bLock)
+{
+    SetIgnoreMoveInput(bLock);
+    if (bLock)
+    {
+        StopMovement();
+        if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()))
+        {
+            Explorer->ReleaseMove();
+            Explorer->StopJumping();
+            Explorer->GetCharacterMovement()->StopMovementImmediately();
+        }
+    }
+}
+
+void AABPlayerController::ToggleFieldSelection()
+{
+    if (bFieldSelectionOpen)
+    {
+        CancelFieldSelection();
+        return;
+    }
+    if (!IsJournalAvailable() || IsJournalOpen() || IsPartyInputModal() ||
+        (!IsCoastalHometown() && ABFieldParty::FindIndex(GetFieldRepresentative()) == INDEX_NONE))
+    {
+        return;
+    }
+    if (const AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
+        Explorer && (Explorer->IsOnLadder() || Explorer->IsMantling()))
+    {
+        return;
+    }
+    const auto& Roster = ABFieldParty::Roster();
+    if (Roster.IsEmpty())
+    {
+        return;
+    }
+    FieldSelectionIndex = FMath::Max(0, ABFieldParty::FindIndex(GetFieldRepresentative()));
+    bFieldSelectionOpen = true;
+    SetPartyMenuMovementLock(true);
+    ApplyFieldAppearance(Roster[FieldSelectionIndex].MemberId);
+}
+
+void AABPlayerController::CloseFieldSelection()
+{
+    bFieldSelectionOpen = false;
+    SetPartyMenuMovementLock(false);
+}
+
+void AABPlayerController::CancelFieldSelection()
+{
+    if (bEquipmentOpen)
+    {
+        CloseEquipment();
+        return;
+    }
+    if (bFieldSelectionOpen && ABFieldParty::FindIndex(GetFieldRepresentative()) != INDEX_NONE)
+    {
+        ApplyFieldAppearance(GetFieldRepresentative());
+        CloseFieldSelection();
+    }
+}
+
+void AABPlayerController::PreviousPartyOption()
+{
+    MovePartySelection(-1);
+}
+
+void AABPlayerController::NextPartyOption()
+{
+    MovePartySelection(1);
+}
+
+void AABPlayerController::MovePartySelection(int32 Direction)
+{
+    if (PartyBattle->IsBattleOpen())
+    {
+        PartyBattle->MoveSelection(Direction);
+    }
+    else if (bEquipmentOpen)
+    {
+        const int32 Count = GetGearMenuItems().Num();
+        if (Count > 0)
+        {
+            GearCursor = (GearCursor + Direction + Count) % Count;
+        }
+    }
+    else if (bFieldSelectionOpen)
+    {
+        const auto& Roster = ABFieldParty::Roster();
+        FieldSelectionIndex = (FieldSelectionIndex + Direction + Roster.Num()) % Roster.Num();
+        ApplyFieldAppearance(Roster[FieldSelectionIndex].MemberId);
+    }
+}
+
+void AABPlayerController::ConfirmPartyOption()
+{
+    if (PartyBattle->IsBattleOpen())
+    {
+        PartyBattle->ConfirmSelection();
+        return;
+    }
+    if (bEquipmentOpen)
+    {
+        ConfirmEquipment();
+        return;
+    }
+    if (GetActiveOpeningGathering())
+    {
+        HandlePartyInteraction();
+        return;
+    }
+    if (!bFieldSelectionOpen || !BuildingSave)
+    {
+        return;
+    }
+    const FName Member = ABFieldParty::Roster()[FieldSelectionIndex].MemberId;
+    if (!ApplyFieldAppearance(Member))
+    {
+        SetWaystationNotice(LOCTEXT("MissingRig", "This warrior's appearance could not be loaded."));
+        return;
+    }
+    const FName PreviousMember = BuildingSave->FieldRepresentative;
+    if (PreviousMember != Member)
+    {
+        const bool bWasDirty = bExplorationSaveDirty;
+        const double PreviousHours = BuildingSave->WorldHours;
+        BuildingSave->FieldRepresentative = Member;
+        bExplorationSaveDirty = true;
+        FlushExplorationSave();
+        if (bExplorationSaveDirty)
+        {
+            BuildingSave->FieldRepresentative = PreviousMember;
+            BuildingSave->WorldHours = PreviousHours;
+            bExplorationSaveDirty = bWasDirty;
+            SetWaystationNotice(LOCTEXT("LeaderSaveFailed", "The choice could not be saved. Try again."));
+            return;
+        }
+    }
+    CloseFieldSelection();
+}
+
+bool AABPlayerController::HandlePartyInteraction()
+{
+    if (bFieldSelectionOpen || bEquipmentOpen || PartyBattle->IsBattleOpen())
+    {
+        ConfirmPartyOption();
+        return true;
+    }
+    if (AABOpeningGathering* Gathering = OpeningGathering.Get(); Gathering && Gathering->IsOpenFor(*this))
+    {
+        if (Gathering->Advance(*this))
+        {
+            const FName Story = Gathering->StoryDiscovery;
+            const bool bWasDirty = bExplorationSaveDirty;
+            const double PreviousHours = BuildingSave->WorldHours;
+            const int32 PreviousGold = BuildingSave->PartyGold;
+            const FABGearItem* Reward = ABPartyGear::Find(Gathering->RewardGear);
+            const bool bGrantGear = Reward && !OwnsGear(Gathering->RewardGear);
+            const int32 GoldAward = FMath::Clamp(Gathering->RewardGold, 0, 9999);
+            if (Story.IsNone())
+            {
+                BuildingSave->bOpeningGathered = true;
+            }
+            else
+            {
+                BuildingSave->Discoveries.Add(Story, Gathering->StoryEntry);
+                BuildingSave->PartyGold = FMath::Min(999999, BuildingSave->PartyGold + GoldAward);
+                if (bGrantGear)
+                {
+                    BuildingSave->OwnedGear.Add(Gathering->RewardGear);
+                }
+            }
+            bExplorationSaveDirty = true;
+            FlushExplorationSave();
+            if (bExplorationSaveDirty)
+            {
+                if (Story.IsNone())
+                {
+                    BuildingSave->bOpeningGathered = false;
+                }
+                else
+                {
+                    BuildingSave->Discoveries.Remove(Story);
+                    BuildingSave->PartyGold = PreviousGold;
+                    if (bGrantGear)
+                    {
+                        BuildingSave->OwnedGear.Remove(Gathering->RewardGear);
+                    }
+                }
+                BuildingSave->WorldHours = PreviousHours;
+                bExplorationSaveDirty = bWasDirty;
+                SetWaystationNotice(LOCTEXT("OpeningSaveFailed", "The conversation could not be saved. Try again."));
+                return true;
+            }
+            Gathering->SetCompleted(true);
+            OpeningGathering.Reset();
+            if (Story.IsNone())
+            {
+                SetWaystationNotice(LOCTEXT("RoadObjective", "Take the inland road to Elderboom."));
+            }
+            else
+            {
+                RefreshDiscoveryPresentations();
+                SetWaystationNotice(bGrantGear
+                    ? FText::Format(LOCTEXT("StoryReward", "Received {0} and {1} gold."), Reward->Name, GoldAward)
+                    : LOCTEXT("StoryRecorded", "Ironreach objective updated in the journal."));
+            }
+        }
+        return true;
+    }
+    if (AABOpeningGathering* Gathering = FindOpeningGathering(); Gathering && Gathering->TryBegin(*this))
+    {
+        OpeningGathering = Gathering;
+        return true;
+    }
+    if (AABPartyBattleEncounter* Encounter = FindPartyEncounter())
+    {
+        if ((Encounter->EncounterId != AABCatacombsWard::EncounterId ||
+            GetCatacombsProgress() == EABCatacombsProgress::Investigating) && PartyBattle->StartEncounter(Encounter))
+        {
+            SetPartyMenuMovementLock(true);
+        }
+        return true;
+    }
+    if (const AABPartyShop* Shop = FindPartyShop())
+    {
+        if (Shop->RequiredDiscovery.IsNone() || HasDiscovered(Shop->RequiredDiscovery))
+        {
+            OpenEquipment(true);
+        }
+        return true;
+    }
+    return false;
+}
+
+void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter* Encounter)
+{
+    SetPartyMenuMovementLock(false);
+    if (Encounter && Encounter->EncounterId == AABCatacombsWard::EncounterId)
+    {
+        FinishCatacombsEncounter(Outcome, *Encounter);
+        return;
+    }
+    if (Outcome == EABPartyBattleOutcome::Victory && Encounter && !Encounter->EncounterId.IsNone() && BuildingSave)
+    {
+        const bool bOneTime = !Encounter->bRandomEncounter;
+        const int32 Award = FMath::Clamp(Encounter->GoldReward, 0, 9999);
+        const int32 PreviousGold = BuildingSave->PartyGold;
+        const double PreviousHours = BuildingSave->WorldHours;
+        const bool bWasDirty = bExplorationSaveDirty;
+        if (bOneTime)
+        {
+            BuildingSave->ClearedPartyEncounters.Add(Encounter->EncounterId);
+        }
+        BuildingSave->PartyGold = FMath::Min(999999, PreviousGold + Award);
+        bExplorationSaveDirty = true;
+        FlushExplorationSave();
+        if (bExplorationSaveDirty)
+        {
+            if (bOneTime)
+            {
+                BuildingSave->ClearedPartyEncounters.Remove(Encounter->EncounterId);
+            }
+            BuildingSave->PartyGold = PreviousGold;
+            BuildingSave->WorldHours = PreviousHours;
+            bExplorationSaveDirty = bWasDirty;
+            SetWaystationNotice(LOCTEXT("BattleSaveFailed", "Victory could not be saved. The encounter is available to retry."));
+        }
+        else
+        {
+            if (bOneTime)
+            {
+                Encounter->SetCleared(true);
+            }
+            if (Award > 0)
+            {
+                SetWaystationNotice(FText::Format(LOCTEXT("BattleGold", "Victory. The party earned {0} gold."), Award));
+            }
+        }
+    }
+}
+
+#undef LOCTEXT_NAMESPACE

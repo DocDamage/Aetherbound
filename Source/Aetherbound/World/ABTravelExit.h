@@ -31,6 +31,12 @@ public:
     FName DestinationStart;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
+    FName RequiredDiscovery;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
+    FText LockedMessage;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
     bool bRequiresCourierDelivery = false;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Travel")

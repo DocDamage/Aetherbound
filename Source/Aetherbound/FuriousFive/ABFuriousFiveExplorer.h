@@ -24,6 +24,9 @@ struct AETHERBOUND_API FABFuriousFiveMember
 {
     GENERATED_BODY()
 
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Furious Five")
+    FName MemberId;
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furious Five")
     FText DisplayName;
 
@@ -66,6 +69,9 @@ class AETHERBOUND_API AABFuriousFiveExplorer : public AABExplorer
 
 public:
     AABFuriousFiveExplorer();
+
+    static bool SampleLocomotionCycle(const UAnimSequence& Sequence, USkeletalMesh& Mesh,
+        float& OutSpeed, float& OutLeftReach);
 
     virtual void Tick(float DeltaSeconds) override;
 
