@@ -82,6 +82,9 @@ public:
     FName RequiredDiscovery;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
+    TArray<FName> AdditionalRequiredDiscoveries;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
     FABDiscoveryEntry StoryEntry;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")

@@ -109,6 +109,9 @@ private:
     void ContinueEnemyStrikes();
     void ApplyEnemyStrike(int32 Target);
     void FinishEnemyTurn();
+    bool IsSurgeRound() const;
+    bool IsRecoveryRound() const;
+    int32 GetStrikePower(int32 Warrior) const;
     void CloseResult();
     void RestoreView();
     int32 FindMendTarget() const;

@@ -61,6 +61,12 @@ public:
     FName EncounterId;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    FName RequiredDiscovery;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    FText LockedMessage;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
     FText EnemyName;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
@@ -112,6 +118,14 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
     bool bRandomEncounter = false;
+
+    /** Overlapping profiles with the same group share a distance roll and offer alternate opponents. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    FName RandomGroup;
+
+    /** Telegraph a heavy sweep, then spend a turn recovering with increased damage taken. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    bool bUseSurgeCycle = false;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle", meta = (ClampMin = "100"))
     float MinimumTravel = 450.0f;

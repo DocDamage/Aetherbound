@@ -185,3 +185,10 @@
 - Built the owned Solid Compass plugin in the project against Unreal 5.8.4. Pressing **P** or **left trigger** marks the nearest unlocked Recast route and clears it on the next press.
 - Rendered PIE verified the compass bar and screen ping, both inputs, journal visibility, locked route filtering, and the Estuary Watch arrival without a stale ping. Exploration also passed with the optional plugin disabled.
 - The Windows archive mounted the plugin through the standard executable and rendered the compass and named route ping. All twenty new maps opened in that archive.
+
+## Two Lights at High Tide
+
+- Driftmarket has a five-warrior eclipse inquiry, a rest checkpoint and an outfitter. The Wayfarer's Journal follows the investigation through the Beacon Observatory and the Warden's Bastion.
+- Tideglass Marsh and Wreckwater Cove each draw from two repeatable opponents. The battles stage all five warriors on open coastal decks. The Breakwater Warden announces a heavy party-wide strike, then spends a turn recovering while taking extra damage.
+- Claiming passage opens the ferry between the pilots' quay and Nerathis Wreck Landing. Recast checks cover both docks, the descent along the wreck shelf and the approach to the sealed gate. The survey camp is a saved checkpoint.
+- Rendered PIE and the Win64 Development build on the RTX 3060 both passed the full chapter and a fresh-process reload. They covered repeatable ambushes, the Warden's defeat and retry, guard and recovery damage, the one-time reward, both ferry directions and the restored Nerathis checkpoint.

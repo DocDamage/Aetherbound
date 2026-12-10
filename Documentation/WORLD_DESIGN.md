@@ -38,6 +38,10 @@ Sunspire Crossing leads into Verdanth at Canopy Road. The river route passes thr
 
 The Estuary Watch saltwater gate opens onto Tidebreak. Saltwind Approach follows the headland, Driftmarket serves the harbor, Tideglass Marsh crosses the sluices, and Wreckwater Cove leads to Breakwater Citadel. Twenty optional sites include watch shelters, an old ferry wharf, elevated marsh walks, salvage stations and relief stores. Each boundary has a named, reciprocal arrival.
 
+At Driftmarket, Tidekeeper Sera sends the five to compare the new eclipse signals with the Beacon Observatory log. The harbor has a rest checkpoint and an outfitter. Tideglass Marsh and Wreckwater Cove have distinct repeatable ambushes. The Breakwater Warden telegraphs a party-wide surge and leaves an opening while it recovers. With the Warden defeated, the pilot at the quay offers passage to Nerathis.
+
+Nerathis begins at a wreck landing with a serviceable dock and a survey camp. The shore walk follows a wreck and descends to the sealed gate from which the second light was sighted. The pilot stays at the landing for the return voyage to Breakwater Citadel.
+
 Four signed waystations follow the regional road. Elderboom's stands near the village arrival, Whisperwood's at the birch trail, Faymere's near the river approach and Highcrest's in Terrace Plaza. Coach boards beside the two endpoints connect their waystation arrivals once the River Dispatch is delivered.
 
 | Region | Setting |

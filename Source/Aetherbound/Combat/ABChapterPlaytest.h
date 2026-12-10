@@ -2,7 +2,7 @@
 
 class UWorld;
 
-namespace ABCatacombsPlaytest
+namespace ABChapterPlaytest
 {
 void Start(UWorld& World);
 }

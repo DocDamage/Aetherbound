@@ -118,7 +118,9 @@ AABOpeningGathering* AABPlayerController::FindOpeningGathering() const
         const bool bAvailable = Gathering->StoryDiscovery.IsNone()
             ? IsCoastalHometown() && !HasCompletedOpening()
             : !HasDiscovered(Gathering->StoryDiscovery) &&
-                (Gathering->RequiredDiscovery.IsNone() || HasDiscovered(Gathering->RequiredDiscovery));
+                (Gathering->RequiredDiscovery.IsNone() || HasDiscovered(Gathering->RequiredDiscovery)) &&
+                !Gathering->AdditionalRequiredDiscoveries.ContainsByPredicate(
+                    [this](FName Id) { return !HasDiscovered(Id); });
         if (bAvailable && !Gathering->GetPrompt().IsEmpty())
         {
             return Gathering;
@@ -203,7 +205,31 @@ void AABPlayerController::UpdateRandomEncounters()
         return;
     }
     RemainingEncounterDistance -= Step;
-    if (RemainingEncounterDistance <= 0.0 && PartyBattle->StartEncounter(Zone))
+    if (RemainingEncounterDistance > 0.0)
+    {
+        return;
+    }
+
+    AABPartyBattleEncounter* Opponent = Zone;
+    if (!Zone->RandomGroup.IsNone())
+    {
+        TArray<AActor*> Overlaps;
+        Explorer->GetOverlappingActors(Overlaps, AABPartyBattleEncounter::StaticClass());
+        TArray<AABPartyBattleEncounter*> Profiles;
+        for (AActor* Actor : Overlaps)
+        {
+            AABPartyBattleEncounter* Profile = CastChecked<AABPartyBattleEncounter>(Actor);
+            if (Profile->bRandomEncounter && Profile->RandomGroup == Zone->RandomGroup && !Profile->IsCleared())
+            {
+                Profiles.Add(Profile);
+            }
+        }
+        if (!Profiles.IsEmpty())
+        {
+            Opponent = Profiles[FMath::RandHelper(Profiles.Num())];
+        }
+    }
+    if (PartyBattle->StartEncounter(Opponent))
     {
         RemainingEncounterDistance = RollDistance(*Zone);
         SetPartyMenuMovementLock(true);
@@ -212,6 +238,11 @@ void AABPlayerController::UpdateRandomEncounters()
 
 FText AABPlayerController::DescribePartyEncounter(const AABPartyBattleEncounter& Encounter) const
 {
+    if (!Encounter.RequiredDiscovery.IsNone() && !HasDiscovered(Encounter.RequiredDiscovery))
+    {
+        return Encounter.LockedMessage.IsEmpty()
+            ? LOCTEXT("EncounterLocked", "Investigate the area before approaching.") : Encounter.LockedMessage;
+    }
     if (Encounter.EncounterId == AABCatacombsWard::EncounterId)
     {
         return GetCatacombsProgress() == EABCatacombsProgress::Investigating
@@ -448,7 +479,7 @@ bool AABPlayerController::HandlePartyInteraction()
                 RefreshDiscoveryPresentations();
                 SetWaystationNotice(bGrantGear
                     ? FText::Format(LOCTEXT("StoryReward", "Received {0} and {1} gold."), Reward->Name, GoldAward)
-                    : LOCTEXT("StoryRecorded", "Ironreach objective updated in the journal."));
+                    : LOCTEXT("StoryRecorded", "Objective updated in the journal."));
             }
         }
         return true;
@@ -460,7 +491,8 @@ bool AABPlayerController::HandlePartyInteraction()
     }
     if (AABPartyBattleEncounter* Encounter = FindPartyEncounter())
     {
-        if ((Encounter->EncounterId != AABCatacombsWard::EncounterId ||
+        if ((Encounter->RequiredDiscovery.IsNone() || HasDiscovered(Encounter->RequiredDiscovery)) &&
+            (Encounter->EncounterId != AABCatacombsWard::EncounterId ||
             GetCatacombsProgress() == EABCatacombsProgress::Investigating) && PartyBattle->StartEncounter(Encounter))
         {
             SetPartyMenuMovementLock(true);

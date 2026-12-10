@@ -188,3 +188,11 @@ Run `Scripts/Run-EditorPython.ps1 -Script Tests/eldervale_environment_pie.py -Re
 Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. It includes the commissioned Eldervale maps and Brassport Landing when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.
+
+## Two Lights at High Tide
+
+Speak to Sera at Netmakers' Square in Driftmarket. Use **R** at the nearby pilots' rest or check in with **E**. The ambushes start on foot in the marsh and cove. At Breakwater, read the Beacon Observatory log and compare it with Sera's chart. Guard when the Warden announces Harbor Surge, then strike during its recovery. Claim passage from the pilot and use the quay to board. The return packet and the survey camp checkpoint both remain available in Nerathis.
+
+Run `Scripts/commission_tidebreak_chapter.py` after the original Tidebreak maps and local marketplace dependencies are installed. It places the chapter actors and creates the Nerathis landing, then validates the approach, named arrivals and return route on Recast.
+
+Use `Tests/tidebreak_chapter_pie.py` in Unreal Editor with `-ABTidebreakTest=Run` and an isolated `-UserDir`. In a Win64 Development package, launch Driftmarket with the same flag. Rerun from Elderboom with `-ABTidebreakTest=Reload` and the same user directory to verify normal checkpoint resume and both ferry transfers. Optional `-ABTidebreakCapture` writes battle and field screenshots under the test instance's Saved directory.

@@ -168,7 +168,8 @@ int32 UABPartyBattleComponent::GetVisiblePartyCount() const
 void UABPartyBattleComponent::StartRound()
 {
     Phase = EABPartyBattlePhase::PartyTurn;
-    EnemyFocus = Round % 2 != 0 ? FindEnemyFocus() : INDEX_NONE;
+    const bool bFocused = EncounterProfile().bUseSurgeCycle ? Round % 3 == 1 : Round % 2 != 0;
+    EnemyFocus = bFocused ? FindEnemyFocus() : INDEX_NONE;
     ActingMember = INDEX_NONE;
     AdvanceMember();
 }
@@ -263,7 +264,7 @@ void UABPartyBattleComponent::QueuePartyStrike(int32 Warrior)
 
 void UABPartyBattleComponent::ApplyPartyStrike(int32 Warrior)
 {
-    const int32 Damage = FMath::Min(EnemyHealth, MemberPower[Warrior]);
+    const int32 Damage = FMath::Min(EnemyHealth, GetStrikePower(Warrior));
     EnemyHealth -= Damage;
     BattleMessage = FText::Format(LOCTEXT("StrikeMessage", "{0} strikes for {1} damage."),
         ABPartyBattle::Warriors()[Warrior].Name, Damage);
@@ -318,6 +319,12 @@ bool UABPartyBattleComponent::CanMend() const
 
 void UABPartyBattleComponent::ResolveEnemyTurn()
 {
+    if (IsRecoveryRound())
+    {
+        BattleMessage = FText::Format(LOCTEXT("SurgeRecovery", "{0} regains its footing."), EnemyName);
+        FinishEnemyTurn();
+        return;
+    }
     NextEnemyTarget = 0;
     Phase = EABPartyBattlePhase::ExecutingAttack;
     ContinueEnemyStrikes();
@@ -349,7 +356,8 @@ void UABPartyBattleComponent::ContinueEnemyStrikes()
 void UABPartyBattleComponent::ApplyEnemyStrike(int32 Target)
 {
     const bool bSweep = EnemyFocus == INDEX_NONE;
-    int32 Damage = FMath::Max(1, EnemyPower - (bSweep ? 3 : 0) - MemberArmor[Target]);
+    const int32 AttackPower = IsSurgeRound() ? EnemyPower + 6 : EnemyPower - (bSweep ? 3 : 0);
+    int32 Damage = FMath::Max(1, AttackPower - MemberArmor[Target]);
     if (Guarding[Target])
     {
         Damage = FMath::Max(1, Damage / 2);
@@ -422,8 +430,33 @@ void UABPartyBattleComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
+bool UABPartyBattleComponent::IsSurgeRound() const
+{
+    return EncounterProfile().bUseSurgeCycle && Round % 3 == 2;
+}
+
+bool UABPartyBattleComponent::IsRecoveryRound() const
+{
+    return EncounterProfile().bUseSurgeCycle && Round % 3 == 0;
+}
+
+int32 UABPartyBattleComponent::GetStrikePower(int32 Warrior) const
+{
+    const int32 Power = MemberPower[Warrior];
+    return IsRecoveryRound() ? Power + Power / 2 : Power;
+}
+
 FText UABPartyBattleComponent::DescribeIntent() const
 {
+    if (IsRecoveryRound())
+    {
+        return LOCTEXT("RecoveryIntent", "Recovering. Strikes deal 50% more damage.");
+    }
+    if (IsSurgeRound())
+    {
+        return FText::Format(LOCTEXT("SurgeIntent", "{0} hits everyone. Guard now."),
+            EncounterProfile().PartyAttackName);
+    }
     if (EnemyFocus != INDEX_NONE)
     {
         return FText::Format(LOCTEXT("FocusedAttackIntent", "{0} targets {1}. Guard to reduce the hit."),
@@ -438,7 +471,7 @@ FText UABPartyBattleComponent::DescribeCommand() const
     {
         case EABPartyBattleCommand::Strike:
             return FText::Format(LOCTEXT("StrikeHelp", "Deal up to {0} damage to {1}."),
-                ABPartyBattle::Warriors()[ActingMember].Power, EnemyName);
+                GetStrikePower(ActingMember), EnemyName);
         case EABPartyBattleCommand::Guard:
             return LOCTEXT("GuardHelp", "Take half damage from the enemy's next move.");
         case EABPartyBattleCommand::Mend:

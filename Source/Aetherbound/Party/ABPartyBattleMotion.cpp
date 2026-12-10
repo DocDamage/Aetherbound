@@ -153,6 +153,7 @@ bool AABPartyBattleEncounter::BeginContactAttack(int32 Attacker, int32 Target, U
             ContactWeapon->SetupAttachment(GetRootComponent());
             ContactWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             ContactWeapon->SetCanEverAffectNavigation(false);
+            ContactWeapon->bDisallowNanite = true;
             ContactWeapon->SetVisibility(false);
             ContactWeapon->RegisterComponent();
         }

@@ -1,4 +1,4 @@
-param([string]$EngineRoot)
+param([string]$EngineRoot, [string]$ArchiveDirectory)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 if (!$EngineRoot) {
@@ -43,6 +43,7 @@ $regionalMaps = 'Eldervale/CoastalHometown/L_CoastalHometown',
     'Tidebreak/SaltwindApproach/L_SaltwindApproach', 'Tidebreak/Driftmarket/L_Driftmarket',
     'Tidebreak/TideglassMarsh/L_TideglassMarsh', 'Tidebreak/WreckwaterCove/L_WreckwaterCove',
     'Tidebreak/BreakwaterCitadel/L_BreakwaterCitadel',
+    'Nerathis/WreckLanding/L_WreckLanding',
     'Overworld/L_EldervaleOverworld'
 foreach ($region in $regionalMaps) {
     $localMap = "Aetherbound/World/$region"
@@ -52,8 +53,9 @@ foreach ($region in $regionalMaps) {
 }
 $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
 $ddc = Join-Path $project 'DerivedDataCache'
+if (!$ArchiveDirectory) { $ArchiveDirectory = "$project/Artifacts/Elderboom-Development" }
 & $uat BuildCookRun "-project=$project/Aetherbound.uproject" -noP4 -unattended -platform=Win64 `
     -clientconfig=Development -build -cook -stage -pak -iostore -package -archive `
-    "-map=$($maps -join '+')" "-archivedirectory=$project/Artifacts/Elderboom-Development" -ddc=InstalledNoZenLocalFallback `
+    "-map=$($maps -join '+')" "-archivedirectory=$ArchiveDirectory" -ddc=InstalledNoZenLocalFallback `
     "-additionalcookeroptions=-DisablePlugins=FabLauncher -LocalDataCachePath=`"$ddc`""
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

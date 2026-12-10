@@ -379,7 +379,7 @@ void AABExplorationHUD::DrawJournal(const AABPlayerController& Player)
     DrawText(Progress.ToString(), Accent, TextX, Top + 55.0f * Scale, CaptionFont, 1.12f * Scale);
     DrawText(Page->Title.ToString(), Ink, TextX, Top + 86.0f * Scale, BodyFont, 1.16f * Scale);
     const FText Location = Player.IsCourierJournalPage() || Player.IsCatacombsJournalPage() ||
-        Player.IsIronreachJournalPage() ? Page->Location :
+        (Player.IsIronreachJournalPage() || Player.IsTidebreakJournalPage()) ? Page->Location :
         FText::Format(LOCTEXT("JournalLocation", "{0}   |   {1}"), Page->Location, PageStatus);
     DrawText(Location.ToString(),
         Muted, TextX, Top + 114.0f * Scale, CaptionFont, 1.11f * Scale);

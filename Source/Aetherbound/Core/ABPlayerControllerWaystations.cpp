@@ -22,6 +22,12 @@ const TCHAR* EldervalePath = TEXT("/Game/Aetherbound/World/Eldervale/");
 const TCHAR* ElderboomPackage = TEXT("/Game/Aetherbound/World/Eldervale/Elderboom/L_Elderboom");
 const TCHAR* WaystationTagPrefix = TEXT("Waystation.");
 
+bool SupportsCheckpoints(const FString& Map)
+{
+    return Map.StartsWith(EldervalePath) || Map.StartsWith(TEXT("/Game/Aetherbound/World/Tidebreak/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Nerathis/"));
+}
+
 EABCourierProgress AdvanceCourier(EABCourierProgress Progress, FName Station)
 {
     if (Progress == EABCourierProgress::Unstarted && Station == TEXT("elderboom"))
@@ -63,7 +69,7 @@ void AABPlayerController::RestoreExplorationTimeAndCheckpoint()
         !bCanResumeHere ||
         UGameplayStatics::HasOption(Mode->OptionsString, TEXT("Arrival")) ||
         FParse::Param(FCommandLine::Get(), TEXT("ABStayAtStart")) ||
-        !Map.StartsWith(EldervalePath) || !Arrival.StartsWith(WaystationTagPrefix) ||
+        !SupportsCheckpoints(Map) || !Arrival.StartsWith(WaystationTagPrefix) ||
         !FPackageName::DoesPackageExist(Map))
     {
         return;
@@ -143,7 +149,7 @@ void AABPlayerController::UseWaystation(const AABWaystation& Station, bool bRest
     {
         NumStarts += Start->PlayerStartTag == Station.ArrivalTag ? 1 : 0;
     }
-    if (!Map.StartsWith(EldervalePath) || !Station.ArrivalTag.ToString().StartsWith(WaystationTagPrefix) ||
+    if (!SupportsCheckpoints(Map) || !Station.ArrivalTag.ToString().StartsWith(WaystationTagPrefix) ||
         NumStarts != 1)
     {
         SetWaystationNotice(LOCTEXT("Unavailable", "This waystation is unavailable."));

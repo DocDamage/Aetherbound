@@ -13,6 +13,7 @@
 #define LOCTEXT_NAMESPACE "ABExplorationJournal"
 
 const FName AABPlayerController::IronreachPageId(TEXT("quest.ironreach.last-train"));
+const FName AABPlayerController::TidebreakPageId(TEXT("quest.tidebreak.two-lights"));
 
 namespace
 {
@@ -92,6 +93,7 @@ bool AABPlayerController::IsJournalAvailable() const
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Ashara/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Verdanth/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Tidebreak/")) ||
+            Package.StartsWith(TEXT("/Game/Aetherbound/World/Nerathis/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Overworld/"));
     }
     return false;
@@ -170,6 +172,10 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     {
         return GetIronreachPage();
     }
+    if (Selection == TidebreakPageId)
+    {
+        return GetTidebreakPage();
+    }
     if (BuildingSave)
     {
         if (const FABDiscoveryEntry* Discovered = BuildingSave->Discoveries.Find(Selection))
@@ -183,6 +189,29 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
         return Entry.Id == Selection;
     });
     return Clue ? &Clue->Page : nullptr;
+}
+
+const FABDiscoveryEntry* AABPlayerController::GetTidebreakPage() const
+{
+    static const FText Title = LOCTEXT("TidebreakQuest", "Two Lights at High Tide");
+    static const FABDiscoveryEntry Complete{Title, LOCTEXT("TidebreakComplete", "Nerathis   |   Complete"),
+        LOCTEXT("TidebreakCompleteDetails", "The second light came from behind the sealed gate. The return packet waits at the wreck dock.")};
+    static const FABDiscoveryEntry Cross{Title, LOCTEXT("TidebreakCross", "Pilots' Quay and Nerathis"),
+        LOCTEXT("TidebreakCrossDetails", "Board the pilot's packet and follow the wreck shore to the submerged gate.")};
+    static const FABDiscoveryEntry Claim{Title, LOCTEXT("TidebreakClaim", "Pilots' Quay"),
+        LOCTEXT("TidebreakClaimDetails", "The Warden has fallen. Claim passage from the pilot beyond the bastion.")};
+    static const FABDiscoveryEntry Warden{Title, LOCTEXT("TidebreakWarden", "Warden's Bastion"),
+        LOCTEXT("TidebreakWardenDetails", "The chart points below Nerathis. Defeat the Warden to release the boats at the pilots' quay.")};
+    static const FABDiscoveryEntry Beacon{Title, LOCTEXT("TidebreakBeacon", "Beacon Observatory"),
+        LOCTEXT("TidebreakBeaconDetails", "Cross Tideglass Marsh and Wreckwater Cove. Read the Beacon Observatory log and compare it with Sera's bearings.")};
+    static const FABDiscoveryEntry Sera{Title, LOCTEXT("TidebreakSera", "Netmakers' Square, Driftmarket"),
+        LOCTEXT("TidebreakSeraDetails", "You found the beacon keeper's bearings. Ask Tidekeeper Sera in Driftmarket for the chart that records the same signals.")};
+    if (HasDiscovered(TEXT("nerathis.wreck-landing.submerged-gate"))) { return &Complete; }
+    if (HasDiscovered(TEXT("tidebreak.breakwater-citadel.passage"))) { return &Cross; }
+    if (HasClearedPartyEncounter(TEXT("tidebreak.breakwater-citadel.breakwater-warden"))) { return &Claim; }
+    if (HasDiscovered(TEXT("tidebreak.breakwater-citadel.matched-signals"))) { return &Warden; }
+    if (HasDiscovered(TEXT("tidebreak.driftmarket.tidekeeper"))) { return &Beacon; }
+    return HasDiscovered(TEXT("tidebreak.breakwater-citadel.signal")) ? &Sera : nullptr;
 }
 
 const FABDiscoveryEntry* AABPlayerController::GetIronreachPage() const
@@ -286,12 +315,21 @@ void AABPlayerController::OpenJournal(FName Selection)
     {
         JournalPages.Add(CatacombsPageId);
     }
+    const bool bSelectMainQuest = Selection.IsNone();
     if (GetIronreachPage())
     {
         JournalPages.Add(IronreachPageId);
         if (Selection.IsNone())
         {
             Selection = IronreachPageId;
+        }
+    }
+    if (GetTidebreakPage())
+    {
+        JournalPages.Add(TidebreakPageId);
+        if (bSelectMainQuest)
+        {
+            Selection = TidebreakPageId;
         }
     }
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));

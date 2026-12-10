@@ -24,6 +24,7 @@
 | Ashara | Authored walkways and settlements with Canyon Desert Biome terrain props, Kingdom Capital and Crownfall masonry, and Townsmith furnishings |
 | Verdanth | Authored route, lifted walkways and water sites using Jungle Ruins Kit, woodland meshes, and station and dock materials |
 | Tidebreak | Authored terraces, bridges and approaches using Hivemind Medieval Docks, Docks VOL2 Powell, Townsmith and station materials |
+| Tidebreak chapter and Nerathis Wreck Landing | The local townfolk, Road Troll, Cogpilgrim and Forge Guardian rigs, existing shop meshes, Docks VOL2 Powell boats, Underwater Shipwreck hull and coral meshes, and Atlantis Ruins masonry at their original mount paths |
 | Regional trailheads | The Hearthvale beam in `/Game/Hearthvale/Meshes/Planks` and a soft reference to the destination level |
 | Eldervale waystations and coach signs | Engine cube meshes with Crownfall stone and trim materials, native waystation actors and named Player Starts |
 | The Silent Watch quest | Crownfall's posed knight and arch, and Hearthvale furnishings |
@@ -48,7 +49,7 @@ The local Melee Trace, Advanced Inventory System AAA, Cometforge NPC, and Advanc
 | Location | Planned packs |
 | --- | --- |
 | Frostheim | Dragon Cave |
-| Tidebreak and Nerathis offshore | Underwater Shipwreck and Atlantis Ruins |
+| Nerathis inner ruins | Underwater Shipwreck and Atlantis Ruins |
 | Skyreach | City of Height and God City |
 | Solkaris | Alien Biomass |
 | Kenzora | Feudal Japan |
