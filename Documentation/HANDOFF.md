@@ -62,6 +62,12 @@ After commissioning Crownfall, run `Scripts/Run-EditorPython.ps1 -Script Scripts
 
 Run `Scripts/Run-EditorPython.ps1 -Script Tests/forgotten_catacombs_pie.py -Render` to verify the round trip, the grounded descent, both ladder directions and the original exit to Eldervale. The report and captures go to `Saved/FabImport`.
 
+### The Silent Watch
+
+After commissioning Highcrest Keep and the discovery trail, run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_catacombs_quest.py`. Read the request at the Royal Archive, then go to Keepers' Rest through Crownfall. Press **E** or the **west face button** at the Ward Seal to wake the Hollow Sentinel. Use **Shift / RB** to dodge the amber pulse and **F / east face button** to strike during the blue opening. After a defeat, **E / west** retries from the lower hall. Victory opens the Ward Stair back to Crownfall. Return to the archivist's request to complete the quest.
+
+For PIE, launch the editor with `-ExecutePythonScript=<absolute path to Tests/catacombs_quest_pie.py>` and `-ABCatacombsTest=Run`. For packaged Development testing, launch the game with the Highcrest Keep package path and the same test flag. Use a fresh `-UserDir` for each run. Both use the dedicated `AetherboundCatacombsAutomation` save slot. Rerun with the same user directory and `-ABCatacombsTest=Reload`, using the Catacombs package path for the packaged game. Use `-ABCatacombsCapture` in a rendered run to save the pulse and completed journal screenshots.
+
 ## Exploring Highcrest and its branches
 
 Restore the owned Fantasy Kingdom Capital Kit at `Content/Kingdom_Capital` and the owned Steampunk Zeppelin Station pack at `Content/Steampunk_Zepline_Station`. With Faymere, Crownfall and the overworld commissioned, run `Scripts/commission_highcrest.py` through `Scripts/Run-EditorPython.ps1`. Then commission `Scripts/commission_highcrest_castle.py` and `Scripts/commission_zeppelin_station.py`. Rerun the capital commission to add the exits to the castle and station after their maps exist.

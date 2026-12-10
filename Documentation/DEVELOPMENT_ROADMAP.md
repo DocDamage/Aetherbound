@@ -15,3 +15,8 @@
 13. Let players rest at a waystation until the next dawn.
 14. Give the player a first delivery quest from Elderboom through Faymere to Highcrest.
 15. Open the reciprocal Elderboom–Highcrest coach route as the delivery reward.
+16. Add The Silent Watch quest from the Royal Archive to the Keepers' Rest.
+17. Prototype the first Catacombs encounter with a readable pulse, dodge and counterattack.
+18. Add defeat and a safe retry in the lower hall without losing exploration progress.
+19. Open the Ward Stair on victory and close the quest at the Royal Archive.
+20. Verify the full quest and saved clear in PIE and the Windows Development package.

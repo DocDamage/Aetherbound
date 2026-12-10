@@ -1,6 +1,7 @@
 #include "ABExplorationMode.h"
 #include "ABExplorationHUD.h"
 #include "ABPlayerController.h"
+#include "../Combat/ABCatacombsPlaytest.h"
 #include "../Movement/ABExplorer.h"
 #include "../World/ABEnvironmentController.h"
 #include "../World/ABWeatherBenchmark.h"
@@ -26,6 +27,7 @@ void AABExplorationMode::BeginPlay()
         GetWorld()->SpawnActor<AABEnvironmentController>();
     }
     ABWeatherBenchmark::Start(*GetWorld());
+    ABCatacombsPlaytest::Start(*GetWorld());
 }
 
 AActor* AABExplorationMode::ChoosePlayerStart_Implementation(AController* Player)

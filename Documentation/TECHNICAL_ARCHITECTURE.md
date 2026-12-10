@@ -16,4 +16,6 @@ The trailhead actor stores a soft map reference and the destination's Player Sta
 
 The game-instance clock restores once per session and drives each map's environmental profile. Waystations save a map path and named Player Start instead of raw pawn coordinates. The normal Elderboom startup opens the saved arrival when one is available. A waystation check-in updates the checkpoint and any courier handoff in the existing exploration save.
 
+The Hollow Sentinel runs a local encounter state machine for charge, pulse, recovery, defeat and victory. Its health resets with the Catacombs world. The exploration save records accepting and completing The Silent Watch and opening the Ward Stair. Retry reloads the same map at a named lower-hall start. A Development scenario drives the normal input bindings and travel in both PIE and packaged builds.
+
 Elderboom's persistent map mounts the rest of the source terrain as an exterior sublevel. Building doors have stable IDs and validated exterior return points. The player controller streams the selected furnished room, places the pawn at its exit marker, and unloads the room after returning outside. A local SaveGame keys visits and lamp states by the exterior building ID, including when two buildings share a room template. PIE uses a dedicated save slot.

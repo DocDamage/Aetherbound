@@ -8,4 +8,6 @@ The Wayfarer's Journal starts with clues to four landmarks along the Eldervale r
 
 Waystations let travelers check in, set a return point and rest until dawn. The River Dispatch introduces the first quest as a delivery. Elderboom's wardens issue it, Faymere's ferrymaster stamps it and Highcrest receives it. The journal records the next stop. Delivery opens the direct coach route between Elderboom and Highcrest.
 
-Combat, character progression, inventory and equipment remain future systems. Evaluate owned RPG systems before designing equivalents.
+The Silent Watch begins with the archivist's request in Highcrest Keep. In the Catacombs, the Hollow Sentinel charges an amber pulse. Dodge or retreat from the circle, then strike when its ward turns blue. Defeat gives a retry from the lower hall. Victory opens the Ward Stair and gives the player a reason to report back to the Royal Archive.
+
+Character progression, inventory, equipment and party combat remain future systems.

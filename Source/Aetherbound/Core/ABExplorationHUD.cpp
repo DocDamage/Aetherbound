@@ -1,6 +1,7 @@
 #include "ABExplorationHUD.h"
 
 #include "ABPlayerController.h"
+#include "../Combat/ABCatacombsWard.h"
 #include "../Movement/ABExplorer.h"
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABDiscoveryMarker.h"
@@ -27,6 +28,7 @@ void AABExplorationHUD::DrawHUD()
         DrawJournal(*Player);
         return;
     }
+    const AABCatacombsWard* ActiveWard = Player->GetActiveCatacombsWard();
     if (Player->IsJournalAvailable())
     {
         const FLinearColor Ink(0.95f, 0.91f, 0.79f);
@@ -47,7 +49,9 @@ void AABExplorationHUD::DrawHUD()
         {
             const int32 Minutes = FMath::FloorToInt32(Clock->GetHour() * 60.0);
             const FText Time = FText::FromString(FString::Printf(TEXT("%02d:%02d"), Minutes / 60, Minutes % 60));
-            DrawCaption(FText::Format(LOCTEXT("ClockAndJournal", "Day {0}  {1}    |    J / View   Journal"),
+            const FText ClockLabel = ActiveWard ? LOCTEXT("Clock", "Day {0}  {1}")
+                : LOCTEXT("ClockAndJournal", "Day {0}  {1}    |    J / View   Journal");
+            DrawCaption(FText::Format(ClockLabel,
                 Clock->GetDay() + 1, Time), 27.0f);
         }
         DrawCaption(Player->GetWaystationNotice(), 50.0f);
@@ -55,12 +59,19 @@ void AABExplorationHUD::DrawHUD()
     const AABBuildingDoor* Door = Player->FindBuildingDoor();
     const AABRoomLamp* Lamp = !Door ? Player->FindInteriorLamp() : nullptr;
     const AABExplorer* Explorer = Cast<AABExplorer>(Player->GetPawn());
+    if (ActiveWard)
+    {
+        DrawWardCombat(*ActiveWard, Explorer);
+        return;
+    }
     const FText Traversal = Explorer && !Door && !Lamp ? Explorer->GetTraversalPrompt() : FText::GetEmpty();
     const bool bCanInteract = !Door && !Lamp && Traversal.IsEmpty();
-    const AABDiscoveryMarker* Discovery = bCanInteract ? Player->FindDiscovery() : nullptr;
+    const AABCatacombsArchive* Archive = bCanInteract ? Player->FindCatacombsArchive() : nullptr;
+    const AABCatacombsWard* Ward = bCanInteract && !Archive ? Player->FindCatacombsWard() : nullptr;
+    const AABDiscoveryMarker* Discovery = bCanInteract && !Archive && !Ward ? Player->FindDiscovery() : nullptr;
     const AABWaystation* Station = bCanInteract && !Discovery ? Player->FindWaystation() : nullptr;
-    const AABTravelExit* Exit = bCanInteract && !Discovery && !Station ? Player->FindTravelExit() : nullptr;
-    if (!Door && !Lamp && Traversal.IsEmpty() && !Discovery && !Station && !Exit)
+    const AABTravelExit* Exit = bCanInteract && !Archive && !Ward && !Discovery && !Station ? Player->FindTravelExit() : nullptr;
+    if (!Door && !Lamp && Traversal.IsEmpty() && !Archive && !Ward && !Discovery && !Station && !Exit)
     {
         return;
     }
@@ -81,6 +92,27 @@ void AABExplorationHUD::DrawHUD()
     {
         Message = Traversal;
     }
+    else if (Archive)
+    {
+        switch (Player->GetCatacombsProgress())
+        {
+            case EABCatacombsProgress::NotStarted:
+                Message = LOCTEXT("AcceptWatch", "E / West   Read the archivist's request");
+                break;
+            case EABCatacombsProgress::WardDispelled:
+                Message = LOCTEXT("ReportWatch", "E / West   Report to the Royal Archive");
+                break;
+            default:
+                Message = LOCTEXT("ReadWatch", "E / West   Read The Silent Watch");
+                break;
+        }
+    }
+    else if (Ward)
+    {
+        Message = Player->GetCatacombsProgress() == EABCatacombsProgress::Investigating
+            ? LOCTEXT("WakeWard", "E / West   Touch the Ward Seal")
+            : LOCTEXT("WardLocked", "The Ward Seal awaits a request from the Royal Archive.");
+    }
     else if (Discovery)
     {
         Message = FText::Format(LOCTEXT("ReadDiscovery", "E / West button   Examine {0}"), Discovery->Entry.Title);
@@ -92,12 +124,18 @@ void AABExplorationHUD::DrawHUD()
     }
     else if (!Player->CanUseTravelExit(*Exit))
     {
-        Message = LOCTEXT("CoachClosed", "Coach route closed until the River Dispatch is delivered.");
+        Message = Exit->bRequiresCatacombsClear ? LOCTEXT("WardStairClosed", "The Hollow Sentinel seals the Ward Stair.")
+                                               : LOCTEXT("CoachClosed", "Coach route closed until the River Dispatch is delivered.");
     }
     else
     {
         Message = FText::Format(LOCTEXT("Travel", "E / West button   Travel to {0}"), Exit->DestinationName);
     }
+    DrawInteraction(Message);
+}
+
+void AABExplorationHUD::DrawInteraction(const FText& Message)
+{
     const FString Text = Message.ToString();
     UFont* Font = GEngine->GetMediumFont();
     float Width, Height;
@@ -107,6 +145,25 @@ void AABExplorationHUD::DrawHUD()
     DrawRect(FLinearColor(0.035f, 0.025f, 0.018f, 0.94f), Left - 14.0f, Top - 7.0f,
         Width + 28.0f, Height + 14.0f);
     DrawText(Text, FLinearColor(0.98f, 0.92f, 0.81f), Left, Top, Font);
+}
+
+void AABExplorationHUD::DrawWardCombat(const AABCatacombsWard& Ward, const AABExplorer* Explorer)
+{
+    const float Left = (Canvas->ClipX - 314.0f) * 0.5f;
+    DrawRect(FLinearColor(0.018f, 0.024f, 0.025f, 0.92f), Left, 25.0f, 314.0f, 54.0f);
+    UFont* Font = GEngine->GetSmallFont();
+    const FLinearColor Ink(0.99f, 0.94f, 0.84f);
+    DrawText(LOCTEXT("PlayerWardHealth", "Explorer").ToString(), Ink, Left + 14.0f, 34.0f, Font);
+    DrawText(LOCTEXT("SentinelHealth", "Hollow Sentinel").ToString(), Ink, Left + 164.0f, 34.0f, Font);
+    for (int32 Index = 0; Index < AABCatacombsWard::MaxHealth; ++Index)
+    {
+        const FLinearColor Empty(0.16f, 0.18f, 0.18f);
+        DrawRect(Index < Ward.GetPlayerHealth() ? FLinearColor(0.68f, 0.86f, 0.68f) : Empty,
+            Left + 14.0f + 42.0f * Index, 57.0f, 35.0f, 8.0f);
+        DrawRect(Index < Ward.GetWardHealth() ? FLinearColor(1.0f, 0.61f, 0.32f) : Empty,
+            Left + 164.0f + 42.0f * Index, 57.0f, 35.0f, 8.0f);
+    }
+    DrawInteraction(Ward.GetPrompt(Explorer));
 }
 
 void AABExplorationHUD::DrawJournal(const AABPlayerController& Player)
@@ -150,7 +207,7 @@ void AABExplorationHUD::DrawJournal(const AABPlayerController& Player)
         TextX, Top + 19.0f * Scale, BodyFont, 1.30f * Scale);
     DrawText(Progress.ToString(), Accent, TextX, Top + 55.0f * Scale, CaptionFont, 1.12f * Scale);
     DrawText(Page->Title.ToString(), Ink, TextX, Top + 86.0f * Scale, BodyFont, 1.16f * Scale);
-    const FText Location = Player.IsCourierJournalPage() ? Page->Location :
+    const FText Location = Player.IsCourierJournalPage() || Player.IsCatacombsJournalPage() ? Page->Location :
         FText::Format(LOCTEXT("JournalLocation", "{0}   |   {1}"), Page->Location, PageStatus);
     DrawText(Location.ToString(),
         Muted, TextX, Top + 114.0f * Scale, CaptionFont, 1.11f * Scale);

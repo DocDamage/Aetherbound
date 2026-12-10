@@ -108,3 +108,11 @@
 - PIE walked the whole quest, tested both rest controls and verified the coach lock before delivery. The five departures reached their named starts with zero horizontal offset. Rendered PIE restarted at Terrace Waystation with the saved day, afternoon hour, mist forecast and completed dispatch.
 - Rebuilt Win64 Development and verified fresh startup in Elderboom, saved startup at the Terrace Waystation and the explicit Elderboom startup override.
 - Reloaded a save from the previous build. All seven discoveries, the inn visit and the unlit lamp were preserved.
+
+## The Silent Watch
+
+- Added an archivist's request in Highcrest Keep and journal objectives for the Hollow Sentinel in the Forgotten Catacombs. The owned jRPG template started its sample battle with a dedicated game instance, mode and controller. The Catacombs encounter uses Aetherbound's exploration controller and save.
+- Commissioned a visible pulse ring, a timed dodge, one counterstrike per recovery, and a grounded retry in the lower hall. Victory opens the Ward Stair into Crownfall's west aisle. Reporting to Highcrest completes the journal entry.
+- Rendered PIE and the Win64 Development package each walked the full route with ten named arrivals. Both confirmed the locked stair, defeat and reset, discovery retention, a successful in-range dodge, the three counterstrikes, and completion at the archive.
+- Restarted PIE and the packaged game from their completed saves and used the unlocked Ward Stair again. The Sentinel stayed defeated and the Garrison Roll stayed recorded.
+- Replayed the original Catacombs traversal, including both directions on the 3.6 m ladder and the return through Crownfall to the overworld.

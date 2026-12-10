@@ -13,6 +13,7 @@
 | `L_ZeppelinCabin` | Authored interior using cabin trim and furnishings from the owned Steampunk Zeppelin Station pack |
 | Regional trailheads | The Hearthvale beam in `/Game/Hearthvale/Meshes/Planks` and a soft reference to the destination level |
 | Eldervale waystations and coach signs | Engine cube meshes with Crownfall stone and trim materials, native waystation actors and named Player Starts |
+| The Silent Watch quest | Crownfall's posed knight and arch, Hearthvale furnishings, and the local generated Ward Pulse material under `/Game/Aetherbound/Local/CatacombsQuest` |
 | `BP_ElderboomGameMode` | `AABExplorationMode` and `BP_ExplorationMannequin` |
 | `BP_ExplorationMannequin` | `AABExplorer`, Manny, its skeleton and materials at `/Game/Characters/UE5_Mannequins`, and `/Game/Characters/UEFN_Mannequin/Meshes/Character_LodSettings` |
 | `M_ElderboomGravel` | Base color and roughness from the owned Gravel Road surface |

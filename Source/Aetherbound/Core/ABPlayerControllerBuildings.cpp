@@ -13,6 +13,8 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "TimerManager.h"
 
 void AABPlayerController::BeginPlay()
@@ -26,11 +28,19 @@ void AABPlayerController::BeginPlay()
             BuildingSave = NewObject<UABBuildingSaveGame>(this);
         }
         RestoreExplorationTimeAndCheckpoint();
+        RestoreCatacombsWard();
     }
 }
 
 FString AABPlayerController::GetBuildingSaveSlot() const
 {
+#if !UE_BUILD_SHIPPING
+    FString PlaytestMode;
+    if (FParse::Value(FCommandLine::Get(), TEXT("ABCatacombsTest="), PlaytestMode))
+    {
+        return TEXT("AetherboundCatacombsAutomation");
+    }
+#endif
     if (GetWorld()->WorldType == EWorldType::PIE)
     {
         const FString TestSlot = FPlatformMisc::GetEnvironmentVariable(TEXT("AB_BUILDING_PIE_SAVE_SLOT"));

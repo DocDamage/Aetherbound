@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "../Combat/ABCatacombsQuest.h"
 #include "ABDiscoveryMarker.h"
 #include "ABWaystation.h"
 #include "GameFramework/SaveGame.h"
@@ -32,4 +33,7 @@ public:
 
     UPROPERTY(SaveGame)
     EABCourierProgress CourierProgress = EABCourierProgress::Unstarted;
+
+    UPROPERTY(SaveGame)
+    EABCatacombsProgress CatacombsProgress = EABCatacombsProgress::NotStarted;
 };

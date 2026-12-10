@@ -1,12 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "../Combat/ABCatacombsQuest.h"
 #include "../World/ABWaystation.h"
 #include "GameFramework/PlayerController.h"
 #include "ABPlayerController.generated.h"
 
 class UPrimitiveComponent;
 class AABBuildingDoor;
+class AABCatacombsWard;
 class AABDiscoveryMarker;
 class ULevelStreamingDynamic;
 class UABBuildingSaveGame;
@@ -51,6 +53,21 @@ public:
 
     bool CanUseTravelExit(const AABTravelExit& Exit) const;
     FText GetWaystationNotice() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
+    EABCatacombsProgress GetCatacombsProgress() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
+    AABCatacombsArchive* FindCatacombsArchive() const;
+
+    UFUNCTION(BlueprintPure, Category="Aetherbound|Catacombs")
+    AABCatacombsWard* FindCatacombsWard() const;
+
+    bool IsCatacombsJournalPage() const { return GetJournalSelection() == CatacombsPageId; }
+    bool IsInCatacombsCombat() const;
+    AABCatacombsWard* GetActiveCatacombsWard() const;
+    bool DispelCatacombsWard();
+    void OnCatacombsDefeat(const AABCatacombsWard& Ward);
 
     void Interact();
     bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }
@@ -110,6 +127,14 @@ private:
     const FABDiscoveryEntry* GetCourierPage() const;
     void SetWaystationNotice(const FText& Text);
     static const FName CourierPageId;
+    static const FName CatacombsPageId;
+    const FABDiscoveryEntry* GetCatacombsPage() const;
+    bool SaveCatacombsProgress(EABCatacombsProgress Progress);
+    void RestoreCatacombsWard();
+    void InteractWithCatacombsArchive();
+    void RetryCatacombsWard();
+    void StrikeCatacombsWard();
+    void DodgeCatacombsWard();
 
     UPROPERTY(Transient)
     TObjectPtr<ULevelStreamingDynamic> Interior;
@@ -118,6 +143,7 @@ private:
     TObjectPtr<UABBuildingSaveGame> BuildingSave;
 
     TWeakObjectPtr<AABBuildingDoor> ExteriorDoor;
+    TWeakObjectPtr<AABCatacombsWard> CatacombsWard;
     FTimerHandle InteriorLoadTimeout;
     TArray<FName> JournalPages;
     FText WaystationNotice;
@@ -125,4 +151,5 @@ private:
     int32 JournalPageIndex = 0;
     bool bExplorationSaveDirty = false;
     bool bJournalOpen = false;
+    bool bCatacombsRetryQueued = false;
 };

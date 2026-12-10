@@ -5,6 +5,8 @@
 #include "ABExplorationHUD.generated.h"
 
 class AABPlayerController;
+class AABCatacombsWard;
+class AABExplorer;
 
 UCLASS()
 class AETHERBOUND_API AABExplorationHUD : public AHUD
@@ -16,4 +18,6 @@ public:
 
 private:
     void DrawJournal(const AABPlayerController& Player);
+    void DrawWardCombat(const AABCatacombsWard& Ward, const AABExplorer* Explorer);
+    void DrawInteraction(const FText& Message);
 };

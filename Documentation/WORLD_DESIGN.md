@@ -10,6 +10,8 @@ Crownfall Cathedral has a signed approach on the east side of the current overwo
 
 The west aisle of Crownfall leads to the Forgotten Catacombs. A sloped processional descends to the Keepers' Rest burial chamber. A service passage loops back to a two-way ladder that links the lower crypt to the vestibule.
 
+The Hollow Sentinel waits at Keepers' Rest. The Ward Seal stands at the chamber entrance. Victory opens a separate Ward Stair off the north passage, which leads directly to Crownfall's west aisle. The lower hall before the seal supplies the retry arrival.
+
 Highcrest's gate market opens onto a marble stair and upper promenade. The promenade connects the castle court, Crownfall's east aisle and the Zeppelin Station boarding gallery. The castle's two ramps form a loop between the court and the raised keep terrace.
 
 The keep terrace leads to the Royal Archive, council chamber and raised dais. The station gallery gives access to the moored zeppelin's passenger cabin and pilot's chart. Both branches return to their named entrances.

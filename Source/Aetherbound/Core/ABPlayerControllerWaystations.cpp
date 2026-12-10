@@ -112,7 +112,8 @@ EABCourierProgress AABPlayerController::GetCourierProgress() const
 
 bool AABPlayerController::CanUseTravelExit(const AABTravelExit& Exit) const
 {
-    return !Exit.bRequiresCourierDelivery || GetCourierProgress() == EABCourierProgress::Delivered;
+    return (!Exit.bRequiresCourierDelivery || GetCourierProgress() == EABCourierProgress::Delivered) &&
+        (!Exit.bRequiresCatacombsClear || GetCatacombsProgress() >= EABCatacombsProgress::WardDispelled);
 }
 
 void AABPlayerController::RestAtWaystation()

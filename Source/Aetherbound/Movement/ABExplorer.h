@@ -29,6 +29,8 @@ public:
     FText GetTraversalPrompt() const;
 
     bool InteractWithTraversal();
+    bool IsWardDodging() const;
+    void TryWardDodge();
 
     void MoveFromView(const FVector2D& Axis);
     void ReleaseMove();
@@ -70,4 +72,6 @@ private:
     FVector MantlePeak = FVector::ZeroVector;
     FVector MantleTarget = FVector::ZeroVector;
     bool bMantling = false;
+    double WardDodgeEndsAt = 0.0;
+    double WardDodgeReadyAt = 0.0;
 };

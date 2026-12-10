@@ -32,4 +32,7 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
     bool bRequiresCourierDelivery = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Travel")
+    bool bRequiresCatacombsClear = false;
 };

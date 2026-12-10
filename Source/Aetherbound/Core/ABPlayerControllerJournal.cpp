@@ -46,18 +46,22 @@ void AABPlayerController::SetupInputComponent()
         return;
     }
 
-    auto BindJournalKey = [this](const FKey& Key, void (AABPlayerController::*Handler)())
+    auto BindKey = [this](const FKey& Key, void (AABPlayerController::*Handler)())
     {
         InputComponent->BindKey(Key, IE_Pressed, this, Handler).bConsumeInput = false;
     };
-    BindJournalKey(EKeys::J, &AABPlayerController::ToggleJournal);
-    BindJournalKey(EKeys::Gamepad_Special_Left, &AABPlayerController::ToggleJournal);
-    BindJournalKey(EKeys::PageUp, &AABPlayerController::PreviousJournalPage);
-    BindJournalKey(EKeys::PageDown, &AABPlayerController::NextJournalPage);
-    BindJournalKey(EKeys::Gamepad_LeftShoulder, &AABPlayerController::PreviousJournalPage);
-    BindJournalKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::NextJournalPage);
-    BindJournalKey(EKeys::R, &AABPlayerController::RestAtWaystation);
-    BindJournalKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::RestAtWaystation);
+    BindKey(EKeys::J, &AABPlayerController::ToggleJournal);
+    BindKey(EKeys::Gamepad_Special_Left, &AABPlayerController::ToggleJournal);
+    BindKey(EKeys::PageUp, &AABPlayerController::PreviousJournalPage);
+    BindKey(EKeys::PageDown, &AABPlayerController::NextJournalPage);
+    BindKey(EKeys::Gamepad_LeftShoulder, &AABPlayerController::PreviousJournalPage);
+    BindKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::NextJournalPage);
+    BindKey(EKeys::R, &AABPlayerController::RestAtWaystation);
+    BindKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::RestAtWaystation);
+    BindKey(EKeys::F, &AABPlayerController::StrikeCatacombsWard);
+    BindKey(EKeys::Gamepad_FaceButton_Right, &AABPlayerController::StrikeCatacombsWard);
+    BindKey(EKeys::LeftShift, &AABPlayerController::DodgeCatacombsWard);
+    BindKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::DodgeCatacombsWard);
 }
 
 bool AABPlayerController::IsJournalAvailable() const
@@ -135,6 +139,10 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     {
         return GetCourierPage();
     }
+    if (Selection == CatacombsPageId)
+    {
+        return GetCatacombsPage();
+    }
     if (BuildingSave)
     {
         if (const FABDiscoveryEntry* Discovered = BuildingSave->Discoveries.Find(Selection))
@@ -167,7 +175,7 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
 
 void AABPlayerController::OpenJournal(FName Selection)
 {
-    if (!IsLocalController() || bJournalOpen || !IsJournalAvailable())
+    if (!IsLocalController() || bJournalOpen || IsInCatacombsCombat() || !IsJournalAvailable())
     {
         return;
     }
@@ -189,6 +197,10 @@ void AABPlayerController::OpenJournal(FName Selection)
     if (GetCourierPage())
     {
         JournalPages.Add(CourierPageId);
+    }
+    if (GetCatacombsPage())
+    {
+        JournalPages.Add(CatacombsPageId);
     }
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));
     bJournalOpen = true;

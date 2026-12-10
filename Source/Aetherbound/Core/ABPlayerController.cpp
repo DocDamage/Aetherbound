@@ -1,6 +1,7 @@
 #include "ABPlayerController.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
+#include "../Combat/ABCatacombsWard.h"
 #include "../Movement/ABExplorer.h"
 #include "../World/ABDiscoveryMarker.h"
 #include "../World/ABTravelExit.h"
@@ -71,6 +72,11 @@ void AABPlayerController::Interact()
     {
         return;
     }
+    if (IsInCatacombsCombat())
+    {
+        RetryCatacombsWard();
+        return;
+    }
     if (FindBuildingDoor() || FindInteriorLamp())
     {
         InteractWithBuilding();
@@ -78,6 +84,17 @@ void AABPlayerController::Interact()
     }
     if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()); Explorer && Explorer->InteractWithTraversal())
     {
+        return;
+    }
+    if (FindCatacombsArchive())
+    {
+        InteractWithCatacombsArchive();
+        return;
+    }
+    if (AABCatacombsWard* Ward = FindCatacombsWard())
+    {
+        CatacombsWard = Ward;
+        Ward->BeginEncounter(*this);
         return;
     }
     if (const AABDiscoveryMarker* Marker = FindDiscovery())

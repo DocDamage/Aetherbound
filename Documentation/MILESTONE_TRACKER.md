@@ -17,5 +17,10 @@
 | AB-WORLD-013 Rest until dawn | Verified in PIE | Keyboard and simulated gamepad both advanced the clock to 06:00 the next day and saved the current waystation. |
 | AB-WORLD-014 The River Dispatch | Verified in PIE | The journal followed the issue, stamp and delivery handoffs. The completed page was still available after restarting. |
 | AB-WORLD-015 Elderboom–Highcrest coach | Verified in PIE | The departure was locked before delivery. After delivery both directions used the exact named arrivals, and the coach stayed open after restarting. |
+| AB-WORLD-016 The Silent Watch | Verified in PIE and the Windows package | The Royal Archive request opens a quest page that sends the explorer to the Ward Seal in Keepers' Rest. |
+| AB-WORLD-017 Hollow Sentinel encounter | Verified in PIE and the Windows package | The amber ring shows the pulse area. The test blocked a shielded strike, dodged an in-range pulse and landed three counters during recovery. |
+| AB-WORLD-018 Catacombs defeat and retry | Verified in PIE and the Windows package | Three hits caused defeat. Retry selected the named lower-hall arrival, reset combat health and retained the quest and Garrison Roll. |
+| AB-WORLD-019 Ward Stair and archive return | Verified in PIE and the Windows package | The stair stayed sealed before victory, opened to Crownfall's west aisle afterward, and the archive recorded completion. |
+| AB-WORLD-020 Catacombs quest acceptance | Verified in rendered PIE and the Windows package | Both runs reached ten named arrivals over about 352 m of Recast approaches. Fresh PIE and packaged sessions restored the clear and took the unlocked stair. |
 
 Known issues and manual asset operations are tracked in [blockers](BLOCKERS.md).
