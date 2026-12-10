@@ -1,0 +1,950 @@
+{
+  "world": "/Game/Aetherbound/Characters/FuriousFive/UEDPIE_0_L_FuriousFivePlayground.L_FuriousFivePlayground",
+  "map": "/Game/Aetherbound/Characters/FuriousFive/L_FuriousFivePlayground",
+  "members": {
+    "dragon-master": {
+      "name": "DragonMaster",
+      "mesh": "/Game/Aetherbound/Characters/FuriousFive/DragonMaster/dragon-master-hand-plants.dragon-master-hand-plants",
+      "input": "keyboard",
+      "takes": {
+        "Cartwheel": {
+          "key": "One",
+          "length_seconds": 3.5199999809265137,
+          "frames": 424,
+          "expected_travel_cm": [
+            359.11932373046875,
+            -5.086006164550724
+          ],
+          "travel_cm": [
+            359.11932373046875,
+            -5.086006164550724
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.340018093585968,
+          "hand_minimum_cm": [
+            0.225150927901268,
+            0.21410058438777924
+          ],
+          "garment_minimum_cm": 1.1854169368743896,
+          "mesh_minimum_cm": 0.21410058438777924,
+          "mesh_minimum_at_seconds": 1.9815232753753662,
+          "blend_in_mesh_minimum_cm": 0.7985026836395264,
+          "blend_out_mesh_minimum_cm": 0.5113456845283508,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.31,
+                0.52
+              ],
+              "frames": 77,
+              "closest_cm": 0.225150927901268,
+              "wrist_drift_cm": 0.2799887870278166
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.36,
+                0.57
+              ],
+              "frames": 78,
+              "closest_cm": 0.21410058438777924,
+              "wrist_drift_cm": 0.20919212007161195
+            }
+          ]
+        },
+        "MacacoSide": {
+          "key": "Two",
+          "length_seconds": 3.2799999713897705,
+          "frames": 396,
+          "expected_travel_cm": [
+            -54.740451812744126,
+            -119.25224304199219
+          ],
+          "travel_cm": [
+            -54.740451812744126,
+            -119.25224304199219
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.340018093585968,
+          "hand_minimum_cm": [
+            0.12722577154636383,
+            0.1990099549293518
+          ],
+          "garment_minimum_cm": 1.1775288581848145,
+          "mesh_minimum_cm": 0.12722577154636383,
+          "mesh_minimum_at_seconds": 1.4606069326400757,
+          "blend_in_mesh_minimum_cm": 1.295215368270874,
+          "blend_out_mesh_minimum_cm": 0.722903847694397,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.38,
+                0.636
+              ],
+              "frames": 91,
+              "closest_cm": 0.12722577154636383,
+              "wrist_drift_cm": 5.8216455184855675
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.3,
+                0.328
+              ],
+              "frames": 11,
+              "closest_cm": 0.24920564889907837,
+              "wrist_drift_cm": 0.02597500302212046
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.455,
+                0.702
+              ],
+              "frames": 94,
+              "closest_cm": 0.1990099549293518,
+              "wrist_drift_cm": 0.05229686142215718
+            }
+          ]
+        },
+        "AuToRole": {
+          "key": "Three",
+          "length_seconds": 4.0,
+          "frames": 483,
+          "expected_travel_cm": [
+            154.37847900390636,
+            -539.5281982421875
+          ],
+          "travel_cm": [
+            154.37847900390636,
+            -539.5281982421875
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.340018093585968,
+          "hand_minimum_cm": [
+            0.21347884833812714,
+            0.19286192953586578
+          ],
+          "garment_minimum_cm": 1.19368314743042,
+          "mesh_minimum_cm": 0.19286192953586578,
+          "mesh_minimum_at_seconds": 3.6884212493896484,
+          "blend_in_mesh_minimum_cm": 0.9523140788078308,
+          "blend_out_mesh_minimum_cm": 0.63037109375,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.246,
+                0.479
+              ],
+              "frames": 102,
+              "closest_cm": 0.2303268015384674,
+              "wrist_drift_cm": 0.4456881807843412
+            },
+            {
+              "hand": "l",
+              "window": [
+                0.608,
+                0.829
+              ],
+              "frames": 103,
+              "closest_cm": 0.21347884833812714,
+              "wrist_drift_cm": 1.8706505593587863
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.312,
+                0.537
+              ],
+              "frames": 96,
+              "closest_cm": 0.21722480654716492,
+              "wrist_drift_cm": 0.028970470430833305
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.713,
+                0.921
+              ],
+              "frames": 98,
+              "closest_cm": 0.1984378546476364,
+              "wrist_drift_cm": 1.0095029820737795
+            }
+          ]
+        }
+      },
+      "walked_cm_after_takes": 190.18084306668473
+    },
+    "armed-turtle": {
+      "name": "Armed Turtle",
+      "mesh": "/Game/Aetherbound/Characters/FuriousFive/ArmedTurtle/armed-turtle-hand-plants.armed-turtle-hand-plants",
+      "input": "pad",
+      "takes": {
+        "Cartwheel": {
+          "key": "Gamepad_FaceButton_Right",
+          "length_seconds": 3.5199999809265137,
+          "frames": 425,
+          "expected_travel_cm": [
+            267.9463806152344,
+            24.436887741088924
+          ],
+          "travel_cm": [
+            267.9463806152344,
+            24.436887741088924
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.2999563217163086,
+          "hand_minimum_cm": [
+            0.19633978605270386,
+            0.19607506692409515
+          ],
+          "garment_minimum_cm": 1.2024405002593994,
+          "mesh_minimum_cm": 0.19607506692409515,
+          "mesh_minimum_at_seconds": 1.4119101762771606,
+          "blend_in_mesh_minimum_cm": 0.3211100697517395,
+          "blend_out_mesh_minimum_cm": 0.30781611800193787,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.31,
+                0.52
+              ],
+              "frames": 77,
+              "closest_cm": 0.19633978605270386,
+              "wrist_drift_cm": 2.1238300903139717
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.36,
+                0.57
+              ],
+              "frames": 79,
+              "closest_cm": 0.19607506692409515,
+              "wrist_drift_cm": 0.3382975186066788
+            }
+          ]
+        },
+        "MacacoSide": {
+          "key": "Gamepad_FaceButton_Top",
+          "length_seconds": 3.2799999713897705,
+          "frames": 395,
+          "expected_travel_cm": [
+            -31.407197952270494,
+            -93.14875793457031
+          ],
+          "travel_cm": [
+            -31.407197952270494,
+            -93.14875793457031
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 1.1102230246251565e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.2999563217163086,
+          "hand_minimum_cm": [
+            0.19573283195495605,
+            0.1949567198753357
+          ],
+          "garment_minimum_cm": 1.1813703775405884,
+          "mesh_minimum_cm": -0.13520123064517975,
+          "mesh_minimum_at_seconds": 0.08153580129146576,
+          "blend_in_mesh_minimum_cm": -0.13520123064517975,
+          "blend_out_mesh_minimum_cm": 0.3825973868370056,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.38,
+                0.636
+              ],
+              "frames": 91,
+              "closest_cm": 0.19573283195495605,
+              "wrist_drift_cm": 5.16005617605185
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.3,
+                0.328
+              ],
+              "frames": 11,
+              "closest_cm": 0.23913776874542236,
+              "wrist_drift_cm": 1.116242391671143
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.455,
+                0.702
+              ],
+              "frames": 94,
+              "closest_cm": 0.1949567198753357,
+              "wrist_drift_cm": 0.07318006383553297
+            }
+          ]
+        },
+        "AuToRole": {
+          "key": "Gamepad_RightTrigger",
+          "length_seconds": 4.0,
+          "frames": 482,
+          "expected_travel_cm": [
+            157.4187469482423,
+            -389.81756591796864
+          ],
+          "travel_cm": [
+            157.4187469482423,
+            -389.81756591796864
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 0.0,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.2999563217163086,
+          "hand_minimum_cm": [
+            0.19578900933265686,
+            0.18592888116836548
+          ],
+          "garment_minimum_cm": 1.1904577016830444,
+          "mesh_minimum_cm": 0.18592888116836548,
+          "mesh_minimum_at_seconds": 3.461256742477417,
+          "blend_in_mesh_minimum_cm": 0.45804309844970703,
+          "blend_out_mesh_minimum_cm": 0.38725173473358154,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.246,
+                0.479
+              ],
+              "frames": 102,
+              "closest_cm": 0.19578900933265686,
+              "wrist_drift_cm": 0.020062283617491735
+            },
+            {
+              "hand": "l",
+              "window": [
+                0.608,
+                0.829
+              ],
+              "frames": 102,
+              "closest_cm": 0.22995498776435852,
+              "wrist_drift_cm": 0.045150247694158895
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.312,
+                0.537
+              ],
+              "frames": 96,
+              "closest_cm": 0.19492197036743164,
+              "wrist_drift_cm": 0.033313589020325496
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.713,
+                0.921
+              ],
+              "frames": 97,
+              "closest_cm": 0.18592888116836548,
+              "wrist_drift_cm": 3.0462474559545436
+            }
+          ]
+        }
+      },
+      "walked_cm_after_takes": 190.7178179386303
+    },
+    "galan-monster": {
+      "name": "Galan Monster",
+      "mesh": "/Game/Aetherbound/Characters/FuriousFive/GalanMonster/galan-monster-hand-plants.galan-monster-hand-plants",
+      "input": "keyboard",
+      "takes": {
+        "Cartwheel": {
+          "key": "One",
+          "length_seconds": 3.5199999809265137,
+          "frames": 420,
+          "expected_travel_cm": [
+            507.63519287109375,
+            41.321838378906364
+          ],
+          "travel_cm": [
+            507.63519287109375,
+            41.321838378906364
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 5.551115123125783e-17,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.4756815433502197,
+          "hand_minimum_cm": [
+            0.19635009765625,
+            0.1962127685546875
+          ],
+          "garment_minimum_cm": 14.719276428222656,
+          "mesh_minimum_cm": 0.1962127685546875,
+          "mesh_minimum_at_seconds": 1.8605291843414307,
+          "blend_in_mesh_minimum_cm": 0.7094732522964478,
+          "blend_out_mesh_minimum_cm": 0.558958113193512,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.31,
+                0.52
+              ],
+              "frames": 77,
+              "closest_cm": 0.19635009765625,
+              "wrist_drift_cm": 0.12064669342783649
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.36,
+                0.57
+              ],
+              "frames": 79,
+              "closest_cm": 0.1962127685546875,
+              "wrist_drift_cm": 0.12605726871164566
+            }
+          ]
+        },
+        "MacacoSide": {
+          "key": "Two",
+          "length_seconds": 3.2799999713897705,
+          "frames": 396,
+          "expected_travel_cm": [
+            -61.16648483276364,
+            -175.74478149414062
+          ],
+          "travel_cm": [
+            -61.16648483276364,
+            -175.74478149414062
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.4756815433502197,
+          "hand_minimum_cm": [
+            0.1948089599609375,
+            0.1894989013671875
+          ],
+          "garment_minimum_cm": 1.3013288974761963,
+          "mesh_minimum_cm": 0.1894989013671875,
+          "mesh_minimum_at_seconds": 2.22927188873291,
+          "blend_in_mesh_minimum_cm": 2.645477294921875,
+          "blend_out_mesh_minimum_cm": 1.2547520399093628,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.38,
+                0.636
+              ],
+              "frames": 91,
+              "closest_cm": 0.1948089599609375,
+              "wrist_drift_cm": 0.15729889508211203
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.3,
+                0.328
+              ],
+              "frames": 11,
+              "closest_cm": 0.24847412109375,
+              "wrist_drift_cm": 0.013478239810660717
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.455,
+                0.702
+              ],
+              "frames": 93,
+              "closest_cm": 0.1894989013671875,
+              "wrist_drift_cm": 0.07112075127301791
+            }
+          ]
+        },
+        "AuToRole": {
+          "key": "Three",
+          "length_seconds": 4.0,
+          "frames": 482,
+          "expected_travel_cm": [
+            290.79190063476574,
+            -740.7647705078125
+          ],
+          "travel_cm": [
+            290.79190063476574,
+            -740.7647705078125
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 0.0,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.4756815433502197,
+          "hand_minimum_cm": [
+            0.17236328125,
+            0.1934661865234375
+          ],
+          "garment_minimum_cm": 1.1968002319335938,
+          "mesh_minimum_cm": 0.17236328125,
+          "mesh_minimum_at_seconds": 2.4222230911254883,
+          "blend_in_mesh_minimum_cm": 0.39202451705932617,
+          "blend_out_mesh_minimum_cm": 0.27778351306915283,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.246,
+                0.479
+              ],
+              "frames": 102,
+              "closest_cm": 0.1922149658203125,
+              "wrist_drift_cm": 0.04768460715816467
+            },
+            {
+              "hand": "l",
+              "window": [
+                0.608,
+                0.829
+              ],
+              "frames": 102,
+              "closest_cm": 0.1914825439453125,
+              "wrist_drift_cm": 8.284338026002827
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.312,
+                0.537
+              ],
+              "frames": 96,
+              "closest_cm": 0.1938629150390625,
+              "wrist_drift_cm": 0.045874828534350966
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.713,
+                0.921
+              ],
+              "frames": 98,
+              "closest_cm": 0.1934661865234375,
+              "wrist_drift_cm": 1.0352289038290967
+            }
+          ]
+        }
+      },
+      "walked_cm_after_takes": 188.16619987866673
+    },
+    "panda": {
+      "name": "Panda",
+      "mesh": "/Game/Aetherbound/Characters/FuriousFive/Panda/panda-hand-plants.panda-hand-plants",
+      "input": "pad",
+      "takes": {
+        "Cartwheel": {
+          "key": "Gamepad_FaceButton_Right",
+          "length_seconds": 3.5199999809265137,
+          "frames": 425,
+          "expected_travel_cm": [
+            392.3855895996094,
+            5.573211669921932
+          ],
+          "travel_cm": [
+            392.3855895996094,
+            5.573211669921932
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.7755575615628914e-17,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.5075211524963379,
+          "hand_minimum_cm": [
+            0.1967308521270752,
+            0.19430077075958252
+          ],
+          "garment_minimum_cm": 12.08867073059082,
+          "mesh_minimum_cm": 0.19430077075958252,
+          "mesh_minimum_at_seconds": 1.9763009548187256,
+          "blend_in_mesh_minimum_cm": 0.4038035571575165,
+          "blend_out_mesh_minimum_cm": 0.3992622494697571,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.31,
+                0.52
+              ],
+              "frames": 77,
+              "closest_cm": 0.1967308521270752,
+              "wrist_drift_cm": 0.07671597331673258
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.36,
+                0.57
+              ],
+              "frames": 79,
+              "closest_cm": 0.19430077075958252,
+              "wrist_drift_cm": 0.35231489342707006
+            }
+          ]
+        },
+        "MacacoSide": {
+          "key": "Gamepad_FaceButton_Top",
+          "length_seconds": 3.2799999713897705,
+          "frames": 396,
+          "expected_travel_cm": [
+            -56.09333038330075,
+            -131.95608520507812
+          ],
+          "travel_cm": [
+            -56.09333038330075,
+            -131.95608520507812
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.220446049250313e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.5075211524963379,
+          "hand_minimum_cm": [
+            0.19475534558296204,
+            0.1921689510345459
+          ],
+          "garment_minimum_cm": 1.1827969551086426,
+          "mesh_minimum_cm": 0.1921689510345459,
+          "mesh_minimum_at_seconds": 2.0013949871063232,
+          "blend_in_mesh_minimum_cm": 0.25375819206237793,
+          "blend_out_mesh_minimum_cm": 0.3174615800380707,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.38,
+                0.636
+              ],
+              "frames": 91,
+              "closest_cm": 0.19475534558296204,
+              "wrist_drift_cm": 0.03546761714430899
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.3,
+                0.328
+              ],
+              "frames": 11,
+              "closest_cm": 0.19884568452835083,
+              "wrist_drift_cm": 0.0512923550005622
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.455,
+                0.702
+              ],
+              "frames": 94,
+              "closest_cm": 0.1921689510345459,
+              "wrist_drift_cm": 0.08632228823125447
+            }
+          ]
+        },
+        "AuToRole": {
+          "key": "Gamepad_RightTrigger",
+          "length_seconds": 4.0,
+          "frames": 483,
+          "expected_travel_cm": [
+            185.32974243164074,
+            -584.4854125976562
+          ],
+          "travel_cm": [
+            185.32974243164074,
+            -584.4854125976562
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 0.0,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.5075211524963379,
+          "hand_minimum_cm": [
+            0.17666923999786377,
+            0.1684730052947998
+          ],
+          "garment_minimum_cm": 8.710214614868164,
+          "mesh_minimum_cm": -0.023798853158950806,
+          "mesh_minimum_at_seconds": 4.141668200492859,
+          "blend_in_mesh_minimum_cm": 0.11303649842739105,
+          "blend_out_mesh_minimum_cm": -0.023798853158950806,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.246,
+                0.479
+              ],
+              "frames": 102,
+              "closest_cm": 0.17666923999786377,
+              "wrist_drift_cm": 0.04502506699033322
+            },
+            {
+              "hand": "l",
+              "window": [
+                0.608,
+                0.829
+              ],
+              "frames": 103,
+              "closest_cm": 0.19491195678710938,
+              "wrist_drift_cm": 0.12367668341307489
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.312,
+                0.537
+              ],
+              "frames": 96,
+              "closest_cm": 0.1971464455127716,
+              "wrist_drift_cm": 0.044168624471339964
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.713,
+                0.921
+              ],
+              "frames": 98,
+              "closest_cm": 0.1684730052947998,
+              "wrist_drift_cm": 1.2007850172124834
+            }
+          ]
+        }
+      },
+      "walked_cm_after_takes": 191.19421227731755
+    },
+    "god-being": {
+      "name": "God Being",
+      "mesh": "/Game/Aetherbound/Characters/FuriousFive/GodBeing/god-being-hand-plants.god-being-hand-plants",
+      "input": "keyboard",
+      "takes": {
+        "Cartwheel": {
+          "key": "One",
+          "length_seconds": 3.5199999809265137,
+          "frames": 421,
+          "expected_travel_cm": [
+            300.2847595214844,
+            32.0370712280274
+          ],
+          "travel_cm": [
+            300.2847595214844,
+            32.0370712280274
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 2.7755575615628914e-17,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.3268362283706665,
+          "hand_minimum_cm": [
+            0.1987457275390625,
+            0.19818115234375
+          ],
+          "garment_minimum_cm": 1.185097098350525,
+          "mesh_minimum_cm": 0.19818115234375,
+          "mesh_minimum_at_seconds": 1.8456050157546997,
+          "blend_in_mesh_minimum_cm": 0.5786136388778687,
+          "blend_out_mesh_minimum_cm": 0.41783952713012695,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.31,
+                0.52
+              ],
+              "frames": 77,
+              "closest_cm": 0.1987457275390625,
+              "wrist_drift_cm": 0.044095231289144984
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.36,
+                0.57
+              ],
+              "frames": 79,
+              "closest_cm": 0.19818115234375,
+              "wrist_drift_cm": 0.03511399841210156
+            }
+          ]
+        },
+        "MacacoSide": {
+          "key": "Two",
+          "length_seconds": 3.2799999713897705,
+          "frames": 396,
+          "expected_travel_cm": [
+            -33.64441299438475,
+            -105.07966613769531
+          ],
+          "travel_cm": [
+            -33.64441299438475,
+            -105.07966613769531
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 4.440892098500626e-16,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.3268362283706665,
+          "hand_minimum_cm": [
+            0.0895843505859375,
+            0.1959075927734375
+          ],
+          "garment_minimum_cm": 1.1752185821533203,
+          "mesh_minimum_cm": 0.0895843505859375,
+          "mesh_minimum_at_seconds": 1.2970179319381714,
+          "blend_in_mesh_minimum_cm": 1.5990078449249268,
+          "blend_out_mesh_minimum_cm": 0.7868896722793579,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.38,
+                0.636
+              ],
+              "frames": 91,
+              "closest_cm": 0.0895843505859375,
+              "wrist_drift_cm": 0.0273012449161333
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.3,
+                0.328
+              ],
+              "frames": 11,
+              "closest_cm": 0.2081756591796875,
+              "wrist_drift_cm": 5.44196921621062
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.455,
+                0.702
+              ],
+              "frames": 94,
+              "closest_cm": 0.1959075927734375,
+              "wrist_drift_cm": 0.10019970578426372
+            }
+          ]
+        },
+        "AuToRole": {
+          "key": "Three",
+          "length_seconds": 4.0,
+          "frames": 482,
+          "expected_travel_cm": [
+            183.37423706054693,
+            -434.76354980468744
+          ],
+          "travel_cm": [
+            183.37423706054693,
+            -434.76354980468744
+          ],
+          "end_error_cm": 0.0,
+          "max_track_error_cm": 0.0,
+          "yaw_change_deg": 0.0,
+          "stance_feet_cm": 0.3268362283706665,
+          "hand_minimum_cm": [
+            0.1981353759765625,
+            0.07452392578125
+          ],
+          "garment_minimum_cm": 1.1820846796035767,
+          "mesh_minimum_cm": 0.07452392578125,
+          "mesh_minimum_at_seconds": 3.672898054122925,
+          "blend_in_mesh_minimum_cm": 1.062922716140747,
+          "blend_out_mesh_minimum_cm": 0.6596156358718872,
+          "blend_out_frames": 24,
+          "completed": 1,
+          "plants": [
+            {
+              "hand": "l",
+              "window": [
+                0.246,
+                0.479
+              ],
+              "frames": 102,
+              "closest_cm": 0.1981353759765625,
+              "wrist_drift_cm": 0.026654386228963597
+            },
+            {
+              "hand": "l",
+              "window": [
+                0.608,
+                0.829
+              ],
+              "frames": 103,
+              "closest_cm": 0.2407379150390625,
+              "wrist_drift_cm": 0.11259400127210398
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.312,
+                0.537
+              ],
+              "frames": 96,
+              "closest_cm": 0.1987457275390625,
+              "wrist_drift_cm": 0.02464469563918738
+            },
+            {
+              "hand": "r",
+              "window": [
+                0.713,
+                0.921
+              ],
+              "frames": 98,
+              "closest_cm": 0.07452392578125,
+              "wrist_drift_cm": 0.654754173730937
+            }
+          ]
+        }
+      },
+      "walked_cm_after_takes": 191.0591115298418
+    }
+  },
+  "failures": [],
+  "air": {
+    "take_refused_in_air": true
+  }
+}

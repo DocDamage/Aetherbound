@@ -7,7 +7,7 @@
 namespace
 {
     constexpr float SurfaceTolerance = 2.0f;
-    const FName KeepVisibleTag(TEXT("AB.Occlusion.KeepVisible"));
+    const FName FloorKeepVisibleTag(TEXT("AB.Occlusion.KeepVisible"));
 }
 
 AABFloorVisibilityVolume::AABFloorVisibilityVolume()
@@ -48,7 +48,7 @@ void AABFloorVisibilityVolume::CollectUpperFloorComponents(
             TInlineComponentArray<UPrimitiveComponent*> Components(Piece);
             for (UPrimitiveComponent* Component : Components)
             {
-                if (Component->IsRegistered() && !Component->ComponentHasTag(KeepVisibleTag))
+                if (Component->IsRegistered() && !Component->ComponentHasTag(FloorKeepVisibleTag))
                 {
                     OutComponents.AddUnique(Component);
                 }

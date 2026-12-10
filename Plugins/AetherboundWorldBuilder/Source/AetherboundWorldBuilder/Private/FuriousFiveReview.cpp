@@ -1,17 +1,21 @@
 #include "FuriousFiveReview.h"
 
 #include "Animation/AnimSequence.h"
+#include "AssetCompilingManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "InputKeyEventArgs.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Rendering/SkinWeightVertexBuffer.h"
 
 namespace
 {
-constexpr uint8 Left = 1;
-constexpr uint8 Right = 2;
-constexpr uint8 Garment = 4;
+constexpr uint8 RegionLeft = 1;
+constexpr uint8 RegionRight = 2;
+constexpr uint8 RegionGarment = 4;
 
 struct FReviewVertex
 {
@@ -64,15 +68,15 @@ void CacheVertices(const USkeletalMeshComponent& Mesh, const FSkeletalMeshLODRen
         }
         if (Name.EndsWith(TEXT("LeftHand")))
         {
-            BoneRegions[Bone] |= Left;
+            BoneRegions[Bone] |= RegionLeft;
         }
         if (Name.EndsWith(TEXT("RightHand")))
         {
-            BoneRegions[Bone] |= Right;
+            BoneRegions[Bone] |= RegionRight;
         }
         if (Name.StartsWith(TEXT("Robe")) || Name.StartsWith(TEXT("Loin")) || Name.StartsWith(TEXT("Apron")))
         {
-            BoneRegions[Bone] |= Garment;
+            BoneRegions[Bone] |= RegionGarment;
         }
     }
 
@@ -124,20 +128,100 @@ void CacheVertices(const USkeletalMeshComponent& Mesh, const FSkeletalMeshLODRen
             }
             if (RegionWeight[0] * 2 >= Total)
             {
-                Entry.Regions |= Left;
+                Entry.Regions |= RegionLeft;
             }
             if (RegionWeight[1] * 2 >= Total)
             {
-                Entry.Regions |= Right;
+                Entry.Regions |= RegionRight;
             }
             if (RegionWeight[2] * 10 >= Total * 3)
             {
-                Entry.Regions |= Garment;
+                Entry.Regions |= RegionGarment;
             }
             Vertices.Add(Entry);
         }
     }
 }
+}
+
+FFuriousFivePoseHeights UFuriousFiveReview::MeasurePose(USkeletalMeshComponent* Mesh, float FloorZ)
+{
+    struct FCached
+    {
+        TArray<FReviewVertex> Vertices;
+        TArray<FReviewInfluence> Influences;
+    };
+    static TMap<TWeakObjectPtr<const USkeletalMesh>, FCached> Cache;
+
+    FFuriousFivePoseHeights Heights;
+    const FSkeletalMeshLODRenderData* LOD = GetLOD(Mesh);
+    if (!LOD || !Mesh->GetWorld() || Mesh->GetWorld()->WorldType != EWorldType::PIE)
+    {
+        return Heights;
+    }
+    FCached& Entry = Cache.FindOrAdd(Mesh->GetSkeletalMeshAsset());
+    if (Entry.Vertices.IsEmpty())
+    {
+        CacheVertices(*Mesh, *LOD, Entry.Vertices, Entry.Influences);
+    }
+    TArray<FMatrix44f> RefToLocal;
+    Mesh->GetCurrentRefToLocalMatrices(RefToLocal, 0);
+    if (RefToLocal.IsEmpty() || Entry.Vertices.IsEmpty())
+    {
+        return Heights;
+    }
+
+    const FMatrix44f ToWorld(Mesh->GetComponentTransform().ToMatrixWithScale());
+    TArray<FVector4f> HeightRows;
+    HeightRows.SetNumUninitialized(RefToLocal.Num());
+    for (int32 Index = 0; Index < RefToLocal.Num(); ++Index)
+    {
+        const FMatrix44f SkinToWorld = RefToLocal[Index] * ToWorld;
+        HeightRows[Index] = FVector4f(SkinToWorld.M[0][2], SkinToWorld.M[1][2], SkinToWorld.M[2][2], SkinToWorld.M[3][2]);
+    }
+    Heights.HandsCm = FVector2D(MAX_flt);
+    Heights.GarmentCm = MAX_flt;
+    Heights.MeshCm = MAX_flt;
+    for (const FReviewVertex& Vertex : Entry.Vertices)
+    {
+        float Height = -FloorZ;
+        for (int32 Index = Vertex.FirstInfluence; Index < Vertex.FirstInfluence + Vertex.NumInfluences; ++Index)
+        {
+            const FReviewInfluence& Influence = Entry.Influences[Index];
+            Height += Dot4(Vertex.Position, HeightRows[Influence.Bone]) * Influence.Weight;
+        }
+        Heights.MeshCm = FMath::Min(Heights.MeshCm, Height);
+        if (Vertex.Regions & RegionLeft)
+        {
+            Heights.HandsCm.X = FMath::Min(Heights.HandsCm.X, static_cast<double>(Height));
+        }
+        if (Vertex.Regions & RegionRight)
+        {
+            Heights.HandsCm.Y = FMath::Min(Heights.HandsCm.Y, static_cast<double>(Height));
+        }
+        if (Vertex.Regions & RegionGarment)
+        {
+            Heights.GarmentCm = FMath::Min(Heights.GarmentCm, Height);
+        }
+    }
+    Heights.bValid = true;
+    return Heights;
+}
+
+bool UFuriousFiveReview::PressKey(APlayerController* Player, FKey Key, bool bPressed)
+{
+    if (!Player || !Key.IsValid() || !Player->GetWorld() || Player->GetWorld()->WorldType != EWorldType::PIE)
+    {
+        return false;
+    }
+    const FInputKeyEventArgs Args(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Key,
+        bPressed ? IE_Pressed : IE_Released, 1.0f, false, FPlatformTime::Cycles64());
+    return Player->InputKey(Args);
+}
+
+void UFuriousFiveReview::FinishCompiling()
+{
+    FAssetCompilingManager::Get().FinishAllCompilation();
 }
 
 float UFuriousFiveReview::BindBottom(const USkeletalMeshComponent* Mesh)
@@ -190,7 +274,7 @@ FFuriousFiveFloorReport UFuriousFiveReview::Audit(USkeletalMeshComponent* Mesh, 
             Regions |= Vertices[Index].Regions;
         }
     }
-    if (Regions != (Left | Right | Garment))
+    if (Regions != (RegionLeft | RegionRight | RegionGarment))
     {
         return Report;
     }
@@ -268,15 +352,15 @@ FFuriousFiveFloorReport UFuriousFiveReview::Audit(USkeletalMeshComponent* Mesh, 
                 Report.MeshMinimumCm = Height;
                 Report.MeshMinimumTime = Seconds;
             }
-            if (Vertex.Regions & Left)
+            if (Vertex.Regions & RegionLeft)
             {
                 Hands.X = FMath::Min(Hands.X, static_cast<double>(Height));
             }
-            if (Vertex.Regions & Right)
+            if (Vertex.Regions & RegionRight)
             {
                 Hands.Y = FMath::Min(Hands.Y, static_cast<double>(Height));
             }
-            if ((Vertex.Regions & Garment) && Height < Report.GarmentMinimumCm)
+            if ((Vertex.Regions & RegionGarment) && Height < Report.GarmentMinimumCm)
             {
                 Report.GarmentMinimumCm = Height;
                 Report.GarmentMinimumTime = Seconds;

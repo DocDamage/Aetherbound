@@ -1,8 +1,10 @@
 #pragma once
 
+#include "InputCoreTypes.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "FuriousFiveReview.generated.h"
 
+class APlayerController;
 class USkeletalMeshComponent;
 class UAnimSequence;
 
@@ -45,12 +47,43 @@ struct FFuriousFiveFloorReport
     float RootTravelCm = 0;
 };
 
+/** Lowest skinned points of the current pose, in centimetres above a floor height. */
+USTRUCT(BlueprintType)
+struct FFuriousFivePoseHeights
+{
+    GENERATED_BODY()
+
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    bool bValid = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    FVector2D HandsCm = FVector2D::ZeroVector;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    float GarmentCm = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Furious Five")
+    float MeshCm = 0;
+};
+
 UCLASS()
 class UFuriousFiveReview : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()
 
 public:
+    /** Skins LOD 0 of the pose the component is showing and measures it against FloorZ. */
+    UFUNCTION(BlueprintCallable, Category = "Furious Five")
+    static FFuriousFivePoseHeights MeasurePose(USkeletalMeshComponent* Mesh, float FloorZ);
+
+    /** Sends a key press or release through a PIE player's input stack, as a keyboard or pad would. */
+    UFUNCTION(BlueprintCallable, Category = "Furious Five")
+    static bool PressKey(APlayerController* Player, FKey Key, bool bPressed);
+
+    /** Waits for shaders, textures and other assets still compiling, so preview captures show the final materials. */
+    UFUNCTION(BlueprintCallable, Category = "Furious Five")
+    static void FinishCompiling();
+
     UFUNCTION(BlueprintCallable, Category = "Furious Five")
     static float BindBottom(const USkeletalMeshComponent* Mesh);
 

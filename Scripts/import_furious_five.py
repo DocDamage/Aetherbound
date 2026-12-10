@@ -57,6 +57,19 @@ def import_rig(manager, path, source_path):
     unreal.log(f"FURIOUS_IMPORT_RESULT {path} {result}")
 
 
+def flag_skeletal_materials(mesh):
+    """Mark the mesh's base materials for skeletal meshes, or a packaged game renders them with the default material."""
+    changed = []
+    for slot in mesh.get_editor_property("materials"):
+        material = slot.get_editor_property("material_interface")
+        base = material.get_base_material() if material else None
+        if base and not base.get_editor_property("used_with_skeletal_mesh") and base not in changed:
+            base.set_editor_property("used_with_skeletal_mesh", True)
+            unreal.MaterialEditingLibrary.recompile_material(base)
+            changed.append(base)
+    return changed
+
+
 def describe(slug, path):
     assets = assets_under(path)
     meshes = [asset for asset in assets if isinstance(asset, unreal.SkeletalMesh)]
@@ -65,6 +78,7 @@ def describe(slug, path):
     require(len(meshes) == 1, f"{slug} expected one skeletal mesh, found {inventory}")
     require(len(sequences) == 3, f"{slug} expected three sequences, found {inventory}")
     mesh = meshes[0]
+    flag_skeletal_materials(mesh)
     skeleton = mesh.get_editor_property("skeleton")
     require(skeleton is not None, f"{slug} has no skeleton")
     imported = {}
