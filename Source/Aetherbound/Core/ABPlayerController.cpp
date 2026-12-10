@@ -2,7 +2,9 @@
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
 #include "../Movement/ABExplorer.h"
+#include "../World/ABDiscoveryMarker.h"
 #include "../World/ABTravelExit.h"
+#include "../World/ABWaystation.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -65,7 +67,7 @@ AABTravelExit* AABPlayerController::FindTravelExit() const
 
 void AABPlayerController::Interact()
 {
-    if (!IsLocalController())
+    if (!IsLocalController() || IsJournalOpen())
     {
         return;
     }
@@ -78,9 +80,23 @@ void AABPlayerController::Interact()
     {
         return;
     }
+    if (const AABDiscoveryMarker* Marker = FindDiscovery())
+    {
+        ReadDiscovery(*Marker);
+        return;
+    }
+    if (const AABWaystation* Station = FindWaystation())
+    {
+        UseWaystation(*Station, false);
+        return;
+    }
 
     const AABTravelExit* Exit = FindTravelExit();
     if (!Exit)
+    {
+        return;
+    }
+    if (!CanUseTravelExit(*Exit))
     {
         return;
     }
@@ -92,10 +108,11 @@ void AABPlayerController::Interact()
         return;
     }
 
-    SaveBuildingChanges();
-    if (bBuildingSaveDirty)
+    bExplorationSaveDirty |= IsJournalAvailable();
+    FlushExplorationSave();
+    if (bExplorationSaveDirty)
     {
-        UE_LOG(LogTemp, Warning, TEXT("Travel postponed because building state could not be saved"));
+        UE_LOG(LogTemp, Warning, TEXT("Travel postponed because exploration state could not be saved"));
         return;
     }
 

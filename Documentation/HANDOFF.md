@@ -56,14 +56,46 @@ The east side of the nave has a maintenance ledge, a ladder and a call lift to t
 
 Run `Scripts/Run-EditorPython.ps1 -Script Tests/crownfall_vertical_pie.py` for the mantle, both ladder and lift directions, and the return to Eldervale. The report is `Saved/FabImport/CrownfallVerticalPIE.json`. Set `AB_CROWNFALL_CATHEDRAL_ONLY=1` for a cathedral-only commissioning pass when the overworld already has its Crownfall entrance.
 
+## Exploring the Forgotten Catacombs
+
+After commissioning Crownfall, run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_forgotten_catacombs.py` with the same Crownfall and Hearthvale assets installed. The script saves the catacombs and adds a signed entrance in Crownfall's west aisle. Use E or the west face button at the sign to enter. Follow the slope to the Keepers' Rest, then take the service passage to the ladder shortcut. The return door leads back to Crownfall's west aisle.
+
+Run `Scripts/Run-EditorPython.ps1 -Script Tests/forgotten_catacombs_pie.py -Render` to verify the round trip, the grounded descent, both ladder directions and the original exit to Eldervale. The report and captures go to `Saved/FabImport`.
+
+## Exploring Highcrest and its branches
+
+Restore the owned Fantasy Kingdom Capital Kit at `Content/Kingdom_Capital` and the owned Steampunk Zeppelin Station pack at `Content/Steampunk_Zepline_Station`. With Faymere, Crownfall and the overworld commissioned, run `Scripts/commission_highcrest.py` through `Scripts/Run-EditorPython.ps1`. Then commission `Scripts/commission_highcrest_castle.py` and `Scripts/commission_zeppelin_station.py`. Rerun the capital commission to add the exits to the castle and station after their maps exist.
+
+Take the Highcrest road from Faymere or select Highcrest on the overworld. The Marble Stair links the gate market to Terrace Plaza. Signs on the upper promenade lead to the Castle, Crownfall Cathedral and Zeppelin Station. The castle's royal court and rampart form a walkable loop, and the station's upper boarding gallery overlooks the berth.
+
+Run `Scripts/Run-EditorPython.ps1 -Script Tests/highcrest_pie.py -Render` to verify the stairs, the shared clock, and the five round trips. See `Saved/FabImport/HighcrestPIE.json` for the travel measurements.
+
+## Walking the Eldervale discovery trail
+
+The Wayfarer's Journal opens with **J** or the controller **View** button. Use **Page Up / Page Down** or **LB / RB** to turn pages. Examine the four trail landmarks with **E** or the west face button to record them. The journal also records the Keepers' ledger, Highcrest's garrison roll and the pilot's chart as optional entries. Records share the existing local save with building visits and lamp settings.
+
+With Highcrest Castle and Zeppelin Station commissioned, run `Scripts/commission_highcrest_keep.py` and `Scripts/commission_zeppelin_cabin.py` through `Scripts/Run-EditorPython.ps1`. The doors to the keep and cabin are on the castle's upper terrace and the station's boarding gallery. Run `Scripts/commission_eldervale_discoveries.py` after all destinations exist.
+
+For a clean route test, set `AB_BUILDING_PIE_SAVE_SLOT` to `'AetherboundDiscoveriesPIE_' + [guid]::NewGuid().ToString('N')` in PowerShell and run `Scripts/Run-EditorPython.ps1 -Script Tests/eldervale_discoveries_pie.py`. Rerun with the same slot and `AB_ELDERVALE_DISCOVERY_RELOAD_ONLY=1` to check the recorded journal after restarting Unreal.
+
+## Checking in at waystations
+
+After commissioning the discovery trail, run `Scripts/Run-EditorPython.ps1 -Script Scripts/commission_eldervale_waystations.py`. The script finds clear approaches and return points on Recast for Elderboom near the village arrival, Whisperwood near the Elderboom trail, Faymere near its Whisperwood arrival and Highcrest in Terrace Plaza.
+
+Press **E** or the west face button at a waystation to check in. Press **R** or the north face button to rest until the next 06:00. Both actions set the return point. The standard Elderboom launch resumes there on restart. Use `-ABStayAtStart` to open Elderboom directly while keeping the save.
+
+Check in at Elderboom to start the River Dispatch, Faymere to get the stamp and Terrace Waystation to deliver it. The journal opens to the new objective at each handoff. After delivery, use the coach sign near either endpoint to cross directly between Elderboom and Highcrest.
+
+Set `AB_BUILDING_PIE_SAVE_SLOT` to `'AetherboundWaystationPIE_' + [guid]::NewGuid().ToString('N')` and run `Scripts/Run-EditorPython.ps1 -Script Tests/eldervale_waystations_pie.py`. Rerun using the same slot and `AB_WAYSTATION_RELOAD_ONLY=1` with `-Render` to verify the resumed arrival and capture the completed journal page.
+
 ## Previewing time and weather
 
-Eldervale starts at 09:30 and advances through one game day every 48 real-time minutes. Map travel keeps the same clock during the session. Elderboom starts clear, Whisperwood starts misty, Faymere starts rainy and the overworld starts clear. Crownfall keeps its authored interior lighting and follows the shared clock.
+Eldervale starts at 09:30 and advances through one game day every 48 real-time minutes. Exploration saves record the current day and hour. The regional forecast uses the restored clock when the game restarts. On the first morning Elderboom starts clear, Whisperwood starts misty, Faymere starts rainy and the overworld starts clear. Crownfall keeps its authored interior lighting and follows the shared clock.
 
 The `ABEnvironmentController` actor exposes a region profile, references to the existing sun, skylight and fog, and weather preview functions. Place one controller on a new map to set a custom profile. Use the world clock's `SetHour` and the actor's `PreviewWeather` and `ResumeForecast` in PIE. Day length is configurable as `DayLengthMinutes` under `[/Script/Aetherbound.ABWorldClock]` in Game config.
 
 Run `Scripts/Run-EditorPython.ps1 -Script Tests/eldervale_environment_pie.py -Render` for scene captures, midnight rollover, time across five maps and precipitation scaling. Reports and captures are under `Saved/FabImport`.
 
-Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood, Faymere, Crownfall and overworld maps when present.
+Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. It includes the commissioned Eldervale maps, including the Highcrest Keep and Zeppelin Cabin branches, when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

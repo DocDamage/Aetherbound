@@ -5,6 +5,8 @@
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "../World/ABRoomLamp.h"
+#include "../World/ABWorldClock.h"
+#include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "GameFramework/Pawn.h"
@@ -23,6 +25,7 @@ void AABPlayerController::BeginPlay()
         {
             BuildingSave = NewObject<UABBuildingSaveGame>(this);
         }
+        RestoreExplorationTimeAndCheckpoint();
     }
 }
 
@@ -50,16 +53,23 @@ void AABPlayerController::RecordBuildingVisit(FName BuildingId)
     if (!HasVisitedBuilding(BuildingId))
     {
         BuildingSave->VisitedBuildings.Add(BuildingId);
-        bBuildingSaveDirty = true;
+        bExplorationSaveDirty = true;
     }
-    SaveBuildingChanges();
+    FlushExplorationSave();
 }
 
-void AABPlayerController::SaveBuildingChanges()
+void AABPlayerController::FlushExplorationSave()
 {
-    if (bBuildingSaveDirty)
+    if (bExplorationSaveDirty)
     {
-        bBuildingSaveDirty = !UGameplayStatics::SaveGameToSlot(BuildingSave, GetBuildingSaveSlot(), 0);
+        if (IsJournalAvailable())
+        {
+            if (const UABWorldClock* Clock = GetGameInstance()->GetSubsystem<UABWorldClock>())
+            {
+                BuildingSave->WorldHours = Clock->GetAbsoluteHours();
+            }
+        }
+        bExplorationSaveDirty = !UGameplayStatics::SaveGameToSlot(BuildingSave, GetBuildingSaveSlot(), 0);
     }
 }
 
@@ -130,8 +140,8 @@ void AABPlayerController::InteractWithBuilding()
                 BuildingSave->UnlitBuildingLamps.Add(BuildingId);
             }
             Lamp->SetLit(bNewLight);
-            bBuildingSaveDirty = true;
-            SaveBuildingChanges();
+            bExplorationSaveDirty = true;
+            FlushExplorationSave();
         }
         return;
     }

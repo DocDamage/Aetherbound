@@ -17,7 +17,11 @@ if (!(Test-Path -LiteralPath "$project/Content/Aetherbound/World/Eldervale/Elder
 }
 $maps = @($map)
 $regionalMaps = 'Eldervale/Whisperwood/L_Whisperwood', 'Eldervale/Faymere/L_Faymere',
-    'Eldervale/Crownfall/L_Crownfall', 'Overworld/L_EldervaleOverworld'
+    'Eldervale/Crownfall/L_Crownfall', 'Eldervale/Crownfall/ForgottenCatacombs/L_ForgottenCatacombs',
+    'Eldervale/Highcrest/L_Highcrest', 'Eldervale/HighcrestCastle/L_HighcrestCastle',
+    'Eldervale/HighcrestCastle/Keep/L_HighcrestKeep', 'Eldervale/ZeppelinStation/L_ZeppelinStation',
+    'Eldervale/ZeppelinStation/Cabin/L_ZeppelinCabin',
+    'Overworld/L_EldervaleOverworld'
 foreach ($region in $regionalMaps) {
     $localMap = "Aetherbound/World/$region"
     if (Test-Path -LiteralPath "$project/Content/$localMap.umap") {

@@ -4,4 +4,8 @@ The player reads landmarks through a fixed or following cinematic view, takes di
 
 Use gamepad left stick and keyboard WASD or arrows for directional movement. Gamepad south button and Space jump. Keep the movement basis stable while the input is held through a camera change. Design close interiors and traversal sequences so the player can read their destination before entering.
 
-Defer combat, character progression, inventory, equipment and quests until the world foundation is functional. Evaluate owned RPG systems before designing equivalents.
+The Wayfarer's Journal starts with clues to four landmarks along the Eldervale road. Examining a landmark records its story. Optional branches add entries of their own. The journal saves discoveries across travel and game sessions.
+
+Waystations let travelers check in, set a return point and rest until dawn. The River Dispatch introduces the first quest as a delivery. Elderboom's wardens issue it, Faymere's ferrymaster stamps it and Highcrest receives it. The journal records the next stop. Delivery opens the direct coach route between Elderboom and Highcrest.
+
+Combat, character progression, inventory and equipment remain future systems. Evaluate owned RPG systems before designing equivalents.

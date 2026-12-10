@@ -11,6 +11,11 @@
 | AB-WORLD-007 Vertical exploration | Crownfall traversal verified in PIE | The east spiral, maintenance ladder and call lift connect the nave to the east gallery. PIE climbed a 120 cm ledge, used the ladder and lift both ways, and returned to the named overworld entrance. |
 | AB-WORLD-008 Environmental simulation | Day/night and regional weather verified in PIE | The shared clock advances through travel and midnight. Rendered PIE checked daylight, night, mist and rain, distinct regional profiles, and low and high precipitation budgets. The packaged RTX 3060 course averaged 82.94 FPS clear and 81.66 FPS in rain at 1080p. The Iris Xe laptop run remains open. |
 | AB-WORLD-009 World Builder | Reciprocal trailheads verified in PIE | The trailhead editor previews both Recast paths, creates both links in one undoable transaction, and saves both maps. An authored route passed Undo, Redo and travel in both directions. Thumbnail previews, guided batch operations and the remaining authoring tools are open. |
-| AB-WORLD-010 Regional vertical slice | Pending | Full connected Eldervale acceptance and device benchmarks. |
+| AB-WORLD-010 Regional vertical slice | Exploration route verified in PIE | The four-stop trail and three optional discoveries span fourteen tested travel legs, including return trips from the Catacombs, Keep and Cabin. A fresh editor process restored the journal, inn visit and lamp setting. The Win64 package opens both new interiors. Full device acceptance remains open. |
+| AB-WORLD-011 Persistent world time | Verified across PIE sessions | A fresh editor process restored the saved day, afternoon time and Highcrest mist forecast. The clock remained continuous through all five route legs. |
+| AB-WORLD-012 Waystation checkpoints | Verified in PIE and the Win64 package | Four waystations project to Recast with valid paths. The standard packaged startup resumed at the saved Terrace Waystation. |
+| AB-WORLD-013 Rest until dawn | Verified in PIE | Keyboard and simulated gamepad both advanced the clock to 06:00 the next day and saved the current waystation. |
+| AB-WORLD-014 The River Dispatch | Verified in PIE | The journal followed the issue, stamp and delivery handoffs. The completed page was still available after restarting. |
+| AB-WORLD-015 Elderboom–Highcrest coach | Verified in PIE | The departure was locked before delivery. After delivery both directions used the exact named arrivals, and the coach stayed open after restarting. |
 
 Known issues and manual asset operations are tracked in [blockers](BLOCKERS.md).

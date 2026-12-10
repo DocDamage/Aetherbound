@@ -3,6 +3,30 @@
 namespace
 {
 constexpr double HoursPerDay = 24.0;
+constexpr double DawnHour = 6.0;
+}
+
+void UABWorldClock::SetAbsoluteHours(double Hours)
+{
+    if (FMath::IsFinite(Hours) && Hours >= 0.0 && Hours < MAX_int32 * HoursPerDay)
+    {
+        AbsoluteHours = Hours;
+    }
+}
+
+void UABWorldClock::RestoreOnce(double SavedHours)
+{
+    if (!bRestored)
+    {
+        SetAbsoluteHours(SavedHours);
+        bRestored = true;
+    }
+}
+
+void UABWorldClock::RestUntilDawn()
+{
+    const int32 DawnDay = GetDay() + (GetHour() >= DawnHour ? 1 : 0);
+    SetAbsoluteHours(DawnDay * HoursPerDay + DawnHour);
 }
 
 void UABWorldClock::Advance(float DeltaSeconds)

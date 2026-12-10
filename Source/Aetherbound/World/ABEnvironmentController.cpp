@@ -30,6 +30,12 @@ const FName Whisperwood(TEXT("L_Whisperwood"));
 const FName Faymere(TEXT("L_Faymere"));
 const FName Overworld(TEXT("L_EldervaleOverworld"));
 const FName Crownfall(TEXT("L_Crownfall"));
+const FName Catacombs(TEXT("L_ForgottenCatacombs"));
+
+bool IsShelteredInterior(const FName Region)
+{
+    return Region == Crownfall || Region == Catacombs;
+}
 
 FName RegionFor(const UWorld& World)
 {
@@ -53,7 +59,7 @@ FABRegionalEnvironment DefaultProfile(FName Region)
     }
 
     FABRegionalEnvironment Base;
-    Base.bSheltered = Region == Crownfall;
+    Base.bSheltered = IsShelteredInterior(Region);
     return Base;
 }
 
@@ -99,7 +105,8 @@ AABEnvironmentController::AABEnvironmentController()
 bool AABEnvironmentController::HasEldervaleProfile(const UWorld& World)
 {
     const FName Region = RegionFor(World);
-    return Region == Elderboom || Region == Whisperwood || Region == Faymere || Region == Overworld || Region == Crownfall;
+    return Region == Elderboom || Region == Whisperwood || Region == Faymere || Region == Overworld ||
+        IsShelteredInterior(Region);
 }
 
 void AABEnvironmentController::BeginPlay()

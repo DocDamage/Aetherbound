@@ -10,3 +10,8 @@
 8. Connect world time, day/night, weather and regional rendering profiles.
 9. Expand World Builder from the initial catalog, audit and playtest tab to transactional authoring.
 10. Run Eldervale acceptance and benchmark passes on both target machines.
+11. Save the world clock and restore the regional forecast across sessions.
+12. Commission four waystations with Recast-validated checkpoints for resuming exploration.
+13. Let players rest at a waystation until the next dawn.
+14. Give the player a first delivery quest from Elderboom through Faymere to Highcrest.
+15. Open the reciprocal Elderboom–Highcrest coach route as the delivery reward.

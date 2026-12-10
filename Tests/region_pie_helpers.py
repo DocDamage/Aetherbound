@@ -1,5 +1,6 @@
 """PIE player, arrival and trailhead helpers used by the regional tests."""
 
+import math
 from pathlib import Path
 import sys
 import time
@@ -72,6 +73,39 @@ def check_arrival(world, pawn, tag):
     require(unreal.WBLevelTools.project_navigation_point(world, position, unreal.Vector(65, 65, 175)),
             f"{tag} is outside navigation")
     return {"arrival_tag": tag, "offset_cm": error, "pawn_cm": [position.x, position.y, position.z]}
+
+
+def camera_framing(world, pawn, landmark, height_range=(25, 69)):
+    """Project the capsule endpoints using the actual camera after collision."""
+    camera = unreal.GameplayStatics.get_player_camera_manager(world, 0)
+    rotation = camera.get_camera_rotation()
+    forward = unreal.MathLibrary.get_forward_vector(rotation)
+    up = unreal.MathLibrary.get_up_vector(rotation)
+    right = unreal.MathLibrary.get_right_vector(rotation)
+    offset = pawn.get_actor_location() - camera.get_camera_location()
+    half_height = pawn.get_editor_property("capsule_component").get_scaled_capsule_half_height()
+    span = unreal.Vector(0, 0, half_height)
+    fov = camera.get_fov_angle()
+    tan_half_fov = math.tan(math.radians(fov) / 2)
+
+    def dot(a, b):
+        return a.x * b.x + a.y * b.y + a.z * b.z
+
+    projected = []
+    for point in (offset - span, offset + span):
+        depth = dot(point, forward)
+        require(depth > 0, f"Camera moved behind the subject at {landmark}")
+        horizontal = dot(point, right) / (depth * tan_half_fov)
+        vertical = dot(point, up) * (16 / 9) / (depth * tan_half_fov)
+        projected.append((horizontal, vertical))
+
+    percentage = 50 * abs(projected[1][1] - projected[0][1])
+    summary = {"camera_distance_cm": round(offset.length(), 2), "camera_fov": round(fov, 2),
+               "player_projected_pct_16x9": round(percentage, 2)}
+    require(all(abs(coordinate) < .97 for point in projected for coordinate in point) and
+            height_range[0] < percentage < height_range[1],
+            f"Camera framing failed at {landmark}: {summary}, screen points {projected}")
+    return summary
 
 
 def depart(world, pc, pawn, exit_id, key):

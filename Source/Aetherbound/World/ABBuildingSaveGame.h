@@ -1,6 +1,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ABDiscoveryMarker.h"
+#include "ABWaystation.h"
 #include "GameFramework/SaveGame.h"
 #include "ABBuildingSaveGame.generated.h"
 
@@ -15,4 +17,19 @@ public:
 
     UPROPERTY(SaveGame)
     TSet<FName> UnlitBuildingLamps;
+
+    UPROPERTY(SaveGame)
+    TMap<FName, FABDiscoveryEntry> Discoveries;
+
+    UPROPERTY(SaveGame)
+    double WorldHours = -1.0;
+
+    UPROPERTY(SaveGame)
+    FString CheckpointMap;
+
+    UPROPERTY(SaveGame)
+    FName CheckpointArrival;
+
+    UPROPERTY(SaveGame)
+    EABCourierProgress CourierProgress = EABCourierProgress::Unstarted;
 };

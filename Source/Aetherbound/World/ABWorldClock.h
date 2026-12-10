@@ -11,6 +11,10 @@ class AETHERBOUND_API UABWorldClock : public UGameInstanceSubsystem
 
 public:
     void Advance(float DeltaSeconds);
+    double GetAbsoluteHours() const { return AbsoluteHours; }
+    void SetAbsoluteHours(double Hours);
+    void RestoreOnce(double SavedHours);
+    void RestUntilDawn();
 
     UFUNCTION(BlueprintPure, Category="World Time")
     double GetHour() const;
@@ -26,4 +30,5 @@ private:
     double DayLengthMinutes = 48.0;
 
     double AbsoluteHours = 9.5;
+    bool bRestored = false;
 };

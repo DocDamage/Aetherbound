@@ -29,4 +29,7 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
     FName DestinationStart;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Travel")
+    bool bRequiresCourierDelivery = false;
 };

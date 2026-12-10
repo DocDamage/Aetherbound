@@ -80,3 +80,31 @@
 - Added paired map drafts and Recast previews to World Builder. Each end records the validated route against the saved map revision. Both arrival markers and departure triggers are created in one transaction.
 - The automated editor test rejected an off-mesh arrival and a changed inactive-map draft. It saved both maps, undid and redid the pair, and reached both named arrivals in PIE using keyboard and gamepad interaction.
 - The packaged RTX 3060 benchmark walked the same 29.78 m Elderboom route twice in each weather condition at 1080p Epic. Clear averaged 82.94 FPS and rain 81.66 FPS. See [Performance targets](PERFORMANCE_TARGETS.md) for frame-time distributions and warm-up peaks.
+
+## Forgotten Catacombs
+
+- Added a dungeon branch from Crownfall's west aisle with a sloped processional, the Keepers' Rest burial chamber, and a service passage that loops back to a two-way ladder.
+- Rendered PIE followed the descent with no measured fall, climbed the 3.6 m ladder both ways, and returned to the named west-aisle arrival before taking Crownfall's original exit to Eldervale. The regional clock advanced underground while the catacombs kept their authored lighting.
+
+## Highcrest Capital, Castle and Zeppelin Station
+
+- Built the first Highcrest district around the gate market, the 6 m Marble Stair and the upper promenade. Added reciprocal travel with Faymere, Crownfall's east aisle, the scaled overworld, Highcrest Castle and Zeppelin Station.
+- Local PIE walked the castle's 3.3 m rampart loop and the station's 8.3 m climb from the ticket hall to the boarding gallery without a measured fall. The integrated run used all ten Highcrest travel legs with grounded arrivals at the exact named markers and kept the same Eldervale clock throughout.
+- Brought Highcrest's gate camera closer and reduced the paving pattern scale. The same 176 cm player capsule projects to 23% of the 16:9 frame at the gate and 21% in Terrace Plaza. Revised station cameras keep the whole player in view at the ticket hall, stair landing, and boarding gallery.
+- Rebuilt the Win64 package, launched Elderboom and each of the three new maps, and captured the revised station entrance from the packaged game.
+
+## Eldervale discovery trail, Highcrest Keep and Zeppelin Cabin
+
+- Added the Wayfarer's Journal and a four-stop discovery trail from Elderboom through Whisperwood and Faymere to Highcrest. The journal also records the Keepers' ledger in the Catacombs, the garrison roll in the Keep and the pilot's chart in the Cabin.
+- Opened the Castle's upper terrace to a playable keep and archive. Opened the Station's boarding gallery to the moored zeppelin's passenger cabin. Both branches have return doors to named arrivals.
+- Integrated PIE walked all seven discoveries, reread a landmark without duplicating it, and took fourteen travel legs with grounded arrivals at the exact named markers. The recorded inn visit survived every transition.
+- A fresh editor process reopened the same save, restored all seven journal entries and confirmed the inn lamp was still off. The test exercised keyboard and simulated gamepad journal controls.
+- Rebuilt the editor and Win64 Development targets. The packaged build launched into Elderboom, Highcrest Keep and Zeppelin Cabin, and rendered the Cabin on the RTX 3060.
+
+## Waystations and the River Dispatch
+
+- Added four Recast-validated waystations. Checking in saves a named return point and resting advances to the next 06:00. Existing exploration saves also record the day and hour, which drive the weather forecast on restart.
+- Added the River Dispatch from Elderboom through Faymere to Highcrest. Its three handoffs update the journal. Delivery opens the two-way coach route between the village and Terrace Plaza.
+- PIE walked the whole quest, tested both rest controls and verified the coach lock before delivery. The five departures reached their named starts with zero horizontal offset. Rendered PIE restarted at Terrace Waystation with the saved day, afternoon hour, mist forecast and completed dispatch.
+- Rebuilt Win64 Development and verified fresh startup in Elderboom, saved startup at the Terrace Waystation and the explicit Elderboom startup override.
+- Reloaded a save from the previous build. All seven discoveries, the inn visit and the unlit lamp were preserved.
