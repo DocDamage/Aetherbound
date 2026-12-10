@@ -52,6 +52,18 @@ Restore the owned Crownfall pack at `Content/Crownfall`. Keep its packed level a
 
 Run `Scripts/Run-EditorPython.ps1 -Script Tests/crownfall_pie.py`. The test enters from the overworld, uses the east spiral stair to reach the upper gallery and descend to the nave, then returns to the overworld. The report is `Saved/FabImport/CrownfallPIE.json`. Use `-Render` for scene captures after the cathedral's assets have compiled.
 
+The east side of the nave has a maintenance ledge, a ladder and a call lift to the service landing. Face the ledge and press Space or the south face button to mantle. Use E or the west face button to mount the ladder, then climb with W/S or the left stick. The ladder releases onto the floor at either end. Use the same interact button at an empty call station or aboard the platform. The upper gate opens when the lift reaches the landing.
+
+Run `Scripts/Run-EditorPython.ps1 -Script Tests/crownfall_vertical_pie.py` for the mantle, both ladder and lift directions, and the return to Eldervale. The report is `Saved/FabImport/CrownfallVerticalPIE.json`. Set `AB_CROWNFALL_CATHEDRAL_ONLY=1` for a cathedral-only commissioning pass when the overworld already has its Crownfall entrance.
+
+## Previewing time and weather
+
+Eldervale starts at 09:30 and advances through one game day every 48 real-time minutes. Map travel keeps the same clock during the session. Elderboom starts clear, Whisperwood starts misty, Faymere starts rainy and the overworld starts clear. Crownfall keeps its authored interior lighting and follows the shared clock.
+
+The `ABEnvironmentController` actor exposes a region profile, references to the existing sun, skylight and fog, and weather preview functions. Place one controller on a new map to set a custom profile. Use the world clock's `SetHour` and the actor's `PreviewWeather` and `ResumeForecast` in PIE. Day length is configurable as `DayLengthMinutes` under `[/Script/Aetherbound.ABWorldClock]` in Game config.
+
+Run `Scripts/Run-EditorPython.ps1 -Script Tests/eldervale_environment_pie.py -Render` for scene captures, midnight rollover, time across five maps and precipitation scaling. Reports and captures are under `Saved/FabImport`.
+
 Use `Scripts/Package-Elderboom.ps1` to create the local Win64 Development package under `Artifacts/Elderboom-Development`. The script cooks Elderboom and adds the commissioned Whisperwood, Faymere, Crownfall and overworld maps when present.
 
 Refresh the asset snapshot with `Scripts/Backup-SourceAssets.ps1 -BackupRoot <private-backup-folder>`. The snapshot includes source, content, the private catalog and the local startup configuration.

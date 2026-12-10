@@ -63,3 +63,20 @@
 - Integrated a project copy of the owned native cathedral. Added reciprocal travel from east of Faymere, camera framing in the nave and stair towers, and floor visibility for both galleries. The local Recast build has 88 active tiles.
 - Headless PIE entered from the overworld, followed the east spiral up 11 m to the gallery and walked back down. It reached all four sampled elevation bands on the way up and down with zero measured fall distance, then returned to the named overworld arrival.
 - The rendered check hit its load timeout on the initial asset build. The direct Elderboom, Whisperwood and Faymere travel regression passed. Rebuilt Win64 Development and smoke-tested startup into Crownfall and its overworld return point.
+
+## Crownfall service landing
+
+- Added a mantle ledge, an 11.2 m maintenance ladder and a two-stop lift with call stations and an upper gate. The service landing connects to the existing east gallery.
+- PIE mantled the 120 cm ledge, stopped and resumed on the ladder, climbed and descended, and stayed grounded during both 11.04 m lift trips. The Crownfall exit returned the player to the named overworld arrival with zero horizontal offset.
+
+## Eldervale time and weather
+
+- Added a session clock shared across map travel with regional forecasts, sun and sky lighting, moonlight, mist and rain. Crownfall retains its authored interior lighting.
+- Rendered PIE captured day, night, rain and mist in Elderboom, then carried the clock through Whisperwood, Faymere, the overworld and Crownfall. The clock rolled over at midnight. The low and high Effects settings produced 36 and 180 active rain streaks in the same scene.
+- Rebuilt and smoke-tested the Win64 Development package in all five maps. Each map loaded its regional environment controller, and the packaged cathedral loaded both traversal actors.
+
+## Reciprocal trailhead editor
+
+- Added paired map drafts and Recast previews to World Builder. Each end records the validated route against the saved map revision. Both arrival markers and departure triggers are created in one transaction.
+- The automated editor test rejected an off-mesh arrival and a changed inactive-map draft. It saved both maps, undid and redid the pair, and reached both named arrivals in PIE using keyboard and gamepad interaction.
+- The packaged RTX 3060 benchmark walked the same 29.78 m Elderboom route twice in each weather condition at 1080p Epic. Clear averaged 82.94 FPS and rain 81.66 FPS. See [Performance targets](PERFORMANCE_TARGETS.md) for frame-time distributions and warm-up peaks.

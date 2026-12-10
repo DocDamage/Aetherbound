@@ -1,5 +1,6 @@
 #include "Modules/ModuleManager.h"
 #include "SWBPanel.h"
+#include "SWBTrailheadPanel.h"
 #include "ToolMenus.h"
 #include "Framework/Docking/TabManager.h"
 #include "Widgets/Docking/SDockTab.h"
@@ -9,6 +10,7 @@
 namespace
 {
     const FName WorldBuilderTabId(TEXT("AetherboundWorldBuilder"));
+    const FName TrailheadTabId(TEXT("AetherboundTrailheadEditor"));
 }
 
 class FAetherboundWorldBuilderModule final : public IModuleInterface
@@ -26,6 +28,14 @@ public:
             .SetDisplayName(LOCTEXT("Title", "Aetherbound World Builder"))
             .SetTooltipText(LOCTEXT("Tooltip", "Browse the local Fab catalog and inspect the current level."));
 
+        FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TrailheadTabId, FOnSpawnTab::CreateLambda(
+            [](const FSpawnTabArgs&)
+            {
+                return SNew(SDockTab).TabRole(ETabRole::NomadTab)[SNew(SWBTrailheadPanel)];
+            }))
+            .SetDisplayName(LOCTEXT("TrailheadTitle", "Aetherbound Trailheads"))
+            .SetMenuType(ETabSpawnerMenuType::Hidden);
+
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(
             this, &FAetherboundWorldBuilderModule::RegisterMenus));
     }
@@ -34,6 +44,7 @@ public:
     {
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
+        FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TrailheadTabId);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(WorldBuilderTabId);
     }
 

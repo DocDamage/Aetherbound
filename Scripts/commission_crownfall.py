@@ -1,6 +1,7 @@
 """Commission the owned cathedral, its spiral route and the Eldervale approach."""
 
 import json
+import os
 from pathlib import Path
 import sys
 import traceback
@@ -90,6 +91,111 @@ def frame_cathedral():
                 unreal.WBLevelTools.set_camera_occlusion_trace(component, True)
 
 
+def add_vertical_routes():
+    cube = ASSETS.load_asset("/Engine/BasicShapes/Cube")
+    wood = ASSETS.load_asset("/Game/Hearthvale/Material/Instances/MI_WoodPlanks_Old")
+    stone = ASSETS.load_asset("/Game/Crownfall/Assets/AltarAssets/MI_BrickStone")
+    ladder_mesh = ASSETS.load_asset("/Game/Hearthvale/Meshes/Furniture/SM_Ladder_A")
+    if not all((cube, wood, stone, ladder_mesh)):
+        raise RuntimeError("Crownfall traversal meshes and materials must be installed")
+
+    def block(name, position, size, material=wood, *, navigation=True):
+        actor = place(unreal.StaticMeshActor, f"Crownfall {name}", unreal.Vector(*position), unreal.Rotator())
+        mesh = actor.static_mesh_component
+        mesh.set_static_mesh(cube)
+        mesh.set_material(0, material)
+        mesh.set_collision_profile_name("BlockAll")
+        actor.set_actor_scale3d(unreal.Vector(*size) / 100.0)
+        unreal.WBLevelTools.set_component_navigation(mesh, navigation)
+        return actor
+
+    # A timber maintenance landing covers the native stone trim on the gallery edge.
+    # The original map remains available with its continuous handrail.
+    native_rail = next(actor for actor in ACTORS.get_all_level_actors()
+                       if actor.get_actor_label() == "S_HandrailV6")
+    native_rail.set_actor_hidden_in_game(True)
+    native_rail.set_actor_enable_collision(False)
+    native_rail.set_is_temporarily_hidden_in_editor(True)
+    unreal.WBLevelTools.set_component_navigation(native_rail.static_mesh_component, False)
+    decking = [
+        block("Service Landing", (748, 1635, 1106), (282, 390, 28)),
+        block("Ladder Landing", (581, 1510, 1106), (58, 140, 28)),
+        block("South Landing Rail", (695, 1448, 1175), (312, 16, 110)),
+        block("North Landing Rail", (720, 1824, 1175), (256, 16, 110)),
+        block("Landing Rail Between Routes", (598, 1609, 1175), (16, 64, 110)),
+        block("Gallery Rail Extension", (833, 1883, 1155), (22, 118, 110)),
+    ]
+
+    ladder_type = unreal.load_class(None, "/Script/Aetherbound.ABTraversalLadder")
+    ladder = place(ladder_type, "Crownfall Maintenance Ladder", unreal.Vector(506, 1510, 0), unreal.Rotator())
+    ladder.set_editor_property("rise", 1120.0)
+    ladder.set_editor_property("upper_landing_distance", 152.0)
+
+    for index in range(5):
+        actor = place(unreal.StaticMeshActor, f"Crownfall Ladder Section {index + 1}", unreal.Vector(),
+                      unreal.Rotator())
+        mesh = actor.static_mesh_component
+        mesh.set_static_mesh(ladder_mesh)
+        mesh.set_collision_profile_name("NoCollision")
+        unreal.WBLevelTools.set_component_navigation(mesh, False)
+        actor.set_actor_scale3d(unreal.Vector(1, 1, 1))
+        _, extent, _ = unreal.SystemLibrary.get_component_bounds(mesh)
+        if extent.x > extent.y:
+            actor.set_actor_rotation(unreal.Rotator(yaw=90), True)
+            _, extent, _ = unreal.SystemLibrary.get_component_bounds(mesh)
+        actor.set_actor_scale3d(unreal.Vector(19 / max(extent.x, 1), 43 / max(extent.y, 1),
+                                             112 / max(extent.z, 1)))
+        center, _, _ = unreal.SystemLibrary.get_component_bounds(mesh)
+        actor.set_actor_location(unreal.Vector(554, 1510, 112 + 224 * index) - center, False, True)
+
+    lift_type = unreal.load_class(None, "/Script/Aetherbound.ABTraversalLift")
+    lift = place(lift_type, "Crownfall Gallery Lift", unreal.Vector(507, 1720, 0), unreal.Rotator())
+    lift.set_editor_property("rise", 1104.0)
+    lift.set_editor_property("lower_call", unreal.Vector(-205, 0, 0))
+    lift.set_editor_property("upper_call", unreal.Vector(212, 0, 1120))
+    for name, position, scale in (("platform", (0, 0, 4), (1.98, 1.72, .24)),
+                                  ("upper_gate", (110, 0, 1177), (.18, 1.80, 1.14))):
+        mesh = lift.get_editor_property(name)
+        mesh.set_static_mesh(cube)
+        mesh.set_material(0, wood)
+        mesh.set_relative_location(unreal.Vector(*position), False, True)
+        mesh.set_relative_scale3d(unreal.Vector(*scale))
+
+    # Keep the platform path clear between the posts and leave the west face open at the nave.
+    for y, side in ((1626, "South"), (1814, "North")):
+        for x, depth in ((411, "Outer"), (599, "Inner")):
+            block(f"Lift {side} {depth} Guide", (x, y, 592), (16, 14, 1184), navigation=False)
+        block(f"Lift {side} Guard", (505, y, 570), (170, 10, 1060), navigation=False)
+    block("Lift Header", (506, 1720, 1390), (232, 214, 25), navigation=False)
+    block("Nave Call Post", (302, 1660, 48), (16, 15, 96), navigation=False)
+    block("Gallery Call Post", (715, 1804, 1168), (16, 15, 96), navigation=False)
+
+    block("Nave Maintenance Ledge", (274, 1460, 60), (118, 132, 120), stone)
+    block("Ledge Return Step", (351, 1460, 30), (36, 132, 60), stone)
+
+    for name, message, position in (
+        ("Ladder", "Gallery ladder", (525, 1470, 153)),
+        ("Nave Call", "Gallery lift", (299, 1660, 114)),
+        ("Gallery Call", "Nave lift", (701, 1804, 1233)),
+        ("Ledge", "Jump to mantle", (211, 1460, 142)),
+    ):
+        marker = place(unreal.TextRenderActor, f"Crownfall {name} Sign", unreal.Vector(*position), unreal.Rotator(yaw=180))
+        letters = marker.get_editor_property("text_render")
+        letters.set_text(unreal.Text(message))
+        letters.set_world_size(19)
+        letters.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
+        letters.set_text_render_color(unreal.Color(255, 236, 184, 255))
+
+    origin = unreal.Vector(712, 1635, 690)
+    kind = unreal.load_class(None, "/Script/Aetherbound.ABFloorVisibilityVolume")
+    visibility = place(kind, "Crownfall Service Landing Visibility", origin, unreal.Rotator())
+    visibility.get_editor_property("bounds").set_box_extent(unreal.Vector(335, 260, 690))
+    floor = unreal.ABFloorVisibilityLevel()
+    floor.set_editor_property("surface_height", 1120 - origin.z)
+    floor.set_editor_property("geometry", decking)
+    visibility.set_editor_property("floors", [floor])
+
+
 def verify_stairs(world):
     nav = unreal.WBLevelTools
     lower = nav.project_navigation_point(world, EAST_FOOT, NAV_EXTENT)
@@ -124,6 +230,8 @@ def commission_cathedral():
     yield
     settings.set_editor_property("default_game_mode", ASSETS.load_asset(GAME_MODE).generated_class())
     frame_cathedral()
+    add_vertical_routes()
+    yield from wait_for_navigation(world)
     initial = tagged_start("PlayerStart", "DefaultArrival", unreal.Vector(20, 1140, 94), -90)
     arrival = tagged_start("Crownfall Arrival from Overworld", "Crownfall.FromOverworld", unreal.Vector(20, 1470, 94), -90)
     exit_actor = travel_exit("Crownfall Return to Eldervale", "crownfall.to-overworld", "Eldervale Overworld", OVERWORLD,
@@ -186,8 +294,9 @@ def commission_overworld():
 
 def run():
     cathedral = yield from commission_cathedral()
-    overworld = yield from commission_overworld()
-    report = {"cathedral": cathedral, "overworld": overworld}
+    report = {"cathedral": cathedral}
+    if os.environ.get("AB_CROWNFALL_CATHEDRAL_ONLY") != "1":
+        report["overworld"] = yield from commission_overworld()
     output = Path(unreal.Paths.project_saved_dir()) / "FabImport" / "CrownfallCommission.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")

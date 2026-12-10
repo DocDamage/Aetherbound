@@ -4,6 +4,7 @@
 #include "Dom/JsonObject.h"
 #include "Editor.h"
 #include "EngineUtils.h"
+#include "Framework/Docking/TabManager.h"
 #include "GameFramework/PlayerStart.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/FileHelper.h"
@@ -75,6 +76,15 @@ void SWBPanel::Construct(const FArguments&)
                 SNew(SButton).Text(LOCTEXT("Play", "Play open level"))
                 .OnClicked(this, &SWBPanel::PlayOpenLevel)
                 .IsEnabled_Lambda([] { return GEditor && !GEditor->PlayWorld; })
+            ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(6, 0, 0, 0)
+            [
+                SNew(SButton).Text(LOCTEXT("Trailheads", "Trailhead editor"))
+                .OnClicked_Lambda([]
+                {
+                    FGlobalTabmanager::Get()->TryInvokeTab(FName(TEXT("AetherboundTrailheadEditor")));
+                    return FReply::Handled();
+                })
             ]
         ]
         + SVerticalBox::Slot()

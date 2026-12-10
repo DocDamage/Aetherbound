@@ -1,6 +1,7 @@
 #include "ABPlayerController.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
+#include "../Movement/ABExplorer.h"
 #include "../World/ABTravelExit.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
@@ -64,10 +65,23 @@ AABTravelExit* AABPlayerController::FindTravelExit() const
 
 void AABPlayerController::Interact()
 {
-    const AABTravelExit* Exit = IsLocalController() ? FindTravelExit() : nullptr;
-    if (!Exit || FindBuildingDoor())
+    if (!IsLocalController())
+    {
+        return;
+    }
+    if (FindBuildingDoor() || FindInteriorLamp())
     {
         InteractWithBuilding();
+        return;
+    }
+    if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()); Explorer && Explorer->InteractWithTraversal())
+    {
+        return;
+    }
+
+    const AABTravelExit* Exit = FindTravelExit();
+    if (!Exit)
+    {
         return;
     }
 

@@ -13,4 +13,7 @@ public:
     AABExplorationMode();
 
     virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+
+protected:
+    virtual void BeginPlay() override;
 };

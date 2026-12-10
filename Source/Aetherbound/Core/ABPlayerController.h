@@ -38,6 +38,7 @@ public:
     AABTravelExit* FindTravelExit() const;
 
     void Interact();
+    bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
     bool HasVisitedBuilding(FName BuildingId) const;

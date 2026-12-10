@@ -1,6 +1,7 @@
 #include "ABExplorationHUD.h"
 
 #include "ABPlayerController.h"
+#include "../Movement/ABExplorer.h"
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABRoomLamp.h"
 #include "../World/ABTravelExit.h"
@@ -15,8 +16,10 @@ void AABExplorationHUD::DrawHUD()
     const AABPlayerController* Player = Cast<AABPlayerController>(GetOwningPlayerController());
     const AABBuildingDoor* Door = Player ? Player->FindBuildingDoor() : nullptr;
     const AABRoomLamp* Lamp = Player && !Door ? Player->FindInteriorLamp() : nullptr;
-    const AABTravelExit* Exit = Player && !Door && !Lamp ? Player->FindTravelExit() : nullptr;
-    if (!Canvas || (!Door && !Lamp && !Exit))
+    const AABExplorer* Explorer = Player ? Cast<AABExplorer>(Player->GetPawn()) : nullptr;
+    const FText Traversal = Explorer && !Door && !Lamp ? Explorer->GetTraversalPrompt() : FText::GetEmpty();
+    const AABTravelExit* Exit = Player && !Door && !Lamp && Traversal.IsEmpty() ? Player->FindTravelExit() : nullptr;
+    if (!Canvas || (!Door && !Lamp && Traversal.IsEmpty() && !Exit))
     {
         return;
     }
@@ -32,6 +35,10 @@ void AABExplorationHUD::DrawHUD()
     {
         Message = Lamp->IsLit() ? LOCTEXT("ExtinguishLamp", "E / West button   Extinguish lamp")
                                 : LOCTEXT("LightLamp", "E / West button   Light lamp");
+    }
+    else if (!Traversal.IsEmpty())
+    {
+        Message = Traversal;
     }
     else
     {

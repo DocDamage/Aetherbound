@@ -12,6 +12,7 @@
 
 AABExplorer::AABExplorer()
 {
+    PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(32.0f, 88.0f);
     GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -88.0), FRotator(0.0, -90.0, 0.0));
     bUseControllerRotationYaw = false;
@@ -90,7 +91,7 @@ void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
     Enhanced->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AABExplorer::OnMove);
     Enhanced->BindAction(MoveAction, ETriggerEvent::Completed, this, &AABExplorer::ReleaseMove);
     Enhanced->BindAction(MoveAction, ETriggerEvent::Canceled, this, &AABExplorer::ReleaseMove);
-    Enhanced->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+    Enhanced->BindAction(JumpAction, ETriggerEvent::Started, this, &AABExplorer::OnJumpStarted);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACharacter::StopJumping);
     Enhanced->BindAction(InteractAction, ETriggerEvent::Started, this, &AABExplorer::OnInteract);
@@ -117,6 +118,16 @@ void AABExplorer::MoveFromView(const FVector2D& Axis)
         return;
     }
 
+    if (IsOnLadder())
+    {
+        ClimbInput = FMath::Clamp(Axis.Y, -1.0, 1.0);
+        return;
+    }
+    if (IsMantling())
+    {
+        return;
+    }
+
     const APlayerController* Player = Cast<APlayerController>(GetController());
     if (!HeldMoveYaw.IsSet())
     {
@@ -134,6 +145,7 @@ void AABExplorer::MoveFromView(const FVector2D& Axis)
 void AABExplorer::ReleaseMove()
 {
     HeldMoveYaw.Reset();
+    ClimbInput = 0.0;
 }
 
 void AABExplorer::EndPlay(const EEndPlayReason::Type EndPlayReason)

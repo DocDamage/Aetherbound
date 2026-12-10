@@ -2,6 +2,9 @@
 #include "ABExplorationHUD.h"
 #include "ABPlayerController.h"
 #include "../Movement/ABExplorer.h"
+#include "../World/ABEnvironmentController.h"
+#include "../World/ABWeatherBenchmark.h"
+#include "Engine/World.h"
 #include "Engine/PlayerStartPIE.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
@@ -12,6 +15,17 @@ AABExplorationMode::AABExplorationMode()
     PlayerControllerClass = AABPlayerController::StaticClass();
     DefaultPawnClass = AABExplorer::StaticClass();
     HUDClass = AABExplorationHUD::StaticClass();
+}
+
+void AABExplorationMode::BeginPlay()
+{
+    Super::BeginPlay();
+    if (AABEnvironmentController::HasEldervaleProfile(*GetWorld()) &&
+        !UGameplayStatics::GetActorOfClass(this, AABEnvironmentController::StaticClass()))
+    {
+        GetWorld()->SpawnActor<AABEnvironmentController>();
+    }
+    ABWeatherBenchmark::Start(*GetWorld());
 }
 
 AActor* AABExplorationMode::ChoosePlayerStart_Implementation(AController* Player)
