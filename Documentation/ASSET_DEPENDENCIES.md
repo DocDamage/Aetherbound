@@ -25,6 +25,7 @@
 | Verdanth | Authored route, lifted walkways and water sites using Jungle Ruins Kit, woodland meshes, and station and dock materials |
 | Tidebreak | Authored terraces, bridges and approaches using Hivemind Medieval Docks, Docks VOL2 Powell, Townsmith and station materials |
 | Tidebreak chapter and Nerathis Wreck Landing | The local townfolk, Road Troll, Cogpilgrim and Forge Guardian rigs, existing shop meshes, Docks VOL2 Powell boats, Underwater Shipwreck hull and coral meshes, and Atlantis Ruins masonry at their original mount paths |
+| Nerathis submerged ruins | Atlantis Ruins columns, statues and reef meshes, Underwater Shipwreck coral, Crownfall masonry, the Stone Golem's native rig and combat takes, the Teuthisan rig and motion takes, and a Fantasy Crystal Cave crystal |
 | Regional trailheads | The Hearthvale beam in `/Game/Hearthvale/Meshes/Planks` and a soft reference to the destination level |
 | Eldervale waystations and coach signs | Engine cube meshes with Crownfall stone and trim materials, native waystation actors and named Player Starts |
 | The Silent Watch quest | Crownfall's posed knight and arch, and Hearthvale furnishings |
@@ -49,7 +50,6 @@ The local Melee Trace, Advanced Inventory System AAA, Cometforge NPC, and Advanc
 | Location | Planned packs |
 | --- | --- |
 | Frostheim | Dragon Cave |
-| Nerathis inner ruins | Underwater Shipwreck and Atlantis Ruins |
 | Skyreach | City of Height and God City |
 | Solkaris | Alien Biomass |
 | Kenzora | Feudal Japan |

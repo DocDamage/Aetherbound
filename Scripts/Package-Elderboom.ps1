@@ -44,6 +44,8 @@ $regionalMaps = 'Eldervale/CoastalHometown/L_CoastalHometown',
     'Tidebreak/TideglassMarsh/L_TideglassMarsh', 'Tidebreak/WreckwaterCove/L_WreckwaterCove',
     'Tidebreak/BreakwaterCitadel/L_BreakwaterCitadel',
     'Nerathis/WreckLanding/L_WreckLanding',
+    'Nerathis/DrownedVestibule/L_DrownedVestibule',
+    'Nerathis/LanternSanctum/L_LanternSanctum',
     'Overworld/L_EldervaleOverworld'
 foreach ($region in $regionalMaps) {
     $localMap = "Aetherbound/World/$region"

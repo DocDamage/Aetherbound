@@ -29,6 +29,13 @@ void AABDiscoveryPresentation::ApplyState(bool bDiscovered)
     bAfterDiscovery = bDiscovered;
     SetVisible(BeforeDiscovery, !bDiscovered);
     SetVisible(AfterDiscovery, bDiscovered);
+    for (AActor* Barrier : CollisionBeforeDiscovery)
+    {
+        if (IsValid(Barrier))
+        {
+            Barrier->SetActorEnableCollision(!bDiscovered);
+        }
+    }
     for (AActor* Effect : EffectsAfterDiscovery)
     {
         if (IsValid(Effect))

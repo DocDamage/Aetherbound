@@ -196,3 +196,11 @@ Speak to Sera at Netmakers' Square in Driftmarket. Use **R** at the nearby pilot
 Run `Scripts/commission_tidebreak_chapter.py` after the original Tidebreak maps and local marketplace dependencies are installed. It places the chapter actors and creates the Nerathis landing, then validates the approach, named arrivals and return route on Recast.
 
 Use `Tests/tidebreak_chapter_pie.py` in Unreal Editor with `-ABTidebreakTest=Run` and an isolated `-UserDir`. In a Win64 Development package, launch Driftmarket with the same flag. Rerun from Elderboom with `-ABTidebreakTest=Reload` and the same user directory to verify normal checkpoint resume and both ferry transfers. Optional `-ABTidebreakCapture` writes battle and field screenshots under the test instance's Saved directory.
+
+## The Lantern Below
+
+At Wreck Landing, examine the five-ring inscription and use the brass sluice to raise the slab. The Drowned Vestibule leads down through the portico to the counterweight gallery. Read the register to open the Lantern Sanctum. Defeat the Custodian, examine the signal lens, then retrace both doorways to the survey camp and the ferry.
+
+Run `Scripts/commission_nerathis_ruins.py` after `Scripts/commission_tidebreak_chapter.py` and restore the owned asset mounts in the dependency table. The ruins script adds both maps, updates the wreck gate and validates approaches in both directions on Recast.
+
+Use `Tests/nerathis_ruins_pie.py` with `-ABNerathisTest=Run` in PIE, or launch Wreck Landing with that flag in a Win64 Development build. Restart from Elderboom with `-ABNerathisTest=Reload` and the same isolated `-UserDir` to verify the survey checkpoint and open gates. Use `-ABNerathisCapture` to save screenshots.

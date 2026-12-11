@@ -36,6 +36,12 @@ public:
     FName RequiredClear;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
+    FName RequiredDiscovery;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
+    bool bSingleUse = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
     FABDiscoveryEntry Entry;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")

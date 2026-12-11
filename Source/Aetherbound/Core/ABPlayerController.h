@@ -156,6 +156,7 @@ public:
     bool IsCourierJournalPage() const { return GetJournalSelection() == CourierPageId; }
     bool IsIronreachJournalPage() const { return GetJournalSelection() == IronreachPageId; }
     bool IsTidebreakJournalPage() const { return GetJournalSelection() == TidebreakPageId; }
+    bool IsNerathisJournalPage() const { return GetJournalSelection() == NerathisPageId; }
     int32 GetJournalPageIndex() const { return JournalPageIndex; }
     int32 GetJournalPageCount() const { return JournalPages.Num(); }
     const FABDiscoveryEntry* GetJournalEntry() const;
@@ -193,11 +194,13 @@ private:
     const FABDiscoveryEntry* GetCourierPage() const;
     const FABDiscoveryEntry* GetIronreachPage() const;
     const FABDiscoveryEntry* GetTidebreakPage() const;
+    const FABDiscoveryEntry* GetNerathisPage() const;
     void SetWaystationNotice(const FText& Text);
     static const FName CourierPageId;
     static const FName CatacombsPageId;
     static const FName IronreachPageId;
     static const FName TidebreakPageId;
+    static const FName NerathisPageId;
     const FABDiscoveryEntry* GetCatacombsPage() const;
     bool SaveCatacombsProgress(EABCatacombsProgress Progress);
     void InteractWithCatacombsArchive();

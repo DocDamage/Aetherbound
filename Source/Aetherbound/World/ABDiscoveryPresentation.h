@@ -25,6 +25,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
     TArray<TObjectPtr<AActor>> EffectsAfterDiscovery;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Discovery")
+    TArray<TObjectPtr<AActor>> CollisionBeforeDiscovery;
+
     UFUNCTION(BlueprintPure, Category = "Discovery")
     bool IsAfterDiscovery() const { return bAfterDiscovery; }
 

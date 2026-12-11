@@ -40,7 +40,9 @@ The Estuary Watch saltwater gate opens onto Tidebreak. Saltwind Approach follows
 
 At Driftmarket, Tidekeeper Sera sends the five to compare the new eclipse signals with the Beacon Observatory log. The harbor has a rest checkpoint and an outfitter. Tideglass Marsh and Wreckwater Cove have distinct repeatable ambushes. The Breakwater Warden telegraphs a party-wide surge and leaves an opening while it recovers. With the Warden defeated, the pilot at the quay offers passage to Nerathis.
 
-Nerathis begins at a wreck landing with a serviceable dock and a survey camp. The shore walk follows a wreck and descends to the sealed gate from which the second light was sighted. The pilot stays at the landing for the return voyage to Breakwater Citadel.
+Nerathis begins at a wreck landing with a serviceable dock and a survey camp. The shore walk descends past the wreck to the gate from which the second light was sighted. Its inscription gives the sequence for releasing the brass sluice. The pilot stays at the landing for the return voyage to Breakwater Citadel.
+
+The Drowned Vestibule descends into the old portico and leads through the counterweight gallery. The gallery register opens the inner door to the Lantern Sanctum. Ambushes on the portico and pillar walk draw from separate enemy pools. Beyond them, the Abyssal Custodian protects the signal lens. Guard during Pressure Break and strike while it recovers. The lens explains the light seen from shore and points deeper under Nerathis. Both doors remain usable for the return to the survey camp.
 
 Four signed waystations follow the regional road. Elderboom's stands near the village arrival, Whisperwood's at the birch trail, Faymere's near the river approach and Highcrest's in Terrace Plaza. Coach boards beside the two endpoints connect their waystation arrivals once the River Dispatch is delivered.
 

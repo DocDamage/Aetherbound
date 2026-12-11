@@ -175,7 +175,8 @@ bool AABPartyBattleEncounter::BeginContactAttack(int32 Attacker, int32 Target, U
     const FVector Shoulder = bHasArm ? BonePoint(*Source, UpperArm) : Source->Bounds.Origin;
     const float ReachWithArm = bHasArm ?
         (FVector::Distance(Shoulder, BonePoint(*Source, Forearm)) +
-            FVector::Distance(BonePoint(*Source, Forearm), BonePoint(*Source, Hand))) * 0.68 : 38.0f;
+            FVector::Distance(BonePoint(*Source, Forearm), BonePoint(*Source, Hand))) * 0.68 :
+        FMath::Max(38.0f, Source->Bounds.BoxExtent.GetMin() * 0.65f);
     const float Approach = FMath::Max(0.0, FVector::Dist2D(Defender->GetComponentLocation(), MovingHome.GetLocation()) -
         ReachWithArm - WeaponLength - FVector::Dist2D(Aim, Defender->GetComponentLocation()));
     ApproachEnd = MovingHome.GetLocation() + Forward * Approach;
@@ -317,6 +318,15 @@ void AABPartyBattleEncounter::UpdateContactPose(float Progress, bool bImpact)
     Source->RefreshBoneTransforms();
     if (!ContactPose || UpperArm.IsNone() || Forearm.IsNone() || Hand.IsNone())
     {
+        if (ContactPose)
+        {
+            // Creatures with a different limb layout use their authored strike pose and a short body lunge.
+            const float Lunge = Ease(Progress / 0.56f) * Ease((1.0f - Progress) / 0.44f);
+            Source->SetWorldLocation(ApproachEnd + Forward * 24.0f * Lunge);
+            ContactPose->SetWorldTransform(Source->GetComponentTransform());
+            ContactPose->CopyPoseFromSkeletalComponent(Source);
+            ContactPose->RefreshBoneTransforms();
+        }
         return;
     }
 

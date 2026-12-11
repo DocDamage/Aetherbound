@@ -192,3 +192,10 @@
 - Tideglass Marsh and Wreckwater Cove each draw from two repeatable opponents. The battles stage all five warriors on open coastal decks. The Breakwater Warden announces a heavy party-wide strike, then spends a turn recovering while taking extra damage.
 - Claiming passage opens the ferry between the pilots' quay and Nerathis Wreck Landing. Recast checks cover both docks, the descent along the wreck shelf and the approach to the sealed gate. The survey camp is a saved checkpoint.
 - Rendered PIE and the Win64 Development build on the RTX 3060 both passed the full chapter and a fresh-process reload. They covered repeatable ambushes, the Warden's defeat and retry, guard and recovery damage, the one-time reward, both ferry directions and the restored Nerathis checkpoint.
+
+## The Lantern Below
+
+- Opened the wreck gate with an inscription-driven sluice and added the Drowned Vestibule and Lantern Sanctum. Both routes have reciprocal entrances, saved gate states and Recast-verified approaches.
+- The portico and pillar walk each have two repeatable opponents. The Abyssal Custodian uses the Teuthisan rig and motion clips for its attack approach and windup. Defeating it opens the floodgate to the signal lens.
+- Added water caustics, flooded reef scenery and separate battle courts with room for all five warriors. The return path leads through the same ruins to the survey checkpoint and the Breakwater ferry.
+- Rendered PIE and the Win64 Development build on the RTX 3060 completed the route from the sealed wreck gate to the lens and back to Breakwater. The tests exercised every ambush profile, defeat and retry, guarded pressure damage, the recovery strike bonus, the one-time 135-gold reward, and persistence of the lens and checkpoint after restart.

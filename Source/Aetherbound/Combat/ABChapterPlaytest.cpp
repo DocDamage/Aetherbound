@@ -10,6 +10,7 @@
 #include "../Party/ABPartyGear.h"
 #include "../Party/ABPartyShop.h"
 #include "../World/ABDiscoveryMarker.h"
+#include "../World/ABDiscoveryPresentation.h"
 #include "../World/ABTravelExit.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "Containers/Ticker.h"
@@ -44,20 +45,41 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-FString EvidenceFolder(bool bTidebreak)
+enum class EChapter { Catacombs, Tidebreak, Nerathis };
+
+struct FChapterSpec
 {
-    return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() /
-        (bTidebreak ? TEXT("TidebreakTests") : TEXT("CatacombsTests")));
+    EChapter Chapter;
+    const TCHAR* Flag;
+    const TCHAR* CaptureFlag;
+    const TCHAR* LogPrefix;
+    const TCHAR* Evidence;
+    const TCHAR* RunMap;
+    const TCHAR* ReloadMap;
+};
+
+const FChapterSpec Chapters[] = {
+    {EChapter::Catacombs, TEXT("ABCatacombsTest="), TEXT("ABCatacombsCapture"), TEXT("AB_CATACOMBS_QUEST"),
+        TEXT("CatacombsTests"), Keep, Catacombs},
+    {EChapter::Tidebreak, TEXT("ABTidebreakTest="), TEXT("ABTidebreakCapture"), TEXT("AB_TIDEBREAK_CHAPTER"),
+        TEXT("TidebreakTests"), TEXT("L_Driftmarket"), TEXT("L_Elderboom")},
+    {EChapter::Nerathis, TEXT("ABNerathisTest="), TEXT("ABNerathisCapture"), TEXT("AB_NERATHIS_RUINS"),
+        TEXT("NerathisTests"), TEXT("L_WreckLanding"), TEXT("L_Elderboom")},
+};
+
+FString EvidenceFolder(const FChapterSpec& Spec)
+{
+    return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / Spec.Evidence);
 }
 
-void FinishRun(bool bPIE, bool bTidebreak, const FString& Mode, bool bSucceeded)
+void FinishRun(bool bPIE, const FChapterSpec& Spec, const FString& Mode, bool bSucceeded)
 {
     if (!bPIE)
     {
         FPlatformMisc::RequestExitWithStatus(false, bSucceeded ? 0 : 1);
         return;
     }
-    const FString Folder = EvidenceFolder(bTidebreak);
+    const FString Folder = EvidenceFolder(Spec);
     FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Folder);
     FFileHelper::SaveStringToFile(bSucceeded ? TEXT("OK") : TEXT("FAILED"), *(Folder / (Mode + TEXT(".result"))));
 }
@@ -67,7 +89,6 @@ enum class EInteraction { Archive, Roll, Seal, Exit, Dialogue, Waystation, Shop 
 
 namespace Tidebreak
 {
-const TCHAR* Market = TEXT("L_Driftmarket");
 const TCHAR* Marsh = TEXT("L_TideglassMarsh");
 const TCHAR* Cove = TEXT("L_WreckwaterCove");
 const TCHAR* Citadel = TEXT("L_BreakwaterCitadel");
@@ -80,6 +101,20 @@ const FName Passage(TEXT("tidebreak.breakwater-citadel.passage"));
 const FName Gate(TEXT("nerathis.wreck-landing.submerged-gate"));
 const FName Outbound(TEXT("breakwater-citadel.to-nerathis"));
 const FName Inbound(TEXT("wreck-landing.to-breakwater"));
+}
+
+namespace Nerathis
+{
+const TCHAR* Vestibule = TEXT("L_DrownedVestibule");
+const TCHAR* Sanctum = TEXT("L_LanternSanctum");
+const FName Sluice(TEXT("nerathis.wreck-landing.gate-sluice"));
+const FName Register(TEXT("nerathis.vestibule.sluice-register"));
+const FName Custodian(TEXT("nerathis.sanctum.abyssal-custodian"));
+const FName Lens(TEXT("nerathis.sanctum.signal-lens"));
+const FName Inbound(TEXT("wreck-landing.to-vestibule"));
+const FName Inward(TEXT("vestibule.to-sanctum"));
+const FName Outward(TEXT("sanctum.to-vestibule"));
+const FName Outbound(TEXT("vestibule.to-wreck-landing"));
 }
 
 struct FScene
@@ -118,7 +153,7 @@ struct FQuestRun
     bool bWalking = false;
     bool bCapture = false;
     bool bPIE = false;
-    bool bTidebreak = false;
+    const FChapterSpec* Spec = &Chapters[0];
     int32 GoldBeforeBoss = 0;
     int32 RecoveryHealth = 0;
     int32 GuardHealth[5] = {};
@@ -187,7 +222,7 @@ struct FQuestRun
         const FString Label = TEXT("Capture ") + Filename;
         Add(Label, [this, Filename = MoveTemp(Filename), bWaitingForFrame = false](const FScene& Scene) mutable
         {
-            const FString Folder = EvidenceFolder(bTidebreak);
+            const FString Folder = EvidenceFolder(*Spec);
             FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Folder);
             if (!bPIE)
             {
@@ -266,13 +301,20 @@ struct FQuestRun
     {
         Add(MoveTemp(Label), [this, Interaction, Id, Key, bTravel](const FScene& Scene)
         {
-            if (bTidebreak && Interaction == EInteraction::Exit && Scene.Player.GetPartyBattle()->IsBattleOpen())
+            if (Spec->Chapter != EChapter::Catacombs && Scene.Player.GetPartyBattle()->IsBattleOpen())
             {
                 const auto& Battle = *Scene.Player.GetPartyBattle();
-                if (Battle.GetPhase() == EABPartyBattlePhase::Result &&
-                    Battle.GetLastOutcome() != EABPartyBattleOutcome::Victory)
+                if (Battle.GetPhase() == EABPartyBattlePhase::Result)
                 {
-                    return Fail(TEXT("The party lost a coastal ambush while walking to the exit"));
+                    if (Battle.GetLastOutcome() != EABPartyBattleOutcome::Victory)
+                    {
+                        return Fail(TEXT("The party lost an ambush while walking to the interaction"));
+                    }
+                    if (const AABPartyBattleEncounter* Encounter = Cast<AABPartyBattleEncounter>(Scene.Player.GetViewTarget());
+                        Encounter && Encounter->bRandomEncounter)
+                    {
+                        UE_LOG(LogTemp, Display, TEXT("%s_REPEAT_AMBUSH %s"), Spec->LogPrefix, *Encounter->EncounterId.ToString());
+                    }
                 }
                 if (Battle.GetPhase() != EABPartyBattlePhase::ExecutingAttack)
                 {
@@ -375,7 +417,7 @@ struct FQuestRun
                 Press(Scene.Player, Key);
             }
             return Result;
-        }, bTidebreak && Interaction == EInteraction::Exit ? 240.0 : 65.0);
+        }, Spec->Chapter == EChapter::Catacombs ? 65.0 : 240.0);
     }
 
     void Arrive(const TCHAR* Map, FName Tag)
@@ -461,7 +503,7 @@ struct FQuestRun
         });
     }
 
-    void CoastalAmbush(FName Group, FVector Target, const TCHAR* Screenshot = nullptr)
+    void WalkIntoAmbush(FName Group, FVector Target, const TCHAR* Screenshot = nullptr)
     {
         Add(TEXT("Walk into ") + Group.ToString(), [this, Group, Target](const FScene& Scene)
         {
@@ -478,7 +520,7 @@ struct FQuestRun
             }
             AmbushGold = Scene.Player.GetPartyGold();
             AmbushReward = Encounter->GoldReward;
-            UE_LOG(LogTemp, Display, TEXT("AB_TIDEBREAK_AMBUSH %s"), *Encounter->EncounterId.ToString());
+            UE_LOG(LogTemp, Display, TEXT("%s_AMBUSH %s"), Spec->LogPrefix, *Encounter->EncounterId.ToString());
             return EStepResult::Done;
         });
         if (Screenshot)
@@ -494,7 +536,7 @@ struct FQuestRun
         });
     }
 
-    void WardenToResult()
+    void SurgeBossToResult()
     {
         Add(TEXT("Guard against the surge and strike during recovery"), [this](const FScene& Scene)
         {
@@ -503,11 +545,11 @@ struct FQuestRun
             if (Phase == EABPartyBattlePhase::Result)
             {
                 return Battle.GetLastOutcome() == EABPartyBattleOutcome::Victory && RecoveryHealth < 0
-                    ? EStepResult::Done : Fail(TEXT("The Warden did not fall after its recovery was used"));
+                    ? EStepResult::Done : Fail(TEXT("The boss did not fall after its recovery was used"));
             }
             if (Phase == EABPartyBattlePhase::Closed)
             {
-                return Fail(TEXT("Warden fight unexpectedly closed"));
+                return Fail(TEXT("The boss fight unexpectedly closed"));
             }
             if (Phase == EABPartyBattlePhase::ExecutingAttack)
             {
@@ -571,7 +613,7 @@ struct FQuestRun
             return;
         }
 
-        Arrive(Market, TEXT("DefaultArrival"));
+        Arrive(Spec->RunMap, TEXT("DefaultArrival"));
         Talk(Briefing);
         Use(TEXT("Rest at Driftmarket until dawn"), EInteraction::Waystation, TEXT("driftmarket"), EKeys::R);
         Expect(TEXT("Save the Driftmarket checkpoint"), [](const FScene& Scene)
@@ -586,7 +628,7 @@ struct FQuestRun
         });
         Key(TEXT("Close outfitter"), EKeys::Escape);
         Travel(TEXT("driftmarket.to-tideglass-marsh"), Marsh, TEXT("TideglassMarsh.FromDriftmarket"));
-        CoastalAmbush(TEXT("tidebreak.marsh"), FVector(-570, 671, 94), TEXT("TideglassBattle.png"));
+        WalkIntoAmbush(TEXT("tidebreak.marsh"), FVector(-570, 671, 94), TEXT("TideglassBattle.png"));
         const auto* MarshRetry = TEXT("Walk through the marsh again to trigger a repeatable encounter");
         Add(MarshRetry, [this, bHeadEast = false](const FScene& Scene) mutable
         {
@@ -612,7 +654,7 @@ struct FQuestRun
         BattleToResult(EABPartyBattleOutcome::Victory, EKeys::E);
         Key(TEXT("Close repeat ambush"), EKeys::E);
         Travel(TEXT("tideglass-marsh.to-wreckwater-cove"), Cove, TEXT("WreckwaterCove.FromTideglassMarsh"));
-        CoastalAmbush(TEXT("tidebreak.cove"), FVector(-560, -847, 94), TEXT("WreckwaterBattle.png"));
+        WalkIntoAmbush(TEXT("tidebreak.cove"), FVector(-560, -847, 94), TEXT("WreckwaterBattle.png"));
         Travel(TEXT("wreckwater-cove.to-breakwater-citadel"), Citadel, TEXT("BreakwaterCitadel.FromWreckwaterCove"));
         Use(TEXT("Read the Beacon Observatory log"), EInteraction::Roll, Beacon, EKeys::E);
         Expect(TEXT("Read the saved beacon entry in the journal"), [](const FScene& Scene)
@@ -645,7 +687,7 @@ struct FQuestRun
                 Scene.Player.GetPartyGold() == GoldBeforeBoss;
         });
         Use(TEXT("Retry the Breakwater Warden"), EInteraction::Seal, Boss, EKeys::E);
-        WardenToResult();
+        SurgeBossToResult();
         Key(TEXT("Collect the Warden's victory reward"), EKeys::E);
         Expect(TEXT("Pay exactly 90 gold and persist the Warden clear"), [this](const FScene& Scene)
         {
@@ -677,6 +719,136 @@ struct FQuestRun
         {
             return Scene.Player.HasDiscovered(Gate) && Scene.Player.HasDiscovered(Passage) &&
                 Scene.Player.HasClearedPartyEncounter(Boss);
+        });
+    }
+
+    void ReadNerathisEntry(FString Label, FName Id)
+    {
+        Use(MoveTemp(Label), EInteraction::Roll, Id, EKeys::E);
+        Expect(TEXT("Save the journal entry ") + Id.ToString(), [Id](const FScene& Scene)
+        {
+            return Scene.Player.HasDiscovered(Id) && Scene.Player.IsJournalOpen() && Scene.Player.GetJournalSelection() == Id;
+        });
+        Key(TEXT("Close the journal"), EKeys::J);
+    }
+
+    static bool WreckGateIsOpen(const FScene& Scene, bool bExpectedOpen)
+    {
+        for (const AABDiscoveryPresentation* State : TActorRange<AABDiscoveryPresentation>(&Scene.World))
+        {
+            if (State->DiscoveryId == Nerathis::Sluice)
+            {
+                return State->IsAfterDiscovery() == bExpectedOpen && State->CollisionBeforeDiscovery.Num() == 1 &&
+                    IsValid(State->CollisionBeforeDiscovery[0]) &&
+                    State->CollisionBeforeDiscovery[0]->GetActorEnableCollision() == !bExpectedOpen &&
+                    State->BeforeDiscovery.Num() == 1 && IsValid(State->BeforeDiscovery[0]) &&
+                    State->BeforeDiscovery[0]->IsHidden() == bExpectedOpen;
+            }
+        }
+        return false;
+    }
+
+    static bool CustodianGateIsOpen(const FScene& Scene, bool bExpectedOpen)
+    {
+        const AABPartyBattleEncounter* Encounter = Scene.Encounter(Nerathis::Custodian);
+        return Encounter && Encounter->IsCleared() == bExpectedOpen && Encounter->CompletionGate &&
+            Encounter->CompletionGate->GetActorEnableCollision() == !bExpectedOpen &&
+            Encounter->CompletionGate->IsHidden() == bExpectedOpen;
+    }
+
+    void BuildNerathisSteps()
+    {
+        using namespace Nerathis;
+        if (Mode == TEXT("Reload"))
+        {
+            Arrive(Tidebreak::Landing, TEXT("Waystation.nerathis"));
+            Expect(TEXT("Reload the gate state, sluice register, signal lens, Custodian clear and survey checkpoint"),
+                [](const FScene& Scene)
+            {
+                return WreckGateIsOpen(Scene, true) && Scene.Player.GetCheckpointArrival() == TEXT("Waystation.nerathis") &&
+                    Scene.Player.HasDiscovered(Tidebreak::Gate) && Scene.Player.HasDiscovered(Sluice) &&
+                    Scene.Player.HasDiscovered(Register) && Scene.Player.HasDiscovered(Lens) &&
+                    Scene.Player.HasClearedPartyEncounter(Custodian);
+            });
+            Travel(Inbound, Vestibule, TEXT("DrownedVestibule.FromLanding"));
+            Travel(Inward, Sanctum, TEXT("LanternSanctum.FromVestibule"));
+            Expect(TEXT("Restore the unlocked inner gate and keep the boss defeated"), [](const FScene& Scene)
+            {
+                return CustodianGateIsOpen(Scene, true) && Scene.Encounter(Custodian)->EnemyVisual &&
+                    Scene.Encounter(Custodian)->EnemyVisual->IsHidden();
+            });
+            return;
+        }
+
+        Arrive(Tidebreak::Landing, TEXT("DefaultArrival"));
+        Use(TEXT("Try the sealed wreck gate"), EInteraction::Exit, Inbound, EKeys::E);
+        Expect(TEXT("Keep the wreck gate physically shut before releasing the sluice"), [](const FScene& Scene)
+        {
+            const AABTravelExit* Gate = Scene.Player.FindTravelExit();
+            return Gate && Gate->ExitId == Inbound && !Scene.Player.CanUseTravelExit(*Gate) && WreckGateIsOpen(Scene, false);
+        });
+        ReadNerathisEntry(TEXT("Read the wreck gate's five-ring inscription"), Tidebreak::Gate);
+        ReadNerathisEntry(TEXT("Release the brass sluice"), Sluice);
+        Expect(TEXT("Raise the gate slab, disable its blocker and retire the sluice prompt"), [](const FScene& Scene)
+        {
+            const AABDiscoveryMarker* Marker = Scene.Player.FindDiscovery();
+            return WreckGateIsOpen(Scene, true) && (!Marker || Marker->DiscoveryId != Sluice);
+        });
+        Capture(TEXT("WreckGateOpen.png"));
+        Travel(Inbound, Vestibule, TEXT("DrownedVestibule.FromLanding"));
+        WalkIntoAmbush(TEXT("nerathis.vestibule.portico"), FVector(440, 0, -32), TEXT("PorticoAmbush.png"));
+
+        Use(TEXT("Check the inner door before finding the register"), EInteraction::Exit, Inward, EKeys::E);
+        Expect(TEXT("Require the sluice register at the inner door"), [](const FScene& Scene)
+        {
+            const AABTravelExit* Gate = Scene.Player.FindTravelExit();
+            return Gate && Gate->ExitId == Inward && !Scene.Player.CanUseTravelExit(*Gate);
+        });
+        ReadNerathisEntry(TEXT("Read the register in the counterweight gallery"), Register);
+        Travel(Inward, Sanctum, TEXT("LanternSanctum.FromVestibule"), EKeys::Gamepad_FaceButton_Left);
+        WalkIntoAmbush(TEXT("nerathis.sanctum.pillar-walk"), FVector(-720, 0, 94), TEXT("PillarWalkAmbush.png"));
+
+        Use(TEXT("Challenge the Abyssal Custodian"), EInteraction::Seal, Custodian, EKeys::E);
+        Expect(TEXT("Stage all five while the Custodian keeps the lens gate shut"), [this](const FScene& Scene)
+        {
+            GoldBeforeBoss = Scene.Player.GetPartyGold();
+            return Scene.Player.GetPartyBattle()->GetVisiblePartyCount() == 5 &&
+                Scene.Player.GetViewTarget() == Scene.Encounter(Custodian) && CustodianGateIsOpen(Scene, false);
+        });
+        Capture(TEXT("AbyssalCustodian.png"));
+        BattleToResult(EABPartyBattleOutcome::Defeat, EKeys::E);
+        Key(TEXT("Fall back to the entrance of the Custodian's court"), EKeys::E);
+        Expect(TEXT("Keep the boss available and preserve the wallet after defeat"), [this](const FScene& Scene)
+        {
+            return Scene.Player.GetViewTarget() == &Scene.Pawn && !Scene.Pawn.IsHidden() &&
+                !Scene.Player.IsMoveInputIgnored() && !Scene.Player.HasClearedPartyEncounter(Custodian) &&
+                Scene.Player.GetPartyGold() == GoldBeforeBoss && CustodianGateIsOpen(Scene, false);
+        });
+        Use(TEXT("Retry the Abyssal Custodian"), EInteraction::Seal, Custodian, EKeys::E);
+        SurgeBossToResult();
+        Key(TEXT("Claim the Custodian's victory reward"), EKeys::E);
+        Expect(TEXT("Persist the Custodian clear and open the floodgate with exactly 135 gold"), [this](const FScene& Scene)
+        {
+            return Scene.Player.HasClearedPartyEncounter(Custodian) && CustodianGateIsOpen(Scene, true) &&
+                Scene.Player.GetPartyGold() == GoldBeforeBoss + 135;
+        });
+        ReadNerathisEntry(TEXT("Recover the lantern's signal lens"), Lens);
+        Capture(TEXT("NerathisSignalLens.png"));
+        Travel(Outward, Vestibule, TEXT("DrownedVestibule.FromSanctum"));
+        Travel(Outbound, Tidebreak::Landing, TEXT("WreckLanding.FromVestibule"));
+        Expect(TEXT("Preserve both discoveries and the opened wreck gate on the return"), [](const FScene& Scene)
+        {
+            return Scene.Player.HasDiscovered(Register) && Scene.Player.HasDiscovered(Lens) && WreckGateIsOpen(Scene, true);
+        });
+        Use(TEXT("Save at the Nerathis survey camp"), EInteraction::Waystation, TEXT("nerathis"), EKeys::E);
+        Expect(TEXT("Set a saved return point at the survey camp"), [](const FScene& Scene)
+        {
+            return Scene.Player.GetCheckpointArrival() == TEXT("Waystation.nerathis");
+        });
+        Travel(Tidebreak::Inbound, Tidebreak::Citadel, TEXT("BreakwaterCitadel.FromNerathis"));
+        Expect(TEXT("Preserve the signal lens and Custodian clear on the return ferry"), [](const FScene& Scene)
+        {
+            return Scene.Player.HasDiscovered(Lens) && Scene.Player.HasClearedPartyEncounter(Custodian);
         });
     }
 
@@ -805,9 +977,9 @@ struct FQuestRun
         if (StepIndex == Steps.Num())
         {
             UE_LOG(LogTemp, Display, TEXT("%s_OK mode=%s runtime=%s arrivals=%d RecastWalkCm=%.1f"),
-                bTidebreak ? TEXT("AB_TIDEBREAK_CHAPTER") : TEXT("AB_CATACOMBS_QUEST"),
+                Spec->LogPrefix,
                 *Mode, bPIE ? TEXT("PIE") : TEXT("Game"), Arrivals, TotalWalkCm);
-            FinishRun(bPIE, bTidebreak, Mode, true);
+            FinishRun(bPIE, *Spec, Mode, true);
             return false;
         }
         FStep& Step = Steps[StepIndex];
@@ -819,7 +991,7 @@ struct FQuestRun
             if (Result == EStepResult::Done)
             {
                 UE_LOG(LogTemp, Display, TEXT("%s_STEP %s"),
-                    bTidebreak ? TEXT("AB_TIDEBREAK_CHAPTER") : TEXT("AB_CATACOMBS_QUEST"), *Step.Label);
+                    Spec->LogPrefix, *Step.Label);
                 ++StepIndex;
                 StepStarted = Now;
                 bWalking = false;
@@ -829,10 +1001,10 @@ struct FQuestRun
         if (!Error.IsEmpty() || Now - StepStarted > Step.TimeoutSeconds)
         {
             UE_LOG(LogTemp, Error, TEXT("%s_FAILED %s | %s | pawn=%s"),
-                bTidebreak ? TEXT("AB_TIDEBREAK_CHAPTER") : TEXT("AB_CATACOMBS_QUEST"),
+                Spec->LogPrefix,
                 *Step.Label, Error.IsEmpty() ? TEXT("Timed out") : *Error,
                 Pawn ? *Pawn->GetActorLocation().ToCompactString() : TEXT("missing"));
-            FinishRun(bPIE, bTidebreak, Mode, false);
+            FinishRun(bPIE, *Spec, Mode, false);
             return false;
         }
         return true;
@@ -848,8 +1020,16 @@ void ABChapterPlaytest::Start(UWorld& World)
 {
 #if !UE_BUILD_SHIPPING
     FString Mode;
-    const bool bTidebreak = FParse::Value(FCommandLine::Get(), TEXT("ABTidebreakTest="), Mode);
-    if (!bTidebreak && !FParse::Value(FCommandLine::Get(), TEXT("ABCatacombsTest="), Mode))
+    const FChapterSpec* Spec = nullptr;
+    for (const FChapterSpec& Candidate : Chapters)
+    {
+        if (FParse::Value(FCommandLine::Get(), Candidate.Flag, Mode))
+        {
+            Spec = &Candidate;
+            break;
+        }
+    }
+    if (!Spec)
     {
         return;
     }
@@ -862,14 +1042,12 @@ void ABChapterPlaytest::Start(UWorld& World)
         return;
     }
     const FString Level = UGameplayStatics::GetCurrentLevelName(&World);
-    const TCHAR* RunMap = bTidebreak ? Tidebreak::Market : Keep;
-    const TCHAR* ReloadMap = bTidebreak ? TEXT("L_Elderboom") : Catacombs;
-    if ((Mode == TEXT("Run") && Level != RunMap) || (Mode == TEXT("Reload") && Level != ReloadMap) ||
+    if ((Mode == TEXT("Run") && Level != Spec->RunMap) || (Mode == TEXT("Reload") && Level != Spec->ReloadMap) ||
         (Mode != TEXT("Run") && Mode != TEXT("Reload")))
     {
         UE_LOG(LogTemp, Error, TEXT("%s_FAILED use Run in %s or Reload in %s"),
-            bTidebreak ? TEXT("AB_TIDEBREAK_CHAPTER") : TEXT("AB_CATACOMBS_QUEST"), RunMap, ReloadMap);
-        FinishRun(World.WorldType == EWorldType::PIE, bTidebreak, Mode, false);
+            Spec->LogPrefix, Spec->RunMap, Spec->ReloadMap);
+        FinishRun(World.WorldType == EWorldType::PIE, *Spec, Mode, false);
         return;
     }
     const TSharedRef<FQuestRun> Test = MakeShared<FQuestRun>();
@@ -878,15 +1056,13 @@ void ABChapterPlaytest::Start(UWorld& World)
     Test->Instance = World.GetGameInstance();
     Test->Mode = Mode;
     Test->bPIE = World.WorldType == EWorldType::PIE;
-    Test->bTidebreak = bTidebreak;
-    Test->bCapture = FParse::Param(FCommandLine::Get(), bTidebreak ? TEXT("ABTidebreakCapture") : TEXT("ABCatacombsCapture"));
-    if (bTidebreak)
+    Test->Spec = Spec;
+    Test->bCapture = FParse::Param(FCommandLine::Get(), Spec->CaptureFlag);
+    switch (Spec->Chapter)
     {
-        Test->BuildTidebreakSteps();
-    }
-    else
-    {
-        Test->BuildSteps();
+        case EChapter::Catacombs: Test->BuildSteps(); break;
+        case EChapter::Tidebreak: Test->BuildTidebreakSteps(); break;
+        case EChapter::Nerathis: Test->BuildNerathisSteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));

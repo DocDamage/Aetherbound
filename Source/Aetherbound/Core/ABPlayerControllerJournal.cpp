@@ -14,6 +14,7 @@
 
 const FName AABPlayerController::IronreachPageId(TEXT("quest.ironreach.last-train"));
 const FName AABPlayerController::TidebreakPageId(TEXT("quest.tidebreak.two-lights"));
+const FName AABPlayerController::NerathisPageId(TEXT("quest.nerathis.lantern-below"));
 
 namespace
 {
@@ -116,7 +117,9 @@ AABDiscoveryMarker* AABPlayerController::FindDiscovery() const
         AABDiscoveryMarker* Marker = CastChecked<AABDiscoveryMarker>(Actor);
         const double Distance = FVector::DistSquared(Explorer->GetActorLocation(), Marker->GetActorLocation());
         if (!Marker->DiscoveryId.IsNone() && !Marker->Entry.Title.IsEmpty() &&
+            (!Marker->bSingleUse || !HasDiscovered(Marker->DiscoveryId)) &&
             (Marker->RequiredClear.IsNone() || HasClearedPartyEncounter(Marker->RequiredClear)) &&
+            (Marker->RequiredDiscovery.IsNone() || HasDiscovered(Marker->RequiredDiscovery)) &&
             (Distance < NearestDistance ||
              (Nearest && Distance == NearestDistance && Marker->DiscoveryId.LexicalLess(Nearest->DiscoveryId))))
         {
@@ -176,6 +179,10 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     {
         return GetTidebreakPage();
     }
+    if (Selection == NerathisPageId)
+    {
+        return GetNerathisPage();
+    }
     if (BuildingSave)
     {
         if (const FABDiscoveryEntry* Discovered = BuildingSave->Discoveries.Find(Selection))
@@ -189,6 +196,26 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
         return Entry.Id == Selection;
     });
     return Clue ? &Clue->Page : nullptr;
+}
+
+const FABDiscoveryEntry* AABPlayerController::GetNerathisPage() const
+{
+    static const FText Title = LOCTEXT("LanternBelow", "The Lantern Below");
+    static const FABDiscoveryEntry Complete{Title, LOCTEXT("NerathisComplete", "Nerathis Survey Camp"),
+        LOCTEXT("NerathisCompleteDetails", "The signal lens is recorded. Retrace the walkways to the survey camp and the return packet.")};
+    static const FABDiscoveryEntry Lens{Title, LOCTEXT("NerathisLens", "Lantern Sanctum"),
+        LOCTEXT("NerathisLensDetails", "The Custodian's floodgate is open. Examine the lens at the far end of the sanctum.")};
+    static const FABDiscoveryEntry Custodian{Title, LOCTEXT("NerathisCustodian", "Lantern Sanctum"),
+        LOCTEXT("NerathisCustodianDetails", "Follow the sluice register into the sanctum and defeat the Abyssal Custodian to reach the lens.")};
+    static const FABDiscoveryEntry Register{Title, LOCTEXT("NerathisRegister", "Drowned Vestibule"),
+        LOCTEXT("NerathisRegisterDetails", "Descend through the wreck gate and read the register in the counterweight gallery.")};
+    static const FABDiscoveryEntry Sluice{Title, LOCTEXT("NerathisSluice", "Wreck Landing"),
+        LOCTEXT("NerathisSluiceDetails", "The inscription gives the release sequence. Use the brass sluice beside the wreck gate.")};
+    if (HasDiscovered(TEXT("nerathis.sanctum.signal-lens"))) { return &Complete; }
+    if (HasClearedPartyEncounter(TEXT("nerathis.sanctum.abyssal-custodian"))) { return &Lens; }
+    if (HasDiscovered(TEXT("nerathis.vestibule.sluice-register"))) { return &Custodian; }
+    if (HasDiscovered(TEXT("nerathis.wreck-landing.gate-sluice"))) { return &Register; }
+    return HasDiscovered(TEXT("nerathis.wreck-landing.submerged-gate")) ? &Sluice : nullptr;
 }
 
 const FABDiscoveryEntry* AABPlayerController::GetTidebreakPage() const
@@ -330,6 +357,16 @@ void AABPlayerController::OpenJournal(FName Selection)
         if (bSelectMainQuest)
         {
             Selection = TidebreakPageId;
+        }
+    }
+    if (GetNerathisPage())
+    {
+        JournalPages.Add(NerathisPageId);
+        const UWorld* World = GetWorld();
+        if (bSelectMainQuest && World && UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()).StartsWith(
+            TEXT("/Game/Aetherbound/World/Nerathis/")))
+        {
+            Selection = NerathisPageId;
         }
     }
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));
