@@ -15,6 +15,7 @@
 const FName AABPlayerController::IronreachPageId(TEXT("quest.ironreach.last-train"));
 const FName AABPlayerController::TidebreakPageId(TEXT("quest.tidebreak.two-lights"));
 const FName AABPlayerController::NerathisPageId(TEXT("quest.nerathis.lantern-below"));
+const FName AABPlayerController::CalamityPageId(TEXT("quest.calamity.the-fivefold-oath"));
 
 namespace
 {
@@ -23,6 +24,15 @@ struct FTrailClue
     FName Id;
     FABDiscoveryEntry Page;
 };
+
+bool IsCalamityRegion(const FString& Map)
+{
+    return Map.StartsWith(TEXT("/Game/Aetherbound/World/Frostheim/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Skyreach/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Solkaris/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Kenzora/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Ashlands/"));
+}
 
 const TArray<FTrailClue>& GetEldervaleTrail()
 {
@@ -95,6 +105,7 @@ bool AABPlayerController::IsJournalAvailable() const
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Verdanth/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Tidebreak/")) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Nerathis/")) ||
+            IsCalamityRegion(Package) ||
             Package.StartsWith(TEXT("/Game/Aetherbound/World/Overworld/"));
     }
     return false;
@@ -183,6 +194,10 @@ const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
     {
         return GetNerathisPage();
     }
+    if (Selection == CalamityPageId)
+    {
+        return GetCalamityPage();
+    }
     if (BuildingSave)
     {
         if (const FABDiscoveryEntry* Discovered = BuildingSave->Discoveries.Find(Selection))
@@ -202,7 +217,7 @@ const FABDiscoveryEntry* AABPlayerController::GetNerathisPage() const
 {
     static const FText Title = LOCTEXT("LanternBelow", "The Lantern Below");
     static const FABDiscoveryEntry Complete{Title, LOCTEXT("NerathisComplete", "Nerathis Survey Camp"),
-        LOCTEXT("NerathisCompleteDetails", "The signal lens is recorded. Retrace the walkways to the survey camp and the return packet.")};
+        LOCTEXT("NerathisCompleteDetails", "The signal lens is recorded. Take the lower causeway alongside the dais to find the thawshaft, or return to the survey camp.")};
     static const FABDiscoveryEntry Lens{Title, LOCTEXT("NerathisLens", "Lantern Sanctum"),
         LOCTEXT("NerathisLensDetails", "The Custodian's floodgate is open. Examine the lens at the far end of the sanctum.")};
     static const FABDiscoveryEntry Custodian{Title, LOCTEXT("NerathisCustodian", "Lantern Sanctum"),
@@ -216,6 +231,37 @@ const FABDiscoveryEntry* AABPlayerController::GetNerathisPage() const
     if (HasDiscovered(TEXT("nerathis.vestibule.sluice-register"))) { return &Custodian; }
     if (HasDiscovered(TEXT("nerathis.wreck-landing.gate-sluice"))) { return &Register; }
     return HasDiscovered(TEXT("nerathis.wreck-landing.submerged-gate")) ? &Sluice : nullptr;
+}
+
+const FABDiscoveryEntry* AABPlayerController::GetCalamityPage() const
+{
+    static const FText Title = LOCTEXT("CalamityQuest", "The Fivefold Oath");
+    static const FTrailClue Stages[] = {
+        {TEXT("ashlands.calamity-resolved"), {Title, LOCTEXT("DawnBeaconComplete", "Dawn Beacon"),
+            LOCTEXT("CalamityComplete", "The dawn beacon is lit. All five came home from the crucible, and the five-generation calamity is over.")}},
+        {TEXT("ashlands.eclipse-crucible.heart-stilled"), {Title, LOCTEXT("DawnBeacon", "Dawn Beacon"),
+            LOCTEXT("CalamityDawn", "The five locks are open. Gather the warriors at the beacon beyond the crucible to see the first dawn.")}},
+        {TEXT("kenzora.five-vows"), {Title, LOCTEXT("EclipseCrucible", "Eclipse Crucible"),
+            LOCTEXT("CalamityAshlands", "Cross into the Ashlands. Defeat the Calamity Heart and release the five channel locks beyond it.")}},
+        {TEXT("solkaris.resonance-ledger"), {Title, LOCTEXT("KenzoraBellRoad", "Bell Road"),
+            LOCTEXT("CalamityKenzora", "Take the eastern road to Kenzora. Speak to Bellkeeper Aya and seek the Five Vows beyond their guardian.")}},
+        {TEXT("skyreach.windward-oath"), {Title, LOCTEXT("SolkarisWorks", "Resonance Works"),
+            LOCTEXT("CalamitySolkaris", "Cross to Solkaris. Inspect the switchboard, overcome the Resonance Engine and recover the ledger.")}},
+        {TEXT("frostheim.glacier-vault.first-oath"), {Title, LOCTEXT("SkyreachCloudhaven", "Cloudhaven"),
+            LOCTEXT("CalamitySkyreach", "Take the windshaft to Skyreach. Cross the suspended walks, defeat the Storm Warden and read the Windward Oath.")}},
+        {TEXT("frostheim.ridgehold.keeper"), {Title, LOCTEXT("FrostheimVault", "Glacier Vault"),
+            LOCTEXT("CalamityFrostheimVault", "Enter the Glacier Vault beyond Ridgehold. Defeat its guardian and read the First Oath.")}},
+        {TEXT("nerathis.sanctum.signal-lens"), {Title, LOCTEXT("FrostheimRidgehold", "Snowline Pass and Ridgehold"),
+            LOCTEXT("CalamityFrostheim", "Follow the thawshaft out of the Lantern Sanctum. Show the lens record to Keeper Astrid at Ridgehold.")}},
+    };
+    for (const FTrailClue& Stage : Stages)
+    {
+        if (HasDiscovered(Stage.Id))
+        {
+            return &Stage.Page;
+        }
+    }
+    return nullptr;
 }
 
 const FABDiscoveryEntry* AABPlayerController::GetTidebreakPage() const
@@ -367,6 +413,15 @@ void AABPlayerController::OpenJournal(FName Selection)
             TEXT("/Game/Aetherbound/World/Nerathis/")))
         {
             Selection = NerathisPageId;
+        }
+    }
+    if (GetCalamityPage())
+    {
+        JournalPages.Add(CalamityPageId);
+        const UWorld* World = GetWorld();
+        if (bSelectMainQuest && World && IsCalamityRegion(UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())))
+        {
+            Selection = CalamityPageId;
         }
     }
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));

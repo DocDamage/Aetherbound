@@ -13,6 +13,10 @@ const TArray<FABGearItem>& ABPartyGear::Catalog()
         {TEXT("ironreach.work-leather"), LOCTEXT("WorkLeather", "Worker's leather"), NAME_None, 24, {0, 1, 5}},
         {TEXT("ironreach.rail-mail"), LOCTEXT("RailMail", "Rail mail"), NAME_None, 36, {0, 2, 3}},
         {TEXT("ironreach.inspector-vest"), LOCTEXT("InspectorVest", "Inspector's vest"), NAME_None, 0, {0, 1, 7}},
+        {TEXT("frostheim.glacier-mail"), LOCTEXT("GlacierMail", "Glacier mail"), NAME_None, 85, {0, 3, 9}, 2},
+        {TEXT("frostheim.snowline-cloak"), LOCTEXT("SnowlineCloak", "Snowline cloak"), NAME_None, 0, {0, 2, 10}},
+        {TEXT("frostheim.oathguard"), LOCTEXT("Oathguard", "Oathguard coat"), NAME_None, 0, {0, 4, 12}},
+        {TEXT("ashlands.oathkeeper-mail"), LOCTEXT("OathkeeperMail", "Oathkeeper Mail"), NAME_None, 0, {0, 5, 18}},
     };
     return Items;
 }

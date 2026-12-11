@@ -100,9 +100,10 @@ float FindPlantedFrame(const UAnimSequence& Run)
 
 USkeletalMeshComponent* AABPartyBattleEncounter::Combatant(int32 Index) const
 {
-    if (Index == INDEX_NONE)
+    if (Index < 0)
     {
-        return IsValid(EnemyVisual) ? EnemyVisual->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+        AActor* Visual = GetEnemyProfile(-Index - 1).Visual;
+        return IsValid(Visual) ? Visual->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
     }
     return PartyMeshes.IsValidIndex(Index) ? PartyMeshes[Index].Get() : nullptr;
 }
@@ -181,7 +182,13 @@ bool AABPartyBattleEncounter::BeginContactAttack(int32 Attacker, int32 Target, U
         ReachWithArm - WeaponLength - FVector::Dist2D(Aim, Defender->GetComponentLocation()));
     ApproachEnd = MovingHome.GetLocation() + Forward * Approach;
     TravelTime = FMath::Clamp(Approach / 610.0f, 0.10f, 1.75f);
-    SwingTime = Attacker == INDEX_NONE && EnemyAttack ? FMath::Clamp(EnemyAttack->GetPlayLength(), 0.48f, 1.8f) : 0.64f;
+    UAnimSequence* Attack = Attacker < 0 ? GetEnemyProfile(-Attacker - 1).Attack.Get() : nullptr;
+    if (Attack && Attack->GetSkeleton() != Source->GetSkeletalMeshAsset()->GetSkeleton())
+    {
+        Attack = nullptr;
+    }
+    ContactAttack = Attack;
+    SwingTime = Attack ? FMath::Clamp(Attack->GetPlayLength(), 0.48f, 1.8f) : 0.64f;
     ImpactTime = SwingTime * 0.56f;
     OnContact = MoveTemp(Impact);
     OnContactComplete = MoveTemp(Completed);
@@ -199,7 +206,7 @@ void AABPartyBattleEncounter::StartRun()
 {
     USkeletalMeshComponent& Source = *MovingMesh.Get();
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
-    UAnimSequence* Run = MovingIndex == INDEX_NONE ? EnemyRun.Get() :
+    UAnimSequence* Run = MovingIndex < 0 ? GetEnemyProfile(-MovingIndex - 1).Run.Get() :
         Roster.IsValidIndex(MovingIndex) ? Roster[MovingIndex].Run.LoadSynchronous() : nullptr;
     bProceduralRun = !Run || Run->GetSkeleton() != Source.GetSkeletalMeshAsset()->GetSkeleton();
     if (!bProceduralRun)
@@ -213,9 +220,9 @@ void AABPartyBattleEncounter::StartRun()
         }
         return;
     }
-    if (MovingIndex == INDEX_NONE)
+    if (MovingIndex < 0)
     {
-        PlayEnemyIdle();
+        PlayEnemyIdle(MovingIndex);
     }
     SetPoseOverlay(Source);
 }
@@ -293,9 +300,9 @@ void AABPartyBattleEncounter::PlaceContactWeapon(FVector Grip, FVector Direction
 void AABPartyBattleEncounter::PrepareContactPose()
 {
     USkeletalMeshComponent& Source = *MovingMesh.Get();
-    if (MovingIndex == INDEX_NONE && EnemyAttack)
+    if (UAnimSequence* Attack = ContactAttack.Get())
     {
-        Source.PlayAnimation(EnemyAttack, false);
+        Source.PlayAnimation(Attack, false);
     }
     else if (PartyStances.IsValidIndex(MovingIndex))
     {
@@ -309,9 +316,9 @@ void AABPartyBattleEncounter::PrepareContactPose()
 void AABPartyBattleEncounter::UpdateContactPose(float Progress, bool bImpact)
 {
     USkeletalMeshComponent* Source = MovingMesh.Get();
-    if (MovingIndex == INDEX_NONE && EnemyAttack)
+    if (const UAnimSequence* Attack = ContactAttack.Get())
     {
-        Source->SetPosition(Progress * EnemyAttack->GetPlayLength(), false);
+        Source->SetPosition(Progress * Attack->GetPlayLength(), false);
     }
     Source->SetWorldLocation(ApproachEnd);
     Source->TickAnimation(0.0f, false);
@@ -373,9 +380,9 @@ void AABPartyBattleEncounter::UpdateContactPose(float Progress, bool bImpact)
 
 void AABPartyBattleEncounter::RestoreCombatant(int32 Index)
 {
-    if (Index == INDEX_NONE)
+    if (Index < 0)
     {
-        PlayEnemyIdle();
+        PlayEnemyIdle(Index);
         return;
     }
     if (USkeletalMeshComponent* Mesh = Combatant(Index); Mesh && PartyStances.IsValidIndex(Index) && PartyStances[Index])
@@ -410,6 +417,7 @@ void AABPartyBattleEncounter::CancelContact()
     }
     MovingMesh.Reset();
     TargetMesh.Reset();
+    ContactAttack.Reset();
     OnContact.Unbind();
     OnContactComplete.Unbind();
     SetActorTickEnabled(false);
@@ -421,8 +429,10 @@ void AABPartyBattleEncounter::Tick(float DeltaSeconds)
     USkeletalMeshComponent* Source = MovingMesh.Get();
     if (!Source || !TargetMesh.IsValid())
     {
+        FSimpleDelegate Impact = bContactApplied ? FSimpleDelegate() : MoveTemp(OnContact);
         FSimpleDelegate Done = MoveTemp(OnContactComplete);
         CancelContact();
+        Impact.ExecuteIfBound();
         Done.ExecuteIfBound();
         return;
     }
@@ -449,9 +459,10 @@ void AABPartyBattleEncounter::Tick(float DeltaSeconds)
         {
             UpdateContactPose(0.56f, true);
             bContactApplied = true;
-            if (TargetIndex == INDEX_NONE && EnemyHit)
+            UAnimSequence* Hit = TargetIndex < 0 ? GetEnemyProfile(-TargetIndex - 1).Hit.Get() : nullptr;
+            if (Hit && TargetMesh->GetSkeletalMeshAsset() && Hit->GetSkeleton() == TargetMesh->GetSkeletalMeshAsset()->GetSkeleton())
             {
-                TargetMesh->PlayAnimation(EnemyHit, false);
+                TargetMesh->PlayAnimation(Hit, false);
             }
             OnContact.ExecuteIfBound();
         }

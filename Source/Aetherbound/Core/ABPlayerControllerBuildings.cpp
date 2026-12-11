@@ -36,6 +36,10 @@ FString AABPlayerController::GetBuildingSaveSlot() const
 {
 #if !UE_BUILD_SHIPPING
     FString PlaytestMode;
+    if (FParse::Value(FCommandLine::Get(), TEXT("ABFinaleTest="), PlaytestMode))
+    {
+        return TEXT("AetherboundFinaleAutomation");
+    }
     if (FParse::Value(FCommandLine::Get(), TEXT("ABNerathisTest="), PlaytestMode))
     {
         return TEXT("AetherboundNerathisAutomation");

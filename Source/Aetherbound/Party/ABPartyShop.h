@@ -19,4 +19,10 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
     FName RequiredDiscovery;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
+    FText ShopName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
+    TArray<FName> StockIds;
 };

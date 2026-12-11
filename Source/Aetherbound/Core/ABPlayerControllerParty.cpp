@@ -324,6 +324,11 @@ void AABPlayerController::CloseFieldSelection()
 
 void AABPlayerController::CancelFieldSelection()
 {
+    if (PartyBattle && PartyBattle->IsBattleOpen())
+    {
+        PartyBattle->CancelTargetSelection();
+        return;
+    }
     if (bEquipmentOpen)
     {
         CloseEquipment();
@@ -521,8 +526,20 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
     if (Outcome == EABPartyBattleOutcome::Victory && Encounter && !Encounter->EncounterId.IsNone() && BuildingSave)
     {
         const bool bOneTime = !Encounter->bRandomEncounter;
+        if (bOneTime && HasClearedPartyEncounter(Encounter->EncounterId))
+        {
+            return;
+        }
         const int32 Award = FMath::Clamp(Encounter->GoldReward, 0, 9999);
+        const int32 DefaultExperience = bOneTime ? 30 + Award / 2 : 12 + Award / 2;
+        const int32 ExperienceAward = Encounter->ExperienceReward > 0
+            ? FMath::Min(9999, Encounter->ExperienceReward)
+            : DefaultExperience + (Encounter->GetEnemyCount() - 1) * 12;
+        const FABGearItem* Reward = ABPartyGear::Find(Encounter->GearReward);
+        const bool bGrantGear = Reward && !OwnsGear(Reward->Id);
         const int32 PreviousGold = BuildingSave->PartyGold;
+        const int32 PreviousExperience = BuildingSave->PartyExperience;
+        const int32 PreviousRank = GetPartyRank();
         const double PreviousHours = BuildingSave->WorldHours;
         const bool bWasDirty = bExplorationSaveDirty;
         if (bOneTime)
@@ -530,6 +547,11 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
             BuildingSave->ClearedPartyEncounters.Add(Encounter->EncounterId);
         }
         BuildingSave->PartyGold = FMath::Min(999999, PreviousGold + Award);
+        BuildingSave->PartyExperience = FMath::Min(999999, PreviousExperience + ExperienceAward);
+        if (bGrantGear)
+        {
+            BuildingSave->OwnedGear.Add(Reward->Id);
+        }
         bExplorationSaveDirty = true;
         FlushExplorationSave();
         if (bExplorationSaveDirty)
@@ -539,6 +561,11 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
                 BuildingSave->ClearedPartyEncounters.Remove(Encounter->EncounterId);
             }
             BuildingSave->PartyGold = PreviousGold;
+            BuildingSave->PartyExperience = PreviousExperience;
+            if (bGrantGear)
+            {
+                BuildingSave->OwnedGear.Remove(Reward->Id);
+            }
             BuildingSave->WorldHours = PreviousHours;
             bExplorationSaveDirty = bWasDirty;
             SetWaystationNotice(LOCTEXT("BattleSaveFailed", "Victory could not be saved. The encounter is available to retry."));
@@ -549,10 +576,18 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
             {
                 Encounter->SetCleared(true);
             }
-            if (Award > 0)
+            const int32 Rank = GetPartyRank();
+            FText Notice = FText::Format(LOCTEXT("VictoryRewards", "Victory. +{0} gold, +{1} XP."),
+                BuildingSave->PartyGold - PreviousGold, BuildingSave->PartyExperience - PreviousExperience);
+            if (bGrantGear)
             {
-                SetWaystationNotice(FText::Format(LOCTEXT("BattleGold", "Victory. The party earned {0} gold."), Award));
+                Notice = FText::Format(LOCTEXT("VictoryGearReward", "{0} Found {1}."), Notice, Reward->Name);
             }
+            if (Rank > PreviousRank)
+            {
+                Notice = FText::Format(LOCTEXT("VictoryRankReward", "{0} Party rank {1}."), Notice, Rank);
+            }
+            SetWaystationNotice(Notice);
         }
     }
 }

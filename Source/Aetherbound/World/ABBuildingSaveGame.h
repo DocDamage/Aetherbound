@@ -51,6 +51,9 @@ public:
     int32 PartyGold = 0;
 
     UPROPERTY(SaveGame)
+    int32 PartyExperience = 0;
+
+    UPROPERTY(SaveGame)
     TSet<FName> OwnedGear;
 
     UPROPERTY(SaveGame)

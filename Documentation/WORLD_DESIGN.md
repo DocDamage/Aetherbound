@@ -42,7 +42,15 @@ At Driftmarket, Tidekeeper Sera sends the five to compare the new eclipse signal
 
 Nerathis begins at a wreck landing with a serviceable dock and a survey camp. The shore walk descends past the wreck to the gate from which the second light was sighted. Its inscription gives the sequence for releasing the brass sluice. The pilot stays at the landing for the return voyage to Breakwater Citadel.
 
-The Drowned Vestibule descends into the old portico and leads through the counterweight gallery. The gallery register opens the inner door to the Lantern Sanctum. Ambushes on the portico and pillar walk draw from separate enemy pools. Beyond them, the Abyssal Custodian protects the signal lens. Guard during Pressure Break and strike while it recovers. The lens explains the light seen from shore and points deeper under Nerathis. Both doors remain usable for the return to the survey camp.
+The Drowned Vestibule descends into the old portico and leads through the counterweight gallery. The gallery register opens the inner door to the Lantern Sanctum. Ambushes on the portico and pillar walk draw from separate enemy pools. Beyond them, the Abyssal Custodian protects the signal lens. Guard during Pressure Break and strike while it recovers. The lens explains the light seen from shore and releases the thawshaft vent beside the dais. The sluice doors remain usable for the return to the survey camp.
+
+The thawshaft climbs to Snowline Pass in Frostheim. The switchback ascends past the winter stores overlook to Ridgehold, where the party can rest by the hearth, buy gear and show Keeper Astrid the lens record. The Glacier Vault opens beyond town. Its Frostbound Dragon guards the First Oath, which records the price earlier parties paid and leads the five to Skyreach.
+
+Cloudhaven crosses the belfry islands by windbridges. The Storm Warden guards the Windward Oath and the ferry to Solkaris. At the Resonance Works, the five take the diagnostic channel into the engine hall and recover the ledger. It shows how the original relay used each sacrifice to rearm itself and where to find the separate paths that can carry the load together.
+
+Bellkeeper Aya directs the party from Kenzora's village green to the Five Vow Bells. The orchard gives pilgrims a lower approach to the trial. The final crossing leads over Grey Ford into the Ashlands. After defeating the Calamity Heart, the party releases the channel locks and gathers at the dawn beacon. All five share the charge and break the return relay, ending the cycle. The regional gates provide the return route.
+
+Faymere's ferries, Ironreach's railway crew and Tidebreak's lifeboat crews have optional requests tied to discoveries along the roads. In Lantern Camp a pump inspection leads into the Pressure Vault and can open a direct route to Deepway Gate. Saffron Bazaar's water survey and Estuary Watch's flood warnings also open alternate crossings after the party follows up.
 
 Four signed waystations follow the regional road. Elderboom's stands near the village arrival, Whisperwood's at the birch trail, Faymere's near the river approach and Highcrest's in Terrace Plaza. Coach boards beside the two endpoints connect their waystation arrivals once the River Dispatch is delivered.
 

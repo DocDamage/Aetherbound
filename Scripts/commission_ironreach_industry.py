@@ -131,6 +131,7 @@ def light(label, xyz, intensity, radius):
     component.set_editor_property("specular_scale", .18)
     component.set_editor_property("volumetric_scattering_intensity", .15)
     component.set_editor_property("cast_shadows", False)
+    return actor
 
 
 def gate_frame(label, center, heading, sign_in, sign_out, *, half_width=146):

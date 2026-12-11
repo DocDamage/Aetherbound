@@ -25,7 +25,12 @@ const TCHAR* WaystationTagPrefix = TEXT("Waystation.");
 bool SupportsCheckpoints(const FString& Map)
 {
     return Map.StartsWith(EldervalePath) || Map.StartsWith(TEXT("/Game/Aetherbound/World/Tidebreak/")) ||
-        Map.StartsWith(TEXT("/Game/Aetherbound/World/Nerathis/"));
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Nerathis/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Frostheim/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Skyreach/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Solkaris/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Kenzora/")) ||
+        Map.StartsWith(TEXT("/Game/Aetherbound/World/Ashlands/"));
 }
 
 EABCourierProgress AdvanceCourier(EABCourierProgress Progress, FName Station)

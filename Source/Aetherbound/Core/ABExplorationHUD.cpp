@@ -300,9 +300,10 @@ void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
         DrawText(Text.ToString(), Color, X + Left * Scale, Y + Top * Scale,
             bHeading ? GEngine->GetMediumFont() : GEngine->GetSmallFont(), (bHeading ? 1.22f : 1.10f) * Scale);
     };
-    Caption(Player.IsShopping() ? LOCTEXT("RailwaySupplies", "Railway supplies") :
-        LOCTEXT("PartyEquipment", "Party equipment"), 22, 19, Ink, true);
+    Caption(Player.GetEquipmentTitle(), 22, 19, Ink, true);
     Caption(FText::Format(LOCTEXT("GearGold", "{0} gold"), Player.GetPartyGold()), 640, 24, Accent);
+    Caption(FText::Format(LOCTEXT("GearRank", "Rank {0}  •  {1} XP"),
+        Player.GetPartyRank(), Player.GetPartyExperience()), 555, 55, Accent);
     Caption(FText::Format(LOCTEXT("GearWarrior", "{0}  •  {1}"), Warrior.DisplayName,
         ABPartyGear::WeaponFamily(Warrior.MemberId)), 22, 54, Accent, true);
     Caption(FText::Format(LOCTEXT("GearTotal", "Power +{0}    Armor +{1}    Max HP +{2}"),
@@ -325,8 +326,15 @@ void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
         Caption(FText::Format(LOCTEXT("GearEffect", "Power +{0}   Armor +{1}   HP +{2}"),
             Item.Stats.Power, Item.Stats.Armor, Item.Stats.Health), 280, Row + 4, Color);
         const bool bEquipped = Player.GetEquippedGear(Warrior.MemberId, Item.IsWeapon()) == Item.Id;
-        const FText Status = bEquipped ? LOCTEXT("Equipped", "Equipped") : Player.OwnsGear(Item.Id)
-            ? LOCTEXT("Owned", "Owned") : FText::Format(LOCTEXT("GearPrice", "{0} gold"), Item.Price);
+        FText Status = FText::Format(LOCTEXT("GearPrice", "{0} gold"), Item.Price);
+        if (Player.OwnsGear(Item.Id))
+        {
+            Status = bEquipped ? LOCTEXT("Equipped", "Equipped") : LOCTEXT("Owned", "Owned");
+        }
+        else if (Player.GetPartyRank() < Item.MinimumRank)
+        {
+            Status = FText::Format(LOCTEXT("GearRequiredRank", "Rank {0}"), Item.MinimumRank);
+        }
         Caption(Status, 640, Row + 4, bEquipped ? Accent : Color);
     }
     if (!Player.GetWaystationNotice().IsEmpty())

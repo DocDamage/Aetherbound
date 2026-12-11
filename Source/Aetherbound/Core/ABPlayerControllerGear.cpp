@@ -21,6 +21,26 @@ int32 AABPlayerController::GetPartyGold() const
     return BuildingSave ? BuildingSave->PartyGold : 0;
 }
 
+int32 AABPlayerController::GetPartyExperience() const
+{
+    return BuildingSave ? BuildingSave->PartyExperience : 0;
+}
+
+int32 AABPlayerController::GetPartyRank() const
+{
+    constexpr int32 RankThresholds[] = {160, 360, 650, 1030, 1500, 2110, 2850};
+    int32 Rank = 1;
+    for (const int32 Threshold : RankThresholds)
+    {
+        if (GetPartyExperience() < Threshold)
+        {
+            break;
+        }
+        ++Rank;
+    }
+    return Rank;
+}
+
 bool AABPlayerController::OwnsGear(FName Item) const
 {
     return BuildingSave && BuildingSave->OwnedGear.Contains(Item);
@@ -40,7 +60,8 @@ FName AABPlayerController::GetEquippedGear(FName Warrior, bool bWeapon) const
 
 FABGearStats AABPlayerController::GetBattleGear(FName Warrior) const
 {
-    FABGearStats Result;
+    const int32 RankBonus = GetPartyRank() - 1;
+    FABGearStats Result{RankBonus / 2, RankBonus / 3, RankBonus * 3};
     for (bool bWeapon : {true, false})
     {
         if (const FABGearItem* Item = ABPartyGear::Find(GetEquippedGear(Warrior, bWeapon)))
@@ -65,17 +86,37 @@ AABPartyShop* AABPlayerController::FindPartyShop() const
 
 FText AABPlayerController::DescribePartyShop(const AABPartyShop& Shop) const
 {
-    return Shop.RequiredDiscovery.IsNone() || HasDiscovered(Shop.RequiredDiscovery)
-        ? LOCTEXT("ShopPrompt", "E / West   Browse railway supplies")
-        : LOCTEXT("ShopClosed", "The supply shop reopens when the railway is running.");
+    if (Shop.RequiredDiscovery.IsNone() || HasDiscovered(Shop.RequiredDiscovery))
+    {
+        return Shop.ShopName.IsEmpty()
+            ? LOCTEXT("ShopPrompt", "E / West   Browse railway supplies")
+            : FText::Format(LOCTEXT("NamedShopPrompt", "E / West   Browse {0}"), Shop.ShopName);
+    }
+    return Shop.ShopName.IsEmpty()
+        ? LOCTEXT("ShopClosed", "The supply shop reopens when the railway is running.")
+        : FText::Format(LOCTEXT("NamedShopClosed", "{0} is closed for now."), Shop.ShopName);
+}
+
+FText AABPlayerController::GetEquipmentTitle() const
+{
+    if (!bShopping)
+    {
+        return LOCTEXT("PartyEquipment", "Party equipment");
+    }
+    const AABPartyShop* Shop = FindPartyShop();
+    return Shop && !Shop->ShopName.IsEmpty() ? Shop->ShopName : LOCTEXT("RailwaySupplies", "Railway supplies");
 }
 
 TArray<const FABGearItem*> AABPlayerController::GetGearMenuItems() const
 {
     TArray<const FABGearItem*> Items;
+    const AABPartyShop* Shop = bShopping ? FindPartyShop() : nullptr;
     for (const FABGearItem& Item : ABPartyGear::Catalog())
     {
-        if (bShopping ? Item.Price > 0 : OwnsGear(Item.Id))
+        const bool bInStock = Shop && Item.Price > 0 && (Shop->StockIds.IsEmpty()
+            ? Item.Id.ToString().StartsWith(TEXT("ironreach."))
+            : Shop->StockIds.Contains(Item.Id));
+        if (bShopping ? bInStock : OwnsGear(Item.Id))
         {
             Items.Add(&Item);
         }
@@ -159,6 +200,11 @@ void AABPlayerController::ConfirmEquipment()
         return;
     }
     const bool bBuy = !OwnsGear(Item.Id);
+    if (bBuy && GetPartyRank() < Item.MinimumRank)
+    {
+        SetWaystationNotice(FText::Format(LOCTEXT("InsufficientRank", "{0} requires party rank {1}."), Item.Name, Item.MinimumRank));
+        return;
+    }
     if (bBuy && (!bShopping || GetPartyGold() < Item.Price))
     {
         SetWaystationNotice(LOCTEXT("InsufficientGold", "The party needs more gold."));

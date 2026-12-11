@@ -151,6 +151,16 @@ The four authoring passes are `Scripts/commission_underdeep.py`, `Scripts/commis
 
 Run `Scripts/bake_party_foot_contacts.py` from Unreal Editor Python to regenerate the contacts on the ten field animation sequences. It saves their originals in the isolated Saved directory and writes `PartyFootContactCurves.json`. Run `Scripts/commission_contact_stages.py` after the enemy models, rest of the encounter sequences and original encounters are commissioned. It updates the physical combat staging and equipment in the hometown, Catacombs and Far-Side Observatory.
 
+## Continuing from Nerathis
+
+After recovering the Lantern Sanctum's signal lens, take the side causeway from the dais to Frostheim. Follow The Fivefold Oath in the journal from Ridgehold through Skyreach, Solkaris, and Kenzora to the Ashlands. Finish the relay at the Dawn Beacon after defeating the Calamity Heart.
+
+Restore the licensed Dragon, Dragon Cave, Village, City of Height, God City, Alien Biomass, Feudal Japan and Crystal Cave content mounts along with the earlier campaign dependencies. Run `commission_frostheim.py` before `commission_campaign_finale.py` to regenerate this route. Run `commission_regional_sidequests.py` before `commission_regional_sidequests_ext.py` to regenerate the regional quests and shortcuts. Launch each script in a separate editor process.
+
+The input-driven finale test uses `Tests/campaign_finale_pie.py` with `-ABFinaleTest=Run`. It starts in the Lantern Sanctum and uses its own save slot. Run again with `-ABFinaleTest=Reload` and the same user directory to verify the finale save. In the Win64 Development build, use the same arguments with the Lantern Sanctum and Eclipse Crucible map URLs respectively.
+
+Use `Tests/frostheim_progression_pie.py` in a fresh `AetherboundCampaignProgression_` slot for the winter stores quest, repeatable encounters, party rank and Ridgehold shop. For the other regional quests, use `Tests/regional_sidequests_pie.py` in a fresh `AetherboundRegionalSidequestPIE_` slot with `AB_REGIONAL_SIDEQUEST_MODE` set to Underdeep, Ashara, Verdanth, Eldervale, Ironreach, or Tidebreak.
+
 ## Using the exploration compass
 
 Install Solid Compass and Ping System for Unreal 5.8 from Fab. Run `Scripts/Install-SolidCompass.ps1 -PluginSource <folder-containing-SolidCompassSystem.uplugin>` to build a local copy in the project. The project can launch without the plugin.

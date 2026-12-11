@@ -23,7 +23,8 @@ enum class EABPartyBattlePhase : uint8
     PartyTurn,
     EnemyTurn,
     Result,
-    ExecutingAttack
+    ExecutingAttack,
+    ChoosingTarget
 };
 
 UENUM(BlueprintType)
@@ -31,7 +32,8 @@ enum class EABPartyBattleCommand : uint8
 {
     Strike,
     Guard,
-    Mend
+    Mend,
+    Technique
 };
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FABPartyBattleFinished, EABPartyBattleOutcome, AABPartyBattleEncounter*);
@@ -74,7 +76,19 @@ public:
     int32 GetVisiblePartyCount() const;
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
-    int32 GetEnemyHealth() const { return EnemyHealth; }
+    int32 GetEnemyHealth() const { return GetEnemyHealthAt(0); }
+
+    UFUNCTION(BlueprintPure, Category = "Party Battle")
+    int32 GetEnemyCount() const { return Enemies.Num(); }
+
+    UFUNCTION(BlueprintPure, Category = "Party Battle")
+    int32 GetEnemyHealthAt(int32 Index) const;
+
+    UFUNCTION(BlueprintPure, Category = "Party Battle")
+    int32 GetTargetEnemy() const { return TargetEnemy; }
+
+    UFUNCTION(BlueprintPure, Category = "Party Battle")
+    bool HasTechniqueCharge(int32 Warrior) const;
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
     int32 GetSalves() const { return Salves; }
@@ -88,6 +102,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Party Battle")
     void ConfirmSelection();
 
+    UFUNCTION(BlueprintCallable, Category = "Party Battle")
+    void CancelTargetSelection();
+
     void DrawBattle(UCanvas& Canvas) const;
 
     FABPartyBattleFinished OnBattleFinished;
@@ -98,26 +115,46 @@ protected:
 private:
     static constexpr int32 RosterSize = 5;
 
+    struct FEnemyState
+    {
+        FText Name;
+        FText FocusedAttackName;
+        FText PartyAttackName;
+        int32 Health = 1;
+        int32 MaxHealth = 1;
+        int32 Power = 1;
+        int32 Focus = INDEX_NONE;
+        bool bStaggered = false;
+    };
+
     bool Open(AABPartyBattleEncounter* Encounter);
     const AABPartyBattleEncounter& EncounterProfile() const;
     void StartRound();
     void AdvanceMember();
     void ResolveEnemyTurn();
-    void QueuePartyStrike(int32 Warrior);
-    void ApplyPartyStrike(int32 Warrior);
+    void SelectOffensiveTarget();
+    void QueuePartyStrike(int32 Warrior, int32 Target, bool bTechnique);
+    void ApplyPartyStrike(int32 Warrior, int32 Target, bool bTechnique);
+    int32 DamageEnemy(int32 Target, int32 Power);
+    void UseSupportTechnique(int32 Warrior);
     void FinishPartyStrike();
     void ContinueEnemyStrikes();
-    void ApplyEnemyStrike(int32 Target);
+    void ApplyEnemyStrike(int32 Enemy, int32 Target);
     void FinishEnemyTurn();
-    bool IsSurgeRound() const;
-    bool IsRecoveryRound() const;
-    int32 GetStrikePower(int32 Warrior) const;
+    bool IsSurgeRound(int32 Enemy) const;
+    bool IsRecoveryRound(int32 Enemy) const;
+    int32 GetStrikePower(int32 Warrior, int32 Enemy) const;
     void CloseResult();
     void RestoreView();
     int32 FindMendTarget() const;
     int32 FindEnemyFocus() const;
+    int32 FindLivingEnemy(int32 From, int32 Direction) const;
     bool CanMend() const;
-    FText DescribeIntent() const;
+    bool CanUseTechnique(int32 Warrior) const;
+    int32 GetCommandCount() const;
+    FText GetCommandLabel(int32 Index) const;
+    bool IsCommandAvailable(int32 Index) const;
+    FText DescribeIntent(int32 Enemy) const;
     FText DescribeCommand() const;
     void DrawStagedBattle(UCanvas& Canvas) const;
 
@@ -127,18 +164,17 @@ private:
     EABPartyBattlePhase Phase = EABPartyBattlePhase::Closed;
     EABPartyBattleOutcome LastOutcome = EABPartyBattleOutcome::None;
     EABPartyBattleCommand SelectedCommand = EABPartyBattleCommand::Strike;
-    FText EnemyName;
+    TArray<FEnemyState> Enemies;
     FText BattleMessage;
     int32 MemberHealth[RosterSize] = {};
     int32 MemberMaxHealth[RosterSize] = {};
     int32 MemberPower[RosterSize] = {};
     int32 MemberArmor[RosterSize] = {};
     bool Guarding[RosterSize] = {};
-    int32 EnemyHealth = 0;
-    int32 EnemyMaxHealth = 1;
-    int32 EnemyPower = 11;
+    bool TechniqueUsed[RosterSize] = {};
     int32 ActingMember = INDEX_NONE;
-    int32 EnemyFocus = INDEX_NONE;
+    int32 TargetEnemy = INDEX_NONE;
+    int32 NextEnemy = 0;
     int32 NextEnemyTarget = 0;
     int32 Round = 0;
     int32 Salves = 0;

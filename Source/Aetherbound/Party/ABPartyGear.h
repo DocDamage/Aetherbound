@@ -29,6 +29,7 @@ struct FABGearItem
     FName WeaponWielder;
     int32 Price;
     FABGearStats Stats;
+    int32 MinimumRank = 1;
 
     bool IsWeapon() const { return !WeaponWielder.IsNone(); }
     bool CanEquip(FName Warrior) const { return !IsWeapon() || WeaponWielder == Warrior; }

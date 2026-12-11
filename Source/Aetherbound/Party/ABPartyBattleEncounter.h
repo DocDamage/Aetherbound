@@ -12,6 +12,49 @@ class UPoseableMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** One additional opponent in the encounter's authored battle formation. */
+USTRUCT(BlueprintType)
+struct AETHERBOUND_API FABPartyEnemy
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    FText Name;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    FText FocusedAttackName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    FText PartyAttackName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle", meta = (ClampMin = "1", ClampMax = "999"))
+    int32 Health = 20;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle", meta = (ClampMin = "1", ClampMax = "999"))
+    int32 Power = 4;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<AActor> Visual;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<UAnimSequence> Idle;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<UAnimSequence> Attack;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<UAnimSequence> Run;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<UAnimSequence> Hit;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    TObjectPtr<UStaticMesh> Weapon;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Party Battle")
+    float WeaponReach = 82.0f;
+};
+
 /** An optional encounter available to a player standing inside its interaction bounds. */
 UCLASS()
 class AETHERBOUND_API AABPartyBattleEncounter : public AActor
@@ -35,6 +78,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
     int32 GetVisiblePartyCount() const;
+
+    static constexpr int32 MaxEnemies = 5;
+    static int32 EnemyCombatantId(int32 Slot) { return -Slot - 1; }
+    int32 GetEnemyCount() const { return FMath::Min(1 + AdditionalEnemies.Num(), MaxEnemies); }
+    FABPartyEnemy GetEnemyProfile(int32 Slot) const;
+    void SetEnemyDefeated(int32 Slot);
 
     void SetBattlePresentation(bool bActive);
     bool BeginContactAttack(int32 Attacker, int32 Target, UStaticMesh* Weapon, float Reach,
@@ -116,6 +165,18 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle", meta = (ClampMin = "0"))
     int32 GoldReward = 0;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle", meta = (ClampMin = "0"))
+    int32 ExperienceReward = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    FName GearReward;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    TArray<FABPartyEnemy> AdditionalEnemies;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
+    bool bEnableTechniques = false;
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Party Battle")
     bool bRandomEncounter = false;
 
@@ -139,7 +200,8 @@ protected:
 
 private:
     USkeletalMeshComponent* Combatant(int32 Index) const;
-    void PlayEnemyIdle();
+    void PlayEnemyIdle(int32 Index);
+    void RefreshEnemies();
     void CancelContact();
     void StartRun();
     void UpdateRun(FVector Direction, float Progress);
@@ -155,6 +217,7 @@ private:
     FSimpleDelegate OnContactComplete;
     TWeakObjectPtr<USkeletalMeshComponent> MovingMesh;
     TWeakObjectPtr<USkeletalMeshComponent> TargetMesh;
+    TWeakObjectPtr<UAnimSequence> ContactAttack;
     FTransform MovingHome;
     FVector ApproachEnd;
     FVector Aim;
@@ -193,4 +256,5 @@ private:
 
     bool bCleared = false;
     bool bBattlePresentation = false;
+    TSet<int32> DefeatedEnemies;
 };

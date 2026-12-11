@@ -94,6 +94,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
     int32 GetPartyGold() const;
 
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Party")
+    int32 GetPartyExperience() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Party")
+    int32 GetPartyRank() const;
+
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
     FName GetEquippedGear(FName Warrior, bool bWeapon) const;
 
@@ -103,6 +109,7 @@ public:
     FABGearStats GetBattleGear(FName Warrior) const;
     AABPartyShop* FindPartyShop() const;
     FText DescribePartyShop(const AABPartyShop& Shop) const;
+    FText GetEquipmentTitle() const;
     bool IsShopping() const { return bShopping; }
     int32 GetGearCursor() const { return GearCursor; }
     int32 GetGearWarrior() const { return GearWarrior; }
@@ -195,12 +202,14 @@ private:
     const FABDiscoveryEntry* GetIronreachPage() const;
     const FABDiscoveryEntry* GetTidebreakPage() const;
     const FABDiscoveryEntry* GetNerathisPage() const;
+    const FABDiscoveryEntry* GetCalamityPage() const;
     void SetWaystationNotice(const FText& Text);
     static const FName CourierPageId;
     static const FName CatacombsPageId;
     static const FName IronreachPageId;
     static const FName TidebreakPageId;
     static const FName NerathisPageId;
+    static const FName CalamityPageId;
     const FABDiscoveryEntry* GetCatacombsPage() const;
     bool SaveCatacombsProgress(EABCatacombsProgress Progress);
     void InteractWithCatacombsArchive();

@@ -34,6 +34,7 @@ $regionalMaps = 'Eldervale/CoastalHometown/L_CoastalHometown',
     'Underdeep/RelayDescent/L_RelayDescent', 'Underdeep/LanternCamp/L_LanternCamp',
     'Underdeep/CrystalAquifer/L_CrystalAquifer', 'Underdeep/Veinward/L_Veinward',
     'Underdeep/DeepwayGate/L_DeepwayGate',
+    'Underdeep/PressureVault/L_PressureVault',
     'Ashara/DustgatePass/L_DustgatePass', 'Ashara/SaffronBazaar/L_SaffronBazaar',
     'Ashara/SunkenCistern/L_SunkenCistern', 'Ashara/GlassDunes/L_GlassDunes',
     'Ashara/SunspireCrossing/L_SunspireCrossing',
@@ -46,6 +47,9 @@ $regionalMaps = 'Eldervale/CoastalHometown/L_CoastalHometown',
     'Nerathis/WreckLanding/L_WreckLanding',
     'Nerathis/DrownedVestibule/L_DrownedVestibule',
     'Nerathis/LanternSanctum/L_LanternSanctum',
+    'Frostheim/SnowlinePass/L_SnowlinePass', 'Frostheim/Ridgehold/L_Ridgehold', 'Frostheim/GlacierVault/L_GlacierVault',
+    'Skyreach/Cloudhaven/L_Cloudhaven', 'Solkaris/ResonanceWorks/L_ResonanceWorks',
+    'Kenzora/BellRoad/L_BellRoad', 'Ashlands/EclipseCrucible/L_EclipseCrucible',
     'Overworld/L_EldervaleOverworld'
 foreach ($region in $regionalMaps) {
     $localMap = "Aetherbound/World/$region"

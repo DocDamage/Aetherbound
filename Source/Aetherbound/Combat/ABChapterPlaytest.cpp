@@ -45,7 +45,7 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-enum class EChapter { Catacombs, Tidebreak, Nerathis };
+enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale };
 
 struct FChapterSpec
 {
@@ -65,6 +65,8 @@ const FChapterSpec Chapters[] = {
         TEXT("TidebreakTests"), TEXT("L_Driftmarket"), TEXT("L_Elderboom")},
     {EChapter::Nerathis, TEXT("ABNerathisTest="), TEXT("ABNerathisCapture"), TEXT("AB_NERATHIS_RUINS"),
         TEXT("NerathisTests"), TEXT("L_WreckLanding"), TEXT("L_Elderboom")},
+    {EChapter::Finale, TEXT("ABFinaleTest="), TEXT("ABFinaleCapture"), TEXT("AB_CAMPAIGN_FINALE"),
+        TEXT("FinaleTests"), TEXT("L_LanternSanctum"), TEXT("L_EclipseCrucible")},
 };
 
 FString EvidenceFolder(const FChapterSpec& Spec)
@@ -117,6 +119,32 @@ const FName Outward(TEXT("sanctum.to-vestibule"));
 const FName Outbound(TEXT("vestibule.to-wreck-landing"));
 }
 
+namespace Finale
+{
+const TCHAR* Snowline = TEXT("L_SnowlinePass");
+const TCHAR* Ridgehold = TEXT("L_Ridgehold");
+const TCHAR* Glacier = TEXT("L_GlacierVault");
+const TCHAR* Cloudhaven = TEXT("L_Cloudhaven");
+const TCHAR* Works = TEXT("L_ResonanceWorks");
+const TCHAR* Bells = TEXT("L_BellRoad");
+const TCHAR* Crucible = TEXT("L_EclipseCrucible");
+const FName Keeper(TEXT("frostheim.ridgehold.keeper"));
+const FName Dragon(TEXT("frostheim.glacier-vault.frostbound-dragon"));
+const FName FirstOath(TEXT("frostheim.glacier-vault.first-oath"));
+const FName Warden(TEXT("skyreach.cloudhaven.storm-warden"));
+const FName WindwardOath(TEXT("skyreach.windward-oath"));
+const FName Switchboard(TEXT("solkaris.resonance-works.switchboard"));
+const FName Engine(TEXT("solkaris.resonance-works.resonance-engine"));
+const FName Ledger(TEXT("solkaris.resonance-ledger"));
+const FName Bellkeeper(TEXT("kenzora.bell-road.bellkeeper"));
+const FName Oathkeeper(TEXT("kenzora.bell-road.oathkeeper"));
+const FName Vows(TEXT("kenzora.five-vows"));
+const FName Heart(TEXT("ashlands.eclipse-crucible.calamity-heart"));
+const FName Relay(TEXT("ashlands.eclipse-crucible.heart-stilled"));
+const FName Ending(TEXT("ashlands.calamity-resolved"));
+const FName Mail(TEXT("ashlands.oathkeeper-mail"));
+}
+
 struct FScene
 {
     UWorld& World;
@@ -155,6 +183,7 @@ struct FQuestRun
     bool bPIE = false;
     const FChapterSpec* Spec = &Chapters[0];
     int32 GoldBeforeBoss = 0;
+    int32 ExperienceBeforeBoss = 0;
     int32 RecoveryHealth = 0;
     int32 GuardHealth[5] = {};
     int32 AmbushGold = 0;
@@ -852,6 +881,308 @@ struct FQuestRun
         });
     }
 
+    static bool FinaleGateIsOpen(const FScene& Scene, FName Id, bool bOpen)
+    {
+        const AABPartyBattleEncounter* Boss = Scene.Encounter(Id);
+        return Boss && Boss->CompletionGate && Boss->CompletionGate->IsHidden() == bOpen &&
+            Boss->CompletionGate->GetActorEnableCollision() == !bOpen;
+    }
+
+    static bool HasFinaleRewards(const FScene& Scene)
+    {
+        for (FName Id : {Nerathis::Lens, Finale::Keeper, Finale::FirstOath, Finale::WindwardOath,
+            Finale::Switchboard, Finale::Ledger, Finale::Bellkeeper, Finale::Vows, Finale::Relay, Finale::Ending})
+        {
+            if (!Scene.Player.HasDiscovered(Id))
+            {
+                return false;
+            }
+        }
+        for (FName Id : {Nerathis::Custodian, Finale::Dragon, Finale::Warden, Finale::Engine, Finale::Oathkeeper, Finale::Heart})
+        {
+            if (!Scene.Player.HasClearedPartyEncounter(Id))
+            {
+                return false;
+            }
+        }
+        return Scene.Player.OwnsGear(Finale::Mail) && Scene.Player.OwnsGear(TEXT("frostheim.oathguard")) &&
+            Scene.Player.GetPartyRank() > 1;
+    }
+
+    static bool DawnBeaconIsLit(const FScene& Scene, bool bLit)
+    {
+        for (const AABDiscoveryPresentation* State : TActorRange<AABDiscoveryPresentation>(&Scene.World))
+        {
+            if (State->DiscoveryId == Finale::Ending)
+            {
+                return State->IsAfterDiscovery() == bLit && !State->AfterDiscovery.IsEmpty() &&
+                    !State->AfterDiscovery.ContainsByPredicate([bLit](const AActor* Actor)
+                    {
+                        return !IsValid(Actor) || Actor->IsHidden() == bLit;
+                    });
+            }
+        }
+        return false;
+    }
+
+    void CheckLockedFinaleExit(FName Id)
+    {
+        Use(TEXT("Try the locked route ") + Id.ToString(), EInteraction::Exit, Id, EKeys::E);
+        Expect(TEXT("Require the story objective at ") + Id.ToString(), [Id](const FScene& Scene)
+        {
+            const AABTravelExit* Exit = Scene.Player.FindTravelExit();
+            return Exit && Exit->ExitId == Id && !Scene.Player.CanUseTravelExit(*Exit);
+        });
+    }
+
+    void FinaleBoss(FName Id, int32 Foes, const TCHAR* Screenshot)
+    {
+        Use(TEXT("Challenge ") + Id.ToString(), EInteraction::Seal, Id, EKeys::E);
+        Expect(TEXT("Frame every warrior and keep the gate shut"), [this, Id, Foes](const FScene& Scene)
+        {
+            const UABPartyBattleComponent& Battle = *Scene.Player.GetPartyBattle();
+            GoldBeforeBoss = Scene.Player.GetPartyGold();
+            ExperienceBeforeBoss = Scene.Player.GetPartyExperience();
+            return Battle.GetVisiblePartyCount() == 5 && Battle.GetEnemyCount() == Foes &&
+                Battle.HasTechniqueCharge(0) && Scene.Pawn.IsHidden() && Scene.Player.GetViewTarget() == Scene.Encounter(Id) &&
+                FinaleGateIsOpen(Scene, Id, false);
+        });
+        Capture(Screenshot);
+        Add(TEXT("Win ") + Id.ToString(), [this, Id, Foes, Turns = 0u, bChoseEnemy = false,
+            InterruptedRound = 0, ShieldedRound = 0](const FScene& Scene) mutable
+        {
+            using Phase = EABPartyBattlePhase;
+            using Command = EABPartyBattleCommand;
+            const UABPartyBattleComponent& Battle = *Scene.Player.GetPartyBattle();
+            const bool bHeart = Id == Finale::Heart;
+            const int32 Round = Battle.GetRound();
+            const bool bSurge = Round % 3 == 2;
+            switch (Battle.GetPhase())
+            {
+                case Phase::Closed:
+                    return Fail(TEXT("The battle closed before awarding victory"));
+                case Phase::Result:
+                    if (Battle.GetLastOutcome() == EABPartyBattleOutcome::Victory && Turns == 31 &&
+                        !Battle.HasTechniqueCharge(0) && (Foes == 1 || bChoseEnemy))
+                    {
+                        return EStepResult::Done;
+                    }
+                    return Fail(FString::Printf(TEXT("outcome=%d rank=%d round=%d party_turn_mask=0x%02x thrust_used=%d "
+                        "secondary_target_selected=%d boss_hp=%d hammer_round=%d shield_round=%d"),
+                        static_cast<int32>(Battle.GetLastOutcome()), Scene.Player.GetPartyRank(), Round, Turns,
+                        !Battle.HasTechniqueCharge(0), bChoseEnemy, Battle.GetEnemyHealth(), InterruptedRound, ShieldedRound));
+                case Phase::ExecutingAttack:
+                    return EStepResult::Waiting;
+                case Phase::EnemyTurn:
+                    Press(Scene.Player, EKeys::E);
+                    return EStepResult::Waiting;
+                case Phase::ChoosingTarget:
+                {
+                    const bool bInterruptHeart = bHeart && bSurge && Battle.GetActingMember() == 2 &&
+                        Battle.GetSelectedCommand() == Command::Technique && Battle.GetEnemyHealth() > 0;
+                    int32 Target = bInterruptHeart ? 0 : Battle.GetEnemyCount() - 1;
+                    while (Target > 0 && Battle.GetEnemyHealthAt(Target) == 0)
+                    {
+                        --Target;
+                    }
+                    if (Battle.GetTargetEnemy() == Target)
+                    {
+                        if (bInterruptHeart)
+                        {
+                            InterruptedRound = Round;
+                        }
+                        bChoseEnemy |= Target > 0;
+                        Press(Scene.Player, EKeys::E);
+                    }
+                    else
+                    {
+                        Press(Scene.Player, EKeys::Down);
+                    }
+                    return EStepResult::Waiting;
+                }
+                case Phase::PartyTurn:
+                    break;
+            }
+
+            const int32 Warrior = Battle.GetActingMember();
+            Turns |= 1u << Warrior;
+            int32 PartyDamage = 0;
+            int32 MostMissing = 0;
+            int32 Living = 0;
+            bool bFallen = false;
+            for (int32 Member = 0; Member < 5; ++Member)
+            {
+                const int32 Health = Battle.GetMemberHealth(Member);
+                const int32 Missing = Battle.GetMemberMaxHealth(Member) - Health;
+                PartyDamage += Missing;
+                Living += Health > 0 ? 1 : 0;
+                MostMissing = Health > 0 ? FMath::Max(Missing, MostMissing) : MostMissing;
+                bFallen |= Health == 0;
+            }
+
+            Command Desired = Command::Strike;
+            const int32 ShieldRound = bHeart ? 5 : 2;
+            const bool bCanShield = Round == ShieldRound && Battle.GetMemberHealth(1) > 0 && Battle.HasTechniqueCharge(1);
+            const bool bCanInterrupt = bHeart && bSurge && Battle.GetMemberHealth(2) > 0 && Battle.HasTechniqueCharge(2);
+            const bool bProtectedSurge = bCanShield || bCanInterrupt || Round == InterruptedRound || Round == ShieldedRound;
+            const bool bCanFinishHeart = bHeart && Battle.GetEnemyHealthAt(1) == 0 && Battle.GetEnemyHealthAt(2) == 0 &&
+                Battle.GetEnemyHealth() <= 8 * Living;
+            const bool bUseHammer = bSurge || (!bHeart && Battle.GetEnemyHealthAt(1) > 0);
+            if (Warrior == 0 || Warrior == 3 || (Warrior == 2 && bUseHammer) ||
+                (Warrior == 1 && Round == ShieldRound) || (Warrior == 4 && (bFallen || PartyDamage >= 22)))
+            {
+                if (Battle.HasTechniqueCharge(Warrior))
+                {
+                    Desired = Command::Technique;
+                }
+            }
+            if (Desired == Command::Strike && bSurge && !bProtectedSurge && !bCanFinishHeart)
+            {
+                Desired = Command::Guard;
+            }
+            else if (Desired == Command::Strike && MostMissing >= 16 && Battle.GetSalves() > 0 && (Warrior == 1 || Warrior == 4))
+            {
+                Desired = Command::Mend;
+            }
+            const Command Current = Battle.GetSelectedCommand();
+            if (Warrior == 1 && Desired == Command::Technique && Current == Desired)
+            {
+                ShieldedRound = Round;
+            }
+            const FKey Key = Desired == Current ? EKeys::E
+                : (Desired == Command::Technique && Current == Command::Strike ? EKeys::Up : EKeys::Down);
+            Press(Scene.Player, Key);
+            return EStepResult::Waiting;
+        }, 300.0);
+        Key(TEXT("Claim rewards for ") + Id.ToString(), EKeys::E);
+        Expect(TEXT("Persist victory, pay the rewards and open the physical passage"), [this, Id](const FScene& Scene)
+        {
+            const AABPartyBattleEncounter* Encounter = Scene.Encounter(Id);
+            return Encounter && Scene.Player.HasClearedPartyEncounter(Id) && FinaleGateIsOpen(Scene, Id, true) &&
+                Scene.Player.GetPartyGold() == GoldBeforeBoss + Encounter->GoldReward &&
+                Scene.Player.GetPartyExperience() > ExperienceBeforeBoss && Scene.Player.GetViewTarget() == &Scene.Pawn;
+        });
+    }
+
+    void EquipOathguard()
+    {
+        Key(TEXT("Open the party equipment menu"), EKeys::I);
+        Expect(TEXT("Offer the earned Oathguard in the party inventory"), [](const FScene& Scene)
+        {
+            return Scene.Player.IsEquipmentOpen() && !Scene.Player.IsShopping() &&
+                Scene.Player.OwnsGear(TEXT("frostheim.oathguard")) && Scene.Player.GetGearWarrior() == 0;
+        });
+        Key(TEXT("Select God Being for Oathguard"), EKeys::Left);
+        Add(TEXT("Equip the Oathguard coat using the inventory"), [this](const FScene& Scene)
+        {
+            const FName GodBeing(TEXT("GodBeing"));
+            const FName Coat(TEXT("frostheim.oathguard"));
+            if (Scene.Player.GetGearWarrior() != 4)
+            {
+                return Fail(TEXT("The gear menu did not select God Being"));
+            }
+            if (Scene.Player.GetEquippedGear(GodBeing, false) == Coat)
+            {
+                return EStepResult::Done;
+            }
+            const TArray<const FABGearItem*> Items = Scene.Player.GetGearMenuItems();
+            if (!Items.IsValidIndex(Scene.Player.GetGearCursor()))
+            {
+                return Fail(TEXT("The gear cursor was outside the inventory"));
+            }
+            Press(Scene.Player, Items[Scene.Player.GetGearCursor()]->Id == Coat ? EKeys::Enter : EKeys::Down);
+            return EStepResult::Waiting;
+        });
+        Key(TEXT("Close the party equipment menu"), EKeys::I);
+    }
+
+    void BuildFinaleSteps()
+    {
+        using namespace Finale;
+        if (Mode == TEXT("Reload"))
+        {
+            Arrive(Crucible, TEXT("DefaultArrival"));
+            Expect(TEXT("Restore campaign discoveries, boss clears, gear and daylight from disk"), [](const FScene& Scene)
+            {
+                return HasFinaleRewards(Scene) && DawnBeaconIsLit(Scene, true) && FinaleGateIsOpen(Scene, Heart, true);
+            });
+            return;
+        }
+        if (Mode == TEXT("Finish"))
+        {
+            Arrive(Crucible, TEXT("DefaultArrival"));
+            Expect(TEXT("Resume the existing campaign before the Calamity Heart"), [](const FScene& Scene)
+            {
+                return Scene.Player.HasDiscovered(Vows) && !Scene.Player.HasClearedPartyEncounter(Heart) &&
+                    !Scene.Player.HasDiscovered(Ending);
+            });
+            FinishFinaleRoute();
+            return;
+        }
+
+        Arrive(Nerathis::Sanctum, TEXT("DefaultArrival"));
+        Expect(TEXT("Start with a fresh finale slot"), [](const FScene& Scene) { return !Scene.Player.HasDiscovered(Nerathis::Lens); });
+        Use(TEXT("Challenge the Abyssal Custodian"), EInteraction::Seal, Nerathis::Custodian, EKeys::E);
+        SurgeBossToResult();
+        Key(TEXT("Claim the Custodian's reward"), EKeys::E);
+        CheckLockedFinaleExit(TEXT("sanctum.to-frostheim"));
+        ReadNerathisEntry(TEXT("Recover the signal lens"), Nerathis::Lens);
+        Travel(TEXT("sanctum.to-frostheim"), Snowline, TEXT("Frostheim.FromNerathis"));
+        Capture(TEXT("SnowlinePass.png"));
+        Travel(TEXT("snowline.to-ridgehold"), Ridgehold, TEXT("Ridgehold.FromSnowline"));
+        CheckLockedFinaleExit(TEXT("ridgehold.to-vault"));
+        Talk(Keeper);
+        Travel(TEXT("ridgehold.to-vault"), Glacier, TEXT("GlacierVault.FromRidgehold"));
+        FinaleBoss(Dragon, 1, TEXT("FrostboundDragon.png"));
+        CheckLockedFinaleExit(TEXT("frostheim.to-skyreach"));
+        ReadNerathisEntry(TEXT("Record the first oath"), FirstOath);
+        Travel(TEXT("frostheim.to-skyreach"), Cloudhaven, TEXT("Skyreach.FromFrostheim"));
+        Capture(TEXT("CloudhavenLanding.png"));
+        FinaleBoss(Warden, 3, TEXT("StormWarden.png"));
+        CheckLockedFinaleExit(TEXT("skyreach.to-solkaris"));
+        ReadNerathisEntry(TEXT("Read the windward oath"), WindwardOath);
+        Travel(TEXT("skyreach.to-solkaris"), Works, TEXT("Solkaris.FromSkyreach"));
+        ReadNerathisEntry(TEXT("Set the diagnostics bypass"), Switchboard);
+        FinaleBoss(Engine, 2, TEXT("ResonanceEngine.png"));
+        CheckLockedFinaleExit(TEXT("solkaris.to-kenzora"));
+        ReadNerathisEntry(TEXT("Record the five-channel ledger"), Ledger);
+        Travel(TEXT("solkaris.to-kenzora"), Bells, TEXT("Kenzora.FromSolkaris"));
+        Talk(Bellkeeper);
+        FinaleBoss(Oathkeeper, 3, TEXT("TempleOathkeeper.png"));
+        CheckLockedFinaleExit(TEXT("kenzora.to-ashlands"));
+        ReadNerathisEntry(TEXT("Listen to the five vows"), Vows);
+        Travel(TEXT("kenzora.to-ashlands"), Crucible, TEXT("Ashlands.FromKenzora"));
+        WalkIntoAmbush(TEXT("ashlands.grey-ford"), FVector(-917, -473, 95), TEXT("GreyFordAmbush.png"));
+        FinishFinaleRoute();
+    }
+
+    void FinishFinaleRoute()
+    {
+        using namespace Finale;
+        EquipOathguard();
+        FinaleBoss(Heart, 3, TEXT("CalamityHeart.png"));
+        ReadNerathisEntry(TEXT("Release the five channel locks"), Relay);
+        Expect(TEXT("Keep the eclipse until all five reach the beacon"), [this](const FScene& Scene)
+        {
+            GoldBeforeBoss = Scene.Player.GetPartyGold();
+            return DawnBeaconIsLit(Scene, false) && !Scene.Player.OwnsGear(Mail);
+        });
+        Talk(Ending);
+        Expect(TEXT("Break the cycle and pay the ending rewards exactly once"), [this](const FScene& Scene)
+        {
+            return HasFinaleRewards(Scene) && DawnBeaconIsLit(Scene, true) && Scene.Player.GetPartyGold() == GoldBeforeBoss + 180;
+        });
+        Capture(TEXT("TheDawnBeacon.png"));
+        Travel(TEXT("ashlands.to-kenzora"), Bells, TEXT("Kenzora.FromAshlands"));
+        Travel(TEXT("kenzora.to-solkaris"), Works, TEXT("Solkaris.FromKenzora"));
+        Travel(TEXT("solkaris.to-skyreach"), Cloudhaven, TEXT("Skyreach.FromSolkaris"));
+        Travel(TEXT("skyreach.to-frostheim"), Glacier, TEXT("Frostheim.FromSkyreach"));
+        Travel(TEXT("vault.to-ridgehold"), Ridgehold, TEXT("Ridgehold.FromVault"));
+        Travel(TEXT("ridgehold.to-snowline"), Snowline, TEXT("Snowline.FromRidgehold"));
+        Travel(TEXT("frostheim.to-nerathis"), Nerathis::Sanctum, TEXT("LanternSanctum.FromFrostheim"));
+        Expect(TEXT("Retain the complete campaign state after the return journey"), HasFinaleRewards);
+    }
+
     void BuildSteps()
     {
         const FKey West = EKeys::Gamepad_FaceButton_Left;
@@ -1042,11 +1373,14 @@ void ABChapterPlaytest::Start(UWorld& World)
         return;
     }
     const FString Level = UGameplayStatics::GetCurrentLevelName(&World);
-    if ((Mode == TEXT("Run") && Level != Spec->RunMap) || (Mode == TEXT("Reload") && Level != Spec->ReloadMap) ||
-        (Mode != TEXT("Run") && Mode != TEXT("Reload")))
+    const bool bRun = Mode == TEXT("Run") && Level == Spec->RunMap;
+    const bool bReload = Mode == TEXT("Reload") && Level == Spec->ReloadMap;
+    const bool bFinish = Spec->Chapter == EChapter::Finale && Mode == TEXT("Finish") && Level == Spec->ReloadMap;
+    if (!bRun && !bReload && !bFinish)
     {
-        UE_LOG(LogTemp, Error, TEXT("%s_FAILED use Run in %s or Reload in %s"),
-            Spec->LogPrefix, Spec->RunMap, Spec->ReloadMap);
+        UE_LOG(LogTemp, Error, TEXT("%s_FAILED use Run in %s or %s in %s"),
+            Spec->LogPrefix, Spec->RunMap, Spec->Chapter == EChapter::Finale ? TEXT("Reload/Finish") : TEXT("Reload"),
+            Spec->ReloadMap);
         FinishRun(World.WorldType == EWorldType::PIE, *Spec, Mode, false);
         return;
     }
@@ -1063,6 +1397,7 @@ void ABChapterPlaytest::Start(UWorld& World)
         case EChapter::Catacombs: Test->BuildSteps(); break;
         case EChapter::Tidebreak: Test->BuildTidebreakSteps(); break;
         case EChapter::Nerathis: Test->BuildNerathisSteps(); break;
+        case EChapter::Finale: Test->BuildFinaleSteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));
