@@ -1,5 +1,6 @@
 """Commission the wreck gate, drowned vestibule, and lantern sanctum."""
 
+import os
 from pathlib import Path
 import sys
 import traceback
@@ -34,6 +35,10 @@ BOSS_AT = (1015, 65, 0)
 LENS_AT = (3020, 105, 0)
 GOLEM = "/Game/StoneGolem"
 TEUTHISAN = "/Game/ASCTeuthisan"
+BATTLE_COURTS = {
+    VESTIBULE: ("Portico Battle Court", (-170, 1320, -125), "nerathis.vestibule.portico"),
+    SANCTUM: ("Lantern Pillar Court", (-770, 1160, 0), "nerathis.sanctum.pillar-walk"),
+}
 
 
 def stone():
@@ -169,6 +174,35 @@ def lit_stage(label, stage, approach):
     industry.light(f"{label} Rear Light", (x - 160, y + 340, z + 365), 24, 700)
 
 
+def frame_battle_court(label, stage, group):
+    x, y, z = stage
+    light = industry.light(f"{label} Enemy Fill", (x + 286, y - 350, z + 330), 36, 720)
+    light.get_editor_property("light_component").set_editor_property("light_color", unreal.Color(197, 226, 242, 255))
+    eye = unreal.Vector(x - 10, y - 1060, z + 645)
+    target = unreal.Vector(x + 34, y + 70, z + 38)
+    rotation = unreal.MathLibrary.find_look_at_rotation(eye, target)
+    encounters = [actor for actor in ACTORS.get_all_level_actors()
+                  if isinstance(actor, unreal.ABPartyBattleEncounter) and
+                  str(actor.get_editor_property("random_group")) == group]
+    if not encounters:
+        raise RuntimeError(f"Could not find the ambushes for {label}")
+    for encounter in encounters:
+        camera = encounter.get_editor_property("battle_camera")
+        camera.set_world_location_and_rotation(eye, rotation, False, True)
+        camera.set_field_of_view(53.0)
+    unreal.log(f"AB_NERATHIS_BATTLE_COURT {label} {len(encounters)} encounters")
+
+
+def update_battle_courts():
+    for package, court in BATTLE_COURTS.items():
+        world_for(package)
+        yield
+        frame_battle_court(*court)
+        if not LEVELS.save_current_level():
+            raise RuntimeError(f"Could not save {package}")
+        yield
+
+
 def native_foe(encounter, label, stage, mesh_path, height, yaw, clips):
     mesh = industry.asset(mesh_path)
     for field, path in clips.items():
@@ -245,14 +279,14 @@ def vestibule():
                                       (1560, 489, 248), (2550, 250, 218))):
         industry.light(f"Vestibule Walk Lamp {index}", (x, y, z), 30, 810)
 
-    stage = (-170, 1320, -125)
-    group = "nerathis.vestibule.portico"
+    court, stage, group = BATTLE_COURTS[VESTIBULE]
     center, extent = (-295, 0, -35), (870, 465, 128)
-    lit_stage("Portico Battle Court", stage, (-220, 385, -125))
+    lit_stage(court, stage, (-220, 385, -125))
     ambush("Silt marauder", f"{group}.marauder", group, center, extent, stage, "Cogpilgrim", 195,
            ("Silt jab", "Sluice wake"), 76, 11, 39)
     ambush("Reef lurker", f"{group}.lurker", group, center, extent, stage, "RoadTroll", 220,
            ("Reef strike", "Backwash"), 83, 12, 44)
+    frame_battle_court(court, stage, group)
 
     industry.box("Counterweight Register Table", (1530, 697, -80), (183, 80, 90), trim(), collision=False)
     discovery("Read the Inner Sluice Register", REGISTER, REGISTER_AT, "Read the sluice register",
@@ -296,13 +330,13 @@ def sanctum():
         industry.prop(f"Keeper Statue {index}", f"{ATLANTIS}/SM_Statue_0{index % 2}",
                       (x, 620, 0), (178, 176, 303), 180)
 
-    stage = (-770, 1160, 0)
-    group = "nerathis.sanctum.pillar-walk"
+    court, stage, group = BATTLE_COURTS[SANCTUM]
     center, extent = (-1480, 0, 94), (865, 410, 125)
-    lit_stage("Lantern Pillar Court", stage, (-860, 342, 0))
+    lit_stage(court, stage, (-860, 342, 0))
     native_random("Coral golem", f"{group}.coral-golem", group, center, extent, stage, 101, 13, 48)
     ambush("Sunken automaton", f"{group}.automaton", group, center, extent, stage, "ForgeGuardian", 225,
            ("Pressure jab", "Sluice burst"), 106, 13, 53)
+    frame_battle_court(court, stage, group)
 
     chest = industry.box("Custodian's Sluice Gate", (2570, 105, 137), (112, 580, 274), trim())
     coast.NAV.set_component_navigation(chest.static_mesh_component, False)
@@ -380,7 +414,7 @@ def commission():
 
 
 if __name__ == "__main__":
-    operation = commission()
+    operation = update_battle_courts() if os.environ.get("AB_NERATHIS_BATTLE_COURTS_ONLY") == "1" else commission()
     unreal.EditorPythonScripting.set_keep_python_script_alive(True)
 
     def tick(_):

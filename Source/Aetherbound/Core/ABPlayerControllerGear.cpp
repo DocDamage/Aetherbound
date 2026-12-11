@@ -1,8 +1,11 @@
 #include "ABPlayerController.h"
 
+#include "../Audio/ABAudioSubsystem.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABFieldAppearance.h"
 #include "../Party/ABPartyGear.h"
+#include "../Party/ABPartyInventory.h"
 #include "../Party/ABPartyShop.h"
 #include "../World/ABBuildingSaveGame.h"
 
@@ -43,7 +46,7 @@ int32 AABPlayerController::GetPartyRank() const
 
 bool AABPlayerController::OwnsGear(FName Item) const
 {
-    return BuildingSave && BuildingSave->OwnedGear.Contains(Item);
+    return BuildingSave && PartyInventory->Contains(Item);
 }
 
 FName AABPlayerController::GetEquippedGear(FName Warrior, bool bWeapon) const
@@ -55,7 +58,22 @@ FName AABPlayerController::GetEquippedGear(FName Warrior, bool bWeapon) const
     }
     const FName Id = bWeapon ? Loadout->Weapon : Loadout->Armor;
     const FABGearItem* Item = ABPartyGear::Find(Id);
-    return Item && Item->IsWeapon() == bWeapon && Item->CanEquip(Warrior) && OwnsGear(Id) ? Id : NAME_None;
+    return Item && !Item->IsShield() && Item->IsWeapon() == bWeapon &&
+        Item->CanEquip(Warrior) && OwnsGear(Id) ? Id : NAME_None;
+}
+
+FName AABPlayerController::GetEquippedOffHand(FName Warrior) const
+{
+    const FABGearLoadout* Loadout = BuildingSave ? BuildingSave->GearLoadouts.Find(Warrior) : nullptr;
+    const FABGearItem* Secondary = Loadout ? ABPartyGear::Find(Loadout->OffHand) : nullptr;
+    return Secondary && OwnsGear(Secondary->Id) &&
+        ABPartyGear::CanEquipOffHand(Warrior, *Secondary, ABPartyGear::Find(GetEquippedGear(Warrior, true)))
+        ? Secondary->Id : NAME_None;
+}
+
+FABGearLoadout AABPlayerController::GetGearLoadout(FName Warrior) const
+{
+    return {GetEquippedGear(Warrior, true), GetEquippedGear(Warrior, false), GetEquippedOffHand(Warrior)};
 }
 
 FABGearStats AABPlayerController::GetBattleGear(FName Warrior) const
@@ -66,10 +84,12 @@ FABGearStats AABPlayerController::GetBattleGear(FName Warrior) const
     {
         if (const FABGearItem* Item = ABPartyGear::Find(GetEquippedGear(Warrior, bWeapon)))
         {
-            Result.Power += Item->Stats.Power;
-            Result.Armor += Item->Stats.Armor;
-            Result.Health += Item->Stats.Health;
+            Result.Add(Item->Stats);
         }
+    }
+    if (const FABGearItem* Secondary = ABPartyGear::Find(GetEquippedOffHand(Warrior)))
+    {
+        Result.Add(Secondary->Stats, Secondary->IsWeapon());
     }
     return Result;
 }
@@ -111,12 +131,25 @@ TArray<const FABGearItem*> AABPlayerController::GetGearMenuItems() const
 {
     TArray<const FABGearItem*> Items;
     const AABPartyShop* Shop = bShopping ? FindPartyShop() : nullptr;
+    if (Shop)
+    {
+        for (const FName Id : Shop->StockIds)
+        {
+            if (const FABGearItem* Item = ABPartyGear::Find(Id); Item && Item->Price > 0)
+            {
+                Items.AddUnique(Item);
+            }
+        }
+    }
+    const FName Warrior = GearRoster().IsValidIndex(GearWarrior) ? GearRoster()[GearWarrior].MemberId : NAME_None;
     for (const FABGearItem& Item : ABPartyGear::Catalog())
     {
-        const bool bInStock = Shop && Item.Price > 0 && (Shop->StockIds.IsEmpty()
-            ? Item.Id.ToString().StartsWith(TEXT("ironreach."))
-            : Shop->StockIds.Contains(Item.Id));
-        if (bShopping ? bInStock : OwnsGear(Item.Id))
+        const bool bRailwayStock = Shop && Shop->StockIds.IsEmpty() &&
+            Item.Id.ToString().StartsWith(TEXT("ironreach."));
+        const bool bImportedStock = Shop && Item.MinimumRank >= Shop->ImportedMinRank &&
+            Item.MinimumRank <= Shop->ImportedMaxRank && Item.Id.ToString().StartsWith(TEXT("gear.")) &&
+            Item.CanEquip(Warrior);
+        if (bShopping ? Item.Price > 0 && (bRailwayStock || bImportedStock) : OwnsGear(Item.Id))
         {
             Items.Add(&Item);
         }
@@ -137,7 +170,7 @@ void AABPlayerController::ToggleEquipment()
         return;
     }
     if (const AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
-        Explorer && (Explorer->IsOnLadder() || Explorer->IsMantling()))
+        Explorer && Explorer->IsTraversing())
     {
         return;
     }
@@ -152,16 +185,40 @@ void AABPlayerController::OpenEquipment(bool bAtShop)
     }
     bEquipmentOpen = true;
     bShopping = bAtShop;
+    bGearOffHand = false;
     GearCursor = 0;
     GearWarrior = 0;
     SetPartyMenuMovementLock(true);
     SetWaystationNotice(FText::GetEmpty());
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->PlayEffect(TEXT("UI"), TEXT("basic_confirm"), {}, 0.35f);
+        if (bAtShop)
+        {
+            Audio->SetMusic(EABMusic::Shop);
+        }
+    }
+}
+
+void AABPlayerController::ToggleGearHand()
+{
+    if (bEquipmentOpen)
+    {
+        bGearOffHand = !bGearOffHand;
+    }
 }
 
 void AABPlayerController::CloseEquipment()
 {
     if (bEquipmentOpen)
     {
+        if (bShopping)
+        {
+            if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+            {
+                Audio->SetMusic(EABMusic::Explore);
+            }
+        }
         bEquipmentOpen = false;
         bShopping = false;
         SetPartyMenuMovementLock(false);
@@ -173,6 +230,7 @@ void AABPlayerController::PreviousGearWarrior()
     if (bEquipmentOpen)
     {
         GearWarrior = (GearWarrior + GearRoster().Num() - 1) % GearRoster().Num();
+        GearCursor = FMath::Clamp(GearCursor, 0, FMath::Max(0, GetGearMenuItems().Num() - 1));
     }
 }
 
@@ -181,6 +239,7 @@ void AABPlayerController::NextGearWarrior()
     if (bEquipmentOpen)
     {
         GearWarrior = (GearWarrior + 1) % GearRoster().Num();
+        GearCursor = FMath::Clamp(GearCursor, 0, FMath::Max(0, GetGearMenuItems().Num() - 1));
     }
 }
 
@@ -195,8 +254,21 @@ void AABPlayerController::ConfirmEquipment()
     const FName Warrior = GearRoster()[GearWarrior].MemberId;
     if (!Item.CanEquip(Warrior))
     {
-        SetWaystationNotice(FText::Format(LOCTEXT("WrongWeapon", "{0} trains with {1}."),
-            GearRoster()[GearWarrior].DisplayName, ABPartyGear::WeaponFamily(Warrior).ToLower()));
+        SetWaystationNotice(Item.IsShield()
+            ? LOCTEXT("ShieldUsers", "Panda and Armed Turtle can equip shields.")
+            : FText::Format(LOCTEXT("WrongWeapon", "{0} trains with {1}."),
+                GearRoster()[GearWarrior].DisplayName, ABPartyGear::WeaponFamily(Warrior).ToLower()));
+        return;
+    }
+    const bool bUseOffHand = Item.IsShield() || (Item.IsWeapon() && bGearOffHand);
+    const FName Equipped = bUseOffHand ? GetEquippedOffHand(Warrior) : GetEquippedGear(Warrior, Item.IsWeapon());
+    const bool bRemove = Equipped == Item.Id;
+    if (bUseOffHand && !bRemove &&
+        !ABPartyGear::CanEquipOffHand(Warrior, Item, ABPartyGear::Find(GetEquippedGear(Warrior, true))))
+    {
+        SetWaystationNotice(Item.IsShield()
+            ? LOCTEXT("ShieldRequiresOneHand", "Equip a one-handed weapon before using a shield.")
+            : LOCTEXT("PairRequiresTwoWeapons", "Equip two different pairable weapons to dual wield."));
         return;
     }
     const bool bBuy = !OwnsGear(Item.Id);
@@ -210,29 +282,40 @@ void AABPlayerController::ConfirmEquipment()
         SetWaystationNotice(LOCTEXT("InsufficientGold", "The party needs more gold."));
         return;
     }
+    if (bBuy && !PartyInventory->Add(Item.Id))
+    {
+        SetWaystationNotice(LOCTEXT("InventoryPurchaseFailed", "The equipment could not be added to the party inventory."));
+        return;
+    }
 
     const int32 PriorGold = BuildingSave->PartyGold;
     const double PriorHours = BuildingSave->WorldHours;
     const bool bWasDirty = bExplorationSaveDirty;
     const auto PriorLoadouts = BuildingSave->GearLoadouts;
-    const bool bRemove = GetEquippedGear(Warrior, Item.IsWeapon()) == Item.Id;
     if (bBuy)
     {
         BuildingSave->PartyGold -= Item.Price;
-        BuildingSave->OwnedGear.Add(Item.Id);
     }
     for (auto& [Member, Loadout] : BuildingSave->GearLoadouts)
     {
-        FName& Slot = Item.IsWeapon() ? Loadout.Weapon : Loadout.Armor;
-        if (Slot == Item.Id)
+        for (FName* Slot : {&Loadout.Weapon, &Loadout.OffHand, &Loadout.Armor})
         {
-            Slot = NAME_None;
+            if (*Slot == Item.Id)
+            {
+                *Slot = NAME_None;
+            }
         }
     }
+    FABGearLoadout& Loadout = BuildingSave->GearLoadouts.FindOrAdd(Warrior);
     if (!bRemove)
     {
-        FABGearLoadout& Loadout = BuildingSave->GearLoadouts.FindOrAdd(Warrior);
-        (Item.IsWeapon() ? Loadout.Weapon : Loadout.Armor) = Item.Id;
+        FName& Slot = bUseOffHand ? Loadout.OffHand : Item.IsWeapon() ? Loadout.Weapon : Loadout.Armor;
+        Slot = Item.Id;
+    }
+    for (auto& [Member, MemberLoadout] : BuildingSave->GearLoadouts)
+    {
+        // Moving the primary weapon to another slot can invalidate its previous pairing.
+        MemberLoadout.OffHand = GetEquippedOffHand(Member);
     }
     bExplorationSaveDirty = true;
     FlushExplorationSave();
@@ -243,7 +326,7 @@ void AABPlayerController::ConfirmEquipment()
         BuildingSave->GearLoadouts = PriorLoadouts;
         if (bBuy)
         {
-            BuildingSave->OwnedGear.Remove(Item.Id);
+            PartyInventory->Remove(Item.Id);
         }
         bExplorationSaveDirty = bWasDirty;
         SetWaystationNotice(LOCTEXT("GearSaveFailed", "The equipment change could not be saved. Try again."));
@@ -252,6 +335,15 @@ void AABPlayerController::ConfirmEquipment()
     SetWaystationNotice(bRemove ? LOCTEXT("GearRemoved", "Equipment returned to the shared inventory.")
                                 : FText::Format(LOCTEXT("GearEquipped", "{0} equipped {1}."),
                                     GearRoster()[GearWarrior].DisplayName, Item.Name));
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->PlayEffect(bBuy ? TEXT("Item") : TEXT("UI"), bBuy ? TEXT("_coin_") : TEXT("_gear_select_"), {}, 0.48f);
+    }
+    if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()))
+    {
+        UABFieldAppearance* Appearance = Explorer->GetFieldAppearance();
+        Appearance->ApplyGear(GetGearLoadout(Appearance->GetMemberId()));
+    }
 }
 
 #undef LOCTEXT_NAMESPACE

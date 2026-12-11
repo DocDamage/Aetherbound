@@ -152,6 +152,23 @@ def link(label, first, second, width, finish, *, rail_collision=True):
     return result
 
 
+def ramp_with_landings(label, first, second, width, finish):
+    """Join raised decks without extending a slope above its upper deck."""
+    start, end = vec(first), vec(second)
+    length = (end - start).length()
+    rotation = unreal.MathLibrary.find_look_at_rotation(start, end)
+    center = (start + end) * 0.5 - unreal.MathLibrary.get_up_vector(rotation) * 25
+    span = box(label, (center.x, center.y, center.z), (length, width, 50), finish)
+    span.set_actor_rotation(rotation, True)
+    heading = unreal.Rotator(yaw=rotation.yaw)
+    forward = unreal.MathLibrary.get_forward_vector(heading)
+    for name, threshold, direction in (("Lower", start, -1), ("Upper", end, 1)):
+        center = threshold + forward * (direction * 44) - unreal.Vector(0, 0, 25)
+        landing = box(f"{label} {name} Landing", (center.x, center.y, center.z), (104, width, 50), finish)
+        landing.set_actor_rotation(heading, True)
+    return span
+
+
 def deck(label, at, size, finish, *, guard=True):
     x, y, z = at
     box(f"{label} Floor", (x, y, z - 68), (size[0], size[1], 136), finish)

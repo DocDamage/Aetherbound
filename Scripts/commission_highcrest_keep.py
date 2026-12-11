@@ -226,6 +226,9 @@ def commission():
     build_shell(cube, floor, limestone, trim)
     furnish(cube, wood, trim)
     lighting_and_views()
+    from commission_highcrest_service_wing import MAP as SERVICE_WING, link_keep
+    if ASSETS.does_asset_exist(SERVICE_WING):
+        link_keep()
     default = tagged_start("Keep Default Arrival", "DefaultArrival", unreal.Vector(-212, -108, 0) + CAPSULE_OFFSET, 0)
     arrival = tagged_start("Keep Arrival from Castle", KEEP_ARRIVAL, unreal.Vector(-185, 105, 0) + CAPSULE_OFFSET, 0)
     door = travel_exit("Keep Gate to Castle Rampart", CASTLE_RETURN, "Castle Rampart", CASTLE, CASTLE_ARRIVAL,

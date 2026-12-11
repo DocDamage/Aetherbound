@@ -10,10 +10,17 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "InteractionComponent.h"
 
 AABExplorer::AABExplorer()
 {
     FieldAppearance = CreateDefaultSubobject<UABFieldAppearance>(TEXT("FieldAppearance"));
+    UInteractionComponent* Interaction = CreateDefaultSubobject<UInteractionComponent>(TEXT("FieldInteraction"));
+    Interaction->TraceOrigin = EInteractionTraceOrigin::PawnBaseGround;
+    Interaction->TraceType = EInteractionTraceType::SphereTrace;
+    Interaction->InteractionCollisionChannel = ECC_GameTraceChannel3;
+    Interaction->TraceDistance = 160.0f;
+    Interaction->GroundHeightOffset = 68.0f;
     PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(32.0f, 88.0f);
     GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -88.0), FRotator(0.0, -90.0, 0.0));
@@ -74,6 +81,8 @@ void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
         return;
     }
 
+    FindComponentByClass<UInteractionComponent>()->ActivateInteractionLoop();
+
     if (!Mapping)
     {
         BuildInputMapping();
@@ -120,9 +129,9 @@ void AABExplorer::MoveFromView(const FVector2D& Axis)
         return;
     }
 
-    if (IsOnLadder())
+    if (IsOnLadder() || IsOnLedge())
     {
-        ClimbInput = FMath::Clamp(Axis.Y, -1.0, 1.0);
+        TraversalInput = Axis.GetClampedToMaxSize(1.0);
         return;
     }
     if (IsMantling())
@@ -147,7 +156,7 @@ void AABExplorer::MoveFromView(const FVector2D& Axis)
 void AABExplorer::ReleaseMove()
 {
     HeldMoveYaw.Reset();
-    ClimbInput = 0.0;
+    TraversalInput = FVector2D::ZeroVector;
 }
 
 void AABExplorer::EndPlay(const EEndPlayReason::Type EndPlayReason)

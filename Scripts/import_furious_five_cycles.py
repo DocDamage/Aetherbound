@@ -37,7 +37,7 @@ def assets_under(path):
     return {p: unreal.EditorAssetLibrary.load_asset(p) for p in unreal.EditorAssetLibrary.list_assets(path, True, False)}
 
 
-def cycle_pipeline(skeleton):
+def cycle_pipeline(skeleton, fps=FPS):
     pipeline = unreal.InterchangeGenericAssetsPipeline()
     common = pipeline.get_editor_property("common_skeletal_meshes_and_animations_properties")
     common.set_editor_property("import_only_animations", True)
@@ -53,12 +53,12 @@ def cycle_pipeline(skeleton):
     animation = pipeline.get_editor_property("animation_pipeline")
     animation.set_editor_property("import_animations", True)
     animation.set_editor_property("use30_hz_to_bake_bone_animation", False)
-    animation.set_editor_property("custom_bone_animation_sample_rate", FPS)
+    animation.set_editor_property("custom_bone_animation_sample_rate", fps)
     return pipeline
 
 
-def import_cycles(manager, folder, source_path, skeleton):
-    pipeline = cycle_pipeline(skeleton)
+def import_cycles(manager, folder, source_path, skeleton, fps=FPS):
+    pipeline = cycle_pipeline(skeleton, fps)
     params = unreal.ImportAssetParameters()
     params.set_editor_property("is_automated", True)
     params.set_editor_property("replace_existing", True)

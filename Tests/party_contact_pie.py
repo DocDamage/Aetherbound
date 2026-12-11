@@ -32,6 +32,7 @@ ENEMY = -1
 MAX_CONTACT_ERROR = 2
 SLOT = os.environ.get("AB_BUILDING_PIE_SAVE_SLOT", "")
 ALL_ARMED = os.environ.get("AB_PARTY_CONTACT_ALL_ARMED") == "1"
+CHECK_MELEE_TRACE = os.environ.get("AB_PARTY_CONTACT_MELEE_TRACE") == "1"
 RENDER = "-nullrhi" not in unreal.SystemLibrary.get_command_line().lower().split()
 OUTPUT = Path(unreal.Paths.project_saved_dir()).resolve()/"PartyContact"
 NAV = unreal.WBLevelTools
@@ -96,6 +97,9 @@ def contact(player, battle, stage, attacker, defender, expected_loss, armed, pic
             f"{name} dealt damage without a visible approach: {farthest_approach:.1f} cm")
     require(0 <= miss <= MAX_CONTACT_ERROR, f"{name} missed the contact target by {miss:.2f} cm")
     require(stage.was_last_contact_armed() == armed, f"{name} used the wrong weapon state")
+    if CHECK_MELEE_TRACE:
+        require(stage.was_last_contact_traced() and stage.did_last_contact_trace_hit(),
+                f"Melee Trace did not confirm {name}'s contact with the selected target")
     require(before-current == expected_loss, f"Wrong contact damage for {name}: {before-current}, expected {expected_loss}")
     require(battle.get_phase() == PHASE.EXECUTING_ATTACK and (stage.get_combatant_position(attacker)-origin).length2d() > 60,
             f"{name} returned or advanced the turn before the damage frame")
@@ -122,18 +126,48 @@ def contact(player, battle, stage, attacker, defender, expected_loss, armed, pic
     return report
 
 
+def verify_trace_miss(player, battle, stage):
+    world, _, _ = player
+    receivers = unreal.GameplayStatics.get_all_actors_with_tag(world, "ABBattleMeleeReceiver")
+    require(len(receivers) == 1, "Expected one strike receiver for the current encounter")
+    receiver = receivers[0]
+    enemy_before = battle.get_enemy_health()
+    party_before = party_health(battle)
+    actor = battle.get_acting_member()
+    mark = stage.get_combatant_position(actor)
+    receiver.set_actor_enable_collision(False)
+    try:
+        yield from start_action(player, battle)
+        yield from wait_until(lambda: battle.get_phase() != PHASE.EXECUTING_ATTACK, 9,
+                              "The blocked strike did not finish")
+        require(stage.was_last_contact_traced() and not stage.did_last_contact_trace_hit(),
+                "The trace reported a contact with its receiver disabled")
+        require(battle.get_enemy_health() == enemy_before and party_health(battle) == party_before,
+                "The strike still applied damage without contact")
+        require((mark - stage.get_combatant_position(actor)).length() < 3 and battle.get_acting_member() != actor,
+                "The miss failed to restore the attacker and advance the turn")
+    finally:
+        receiver.set_actor_enable_collision(True)
+    unreal.log("AB_MELEE_TRACE_MISS_PIE_OK no damage, attacker returned, turn advanced")
+
+
 def ridge_fight(player):
     world, pc, pawn = player
-    encounters = [actor for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.ABPartyBattleEncounter)
-                  if str(actor.get_editor_property("encounter_id")) == RIDGE_ZONE]
+    candidates = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.ABPartyBattleEncounter)
+    encounters = [actor for actor in candidates if str(actor.get_editor_property("encounter_id")) == RIDGE_ZONE]
     require(len(encounters) == 1, "Could not identify the Far-Side Ridge encounter")
     stage = encounters[0]
     require("forge guardian" in str(stage.get_editor_property("enemy_name")).lower(), "Ridge does not use the Forge Guardian")
+    if CHECK_MELEE_TRACE:
+        for actor in candidates:
+            if actor != stage and actor.get_editor_property("random_encounter"):
+                actor.set_editor_property("random_encounter", False)
     battle = pc.get_party_battle()
     yield from walk_to(player, (-243, 0, 0))
     aim(player, (1154, 0, 0))
     yield from wait_until(battle.is_battle_open, 35, "Walking the ridge did not trigger its battle")
-    require(pc.get_view_target() == stage and battle.get_visible_party_count() == 5, "The contact encounter has no five-member stage")
+    require(pc.get_view_target() == stage and battle.get_visible_party_count() == 5,
+            f"Expected the Forge Guardian's five-member stage. View={pc.get_view_target()}, party={battle.get_visible_party_count()}")
     return battle, stage
 
 
@@ -177,7 +211,7 @@ def buy_test_weapons(player):
 
 def run():
     player = yield from wait_until(lambda: get_player("L_FarSideRoute"), 120, "Far-Side Ridge did not open")
-    if ALL_ARMED:
+    if ALL_ARMED and tuple(str(player[1].get_equipped_gear(warrior, True)) for warrior in ROSTER) != WEAPONS:
         player = yield from buy_test_weapons(player)
         require(tuple(str(player[1].get_equipped_gear(warrior, True)) for warrior in ROSTER) == WEAPONS,
                 "The five equipped weapons did not survive map travel")
@@ -197,7 +231,8 @@ def run():
     for i, damage in enumerate(ARMED_POWER if ALL_ARMED else FIRST_ROUND_POWER):
         require(battle.get_phase() == PHASE.PARTY_TURN and battle.get_acting_member() == i and
                 battle.get_selected_command() == STRIKE, f"Expected {ROSTER[i]} to be ready to Strike")
-        report["measured_attacks"].append((yield from contact(player, battle, stage, i, ENEMY, damage, ALL_ARMED or i == 3,
+        # Warriors with no purchased weapon still carry their class's signature weapon.
+        report["measured_attacks"].append((yield from contact(player, battle, stage, i, ENEMY, damage, True,
                                                             "PandaSwordContact" if i == 3 else None)))
         save()
     require(battle.get_phase() == PHASE.ENEMY_TURN, "The enemy did not wait for the full party")
@@ -207,6 +242,8 @@ def run():
     report["measured_attacks"].append((yield from contact(player, battle, stage, ENEMY, focus, power, False,
                                                         "ForgeGuardianContact")))
     save()
+    if CHECK_MELEE_TRACE:
+        yield from verify_trace_miss(player, battle, stage)
 
     yield from finish_fight(world, pc, battle)
     require(not battle.is_battle_open() and not stage.is_cleared() and pc.get_view_target() == pawn and

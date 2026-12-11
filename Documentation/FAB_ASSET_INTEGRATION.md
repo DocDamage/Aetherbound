@@ -18,8 +18,9 @@ The verified source was the Fab vault's 936,886,692-byte GLB. The GLB contains o
 | Fantasy Alchemist House | Native `Alchemy_Hut` content and `L_Alchemy_Hut.umap` |
 | Dungeon Builder | Native `MysticDungeon` content and `MysticDungeon.umap` |
 | Steampunk Zeppelin Station | Native `Steampunk_Zepline_Station` content and the exterior showcase map |
-| Castle Forge, CryptForge, Medieval Furniture Props | The corresponding Fab entries have manifests. No matching local content payload was verified. |
+| CryptForge | The Scaleborn project on F: contains the 7.14 GiB native `/Game/AncientCrypt` pack. An Unreal 5.8 Asset Registry scan found 2.18 GiB of dependencies for nine representative modules and props. The tomb, torch, and stair alone require 136.6 MiB. Migration into Aetherbound is pending. |
+| Castle Forge, Medieval Furniture Props | The corresponding Fab entries contain manifests. Local Unreal payloads are still pending. |
 
-For those three manifest-only listings, open Epic Games Launcher → Unreal Engine → Fab Library and use **Add to Project** on each exact listing. Choose Aetherbound and the offered compatible Unreal version. If the launcher exposes **Download** as the format action instead, choose the *Unreal Engine* format and finish the package download before checking the vault again.
+For Castle Forge and Medieval Furniture Props, open Epic Games Launcher → Unreal Engine → Fab Library and use **Add to Project** on each exact listing. Choose Aetherbound and the offered compatible Unreal version. If the launcher exposes **Download** as the format action instead, choose the *Unreal Engine* format and finish the package download before checking the vault again.
 
 Preserve original native package paths. Scan dependencies before enabling optional plugins. See [asset dependency report](ASSET_DEPENDENCIES.md).

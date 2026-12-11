@@ -23,6 +23,19 @@ MODE = os.environ.get("AB_EXPEDITION_TEST_MODE", "Road")
 SLOT = os.environ.get("AB_BUILDING_PIE_SAVE_SLOT", "")
 SHOP_SWORD = "ironreach.wayfarer-sword"
 PANDA = "Panda"
+CHECK_INVENTORY = os.environ.get("AB_CHECK_ADVANCED_INVENTORY") == "1"
+
+
+def check_party_inventory(pc, *names):
+    if not CHECK_INVENTORY:
+        return
+    backend_class = unreal.load_class(None, "/Script/AdvancedInventorySystem.InventoryComponent")
+    require(backend_class, "Advanced Inventory is not loaded")
+    components = pc.get_components_by_class(backend_class)
+    require(len(components) == 1, "The shared party should have one Advanced Inventory component")
+    received = sorted((str(item.get_item_data().get_editor_property("item_name")), item.get_count())
+                      for item in components[0].get_all_items())
+    require(received == sorted((name, 1) for name in names), f"Advanced Inventory contents differ: {received}")
 
 
 def settle_attack(battle):
@@ -137,6 +150,7 @@ def market():
         require(str(pc.get_equipped_gear(PANDA, True)) == SHOP_SWORD and str(pc.get_equipped_gear(PANDA, False)) == VEST,
                 "The weapon and armor did not survive the restart")
         require(pc.get_party_gold() == 36, "Restart changed the wallet")
+        check_party_inventory(pc, "Inspector's vest", "Wayfarer's sword")
         battle = pc.get_party_battle()
         require(battle.start_battle() and battle.get_member_max_health(3) == 33,
                 "Pell's armor did not add 7 HP to Panda")
@@ -149,9 +163,11 @@ def market():
 
     initial = pc.get_party_gold()
     require(initial == 0 and not pc.has_discovered(FOLLOW_UP), "Use the pre-expedition Ironreach save")
+    check_party_inventory(pc)
     report = yield from scene(player, FOLLOW_UP, {"Riveter Pell", "Galan Monster", "DragonMaster"},
                               "PellNightShiftFollowUp")
     require(pc.get_party_gold() == 68, "Pell did not reward exactly 68 gold")
+    check_party_inventory(pc, "Inspector's vest")
     yield from walk_to(player, SHOP_PROMPT)
     yield from tap(world, pc, "E")
     require(pc.is_equipment_open(), "The restored shop did not open")
@@ -161,12 +177,14 @@ def market():
     yield from tap(world, pc, "Enter")
     require(pc.get_party_gold() == 68 and str(pc.get_equipped_gear(PANDA, True)) == "None",
             "Panda was allowed to purchase a spear")
+    check_party_inventory(pc, "Inspector's vest")
     for _ in range(3):
         yield from tap(world, pc, "Down")
         yield from wait(world, .08)
     yield from tap(world, pc, "Enter")
     require(str(pc.get_equipped_gear(PANDA, True)) == SHOP_SWORD and pc.get_party_gold() == 36,
             "The shop did not equip Panda's sword for 32 gold")
+    check_party_inventory(pc, "Inspector's vest", "Wayfarer's sword")
     yield from shot(player, "RailwayEquipmentShop")
     yield from tap(world, pc, "Escape")
     yield from tap(world, pc, "I")
@@ -179,6 +197,15 @@ def market():
     yield from tap(world, pc, "Enter")
     require(str(pc.get_equipped_gear(PANDA, False)) == VEST and str(pc.get_field_representative()) == field,
             "Equipping Pell's vest changed the field warrior or failed to equip")
+    if CHECK_INVENTORY:
+        yield from tap(world, pc, "Up")
+        yield from tap(world, pc, "Enter")
+        require(str(pc.get_equipped_gear(PANDA, True)) == "None", "The party could not return the sword to inventory")
+        check_party_inventory(pc, "Inspector's vest", "Wayfarer's sword")
+        yield from tap(world, pc, "Enter")
+        require(str(pc.get_equipped_gear(PANDA, True)) == SHOP_SWORD and pc.get_party_gold() == 36,
+                "Re-equipping the owned sword changed its purchase price or lost the loadout")
+        check_party_inventory(pc, "Inspector's vest", "Wayfarer's sword")
     yield from shot(player, "PartyEquipmentLoadout")
     yield from tap(world, pc, "Escape")
     require(not pc.is_equipment_open() and pc.get_view_target() == pawn, "Closing equipment did not restore exploration")

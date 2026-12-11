@@ -1,6 +1,7 @@
 #include "ABPlayerController.h"
 
 #include "ABExplorationMode.h"
+#include "../Audio/ABAudioSubsystem.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "../World/ABTravelExit.h"
 #include "../World/ABWorldClock.h"
@@ -199,6 +200,10 @@ void AABPlayerController::UseWaystation(const AABWaystation& Station, bool bRest
     }
     SetWaystationNotice(bRest ? LOCTEXT("Rested", "Rested until dawn. Checkpoint saved.")
                               : LOCTEXT("CheckedIn", "Checkpoint saved."));
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->PlayEffect(TEXT("UI"), bRest ? TEXT("_continue_") : TEXT("_option_confirm_"), {}, 0.34f);
+    }
     if (BuildingSave->CourierProgress != PreviousProgress)
     {
         OpenJournal(CourierPageId);

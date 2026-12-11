@@ -66,13 +66,18 @@ def deck(name, at, size, finish):
     coast.deck(name, at, size, finish, guard=False)
 
 
-def bridge(name, start, end, width, floor, rail):
-    coast.link(name, start, end, width, floor)
+def bridge(name, start, end, width, floor, rail, *, level_landings=False):
     start_pos, end_pos = coast.vec(start), coast.vec(end)
     length = (end_pos - start_pos).length()
     rotation = unreal.MathLibrary.find_look_at_rotation(start_pos, end_pos)
     right = unreal.MathLibrary.get_right_vector(rotation)
     midpoint = (start_pos + end_pos) * 0.5
+    if level_landings:
+        # An uphill extension projects above the deck and catches the explorer returning downhill.
+        # Keep the slope between the decks and carry the full width to each deck on a flat landing.
+        coast.ramp_with_landings(name, start, end, width, floor)
+    else:
+        coast.link(name, start, end, width, floor)
     for side in (-1, 1):
         edge = midpoint + right * side * (width / 2 - 22) + unreal.Vector(0, 0, 33)
         guard = industry.box(f"{name} Parapet {side}", (edge.x, edge.y, edge.z), (length, 36, 66), rail)
@@ -203,6 +208,11 @@ def crucible_lighting(name):
     grade.set_editor_property("settings", settings)
 
 
+def cloudhaven_slopes(floor, rail):
+    bridge("Rising Gondola Ramp", (-2450, 32, 0), (-1820, 505, 208), 602, floor, rail, level_landings=True)
+    bridge("Belfry Windbridge", (-557, 525, 208), (12, 173, 416), 620, floor, rail, level_landings=True)
+
+
 def skyreach():
     name = "Cloudhaven"
     floor, rail = ruins.stone(), ruins.trim()
@@ -217,8 +227,7 @@ def skyreach():
         ("Cloudhaven Watch Balcony", (-1120, 1570, 208), (860, 720)),
     ):
         deck(label, at, size, floor)
-    bridge("Rising Gondola Ramp", (-2450, 32, 0), (-1820, 505, 208), 602, floor, rail)
-    bridge("Belfry Windbridge", (-557, 525, 208), (12, 173, 416), 620, floor, rail)
+    cloudhaven_slopes(floor, rail)
     bridge("Windward Spire Bridge", (1300, 125, 416), (2295, 125, 416), 620, floor, rail)
     bridge("Watch Stair Landing", (-1130, 1115, 208), (-1130, 1255, 208), 550, floor, rail)
     for i, (x, y, z, sx, sy) in enumerate(((-3100, 0, 0, 1350, 845), (-1180, 615, 208, 1295, 1050),

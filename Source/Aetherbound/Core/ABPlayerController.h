@@ -15,12 +15,15 @@ class ULevelStreamingDynamic;
 class UABBuildingSaveGame;
 class AABRoomLamp;
 class AABTravelExit;
+class AABTownResident;
 class AABOpeningGathering;
 class AABPartyBattleEncounter;
+class UABPartyInventory;
 class AABPartyShop;
 class UABPartyBattleComponent;
 enum class EABPartyBattleOutcome : uint8;
 struct FABDiscoveryEntry;
+struct FABGearLoadout;
 struct FABGearStats;
 struct FABGearItem;
 
@@ -45,7 +48,26 @@ public:
     AABRoomLamp* FindInteriorLamp() const;
 
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Buildings")
-    void InteractWithBuilding();
+    bool InteractWithBuilding();
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
+    FText GetBuildingInteractionPrompt() const;
+
+    bool CanUseBuildingInteraction(const AActor& Target) const;
+    void PerformBuildingInteraction(AActor& Target);
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Residents")
+    AABTownResident* FindTownResident() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Residents")
+    AABTownResident* GetActiveResident() const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Residents")
+    FText GetResidentReply() const { return ResidentReply; }
+
+    int32 GetResidentTopic() const { return ResidentTopic; }
+    bool CanTalkToResident(const AABTownResident& Resident) const;
+    void OpenResidentConversation(AABTownResident& Resident);
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Travel")
     AABTravelExit* FindTravelExit() const;
@@ -104,6 +126,10 @@ public:
     FName GetEquippedGear(FName Warrior, bool bWeapon) const;
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
+    FName GetEquippedOffHand(FName Warrior) const;
+    FABGearLoadout GetGearLoadout(FName Warrior) const;
+
+    UFUNCTION(BlueprintPure, Category = "Aetherbound|Gear")
     bool IsEquipmentOpen() const { return bEquipmentOpen; }
 
     FABGearStats GetBattleGear(FName Warrior) const;
@@ -111,6 +137,7 @@ public:
     FText DescribePartyShop(const AABPartyShop& Shop) const;
     FText GetEquipmentTitle() const;
     bool IsShopping() const { return bShopping; }
+    bool IsSelectingOffHand() const { return bGearOffHand; }
     int32 GetGearCursor() const { return GearCursor; }
     int32 GetGearWarrior() const { return GearWarrior; }
     bool OwnsGear(FName Item) const;
@@ -177,6 +204,15 @@ protected:
     virtual void PlayerTick(float DeltaSeconds) override;
 
 private:
+    AActor* FindBuildingInteractionTarget() const;
+    bool TryTalkToResident();
+    void SelectResidentTopic();
+    void CloseResidentConversation();
+    void SaveResidentMemory();
+
+    UFUNCTION()
+    void ReceiveResidentReply(const FString& Reply);
+
     void UpdateCompass();
     void ClearRoutePing();
     AABTravelExit* FindReachableCompassRoute() const;
@@ -233,6 +269,7 @@ private:
     void ToggleEquipment();
     void CloseEquipment();
     void OpenEquipment(bool bAtShop);
+    void ToggleGearHand();
     void PreviousGearWarrior();
     void NextGearWarrior();
     void ConfirmEquipment();
@@ -255,24 +292,33 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UABBuildingSaveGame> BuildingSave;
 
+    UPROPERTY(VisibleAnywhere, Category="Aetherbound|Party")
+    TObjectPtr<UABPartyInventory> PartyInventory;
+
     TWeakObjectPtr<AABBuildingDoor> ExteriorDoor;
     TWeakObjectPtr<AABTravelExit> CompassRoute;
     TWeakObjectPtr<AABOpeningGathering> OpeningGathering;
     TWeakObjectPtr<AABPartyBattleEncounter> RandomEncounterZone;
+    TWeakObjectPtr<AABTownResident> ActiveResident;
+    TWeakObjectPtr<AABTownResident> RespondingResident;
     FVector PreviousEncounterPosition = FVector::ZeroVector;
     FTimerHandle InteriorLoadTimeout;
     TArray<FName> JournalPages;
     FText WaystationNotice;
+    FText ResidentReply;
     double WaystationNoticeUntil = 0.0;
     int32 JournalPageIndex = 0;
     int32 FieldSelectionIndex = 0;
     int32 GearCursor = 0;
     int32 GearWarrior = 0;
+    int32 ResidentTopic = 0;
     double RemainingEncounterDistance = 0.0;
     bool bExplorationSaveDirty = false;
     bool bJournalOpen = false;
     bool bFieldSelectionOpen = false;
     bool bEquipmentOpen = false;
     bool bShopping = false;
+    bool bGearOffHand = false;
     bool bCompassSetupAttempted = false;
+    bool bResidentReplyPending = false;
 };

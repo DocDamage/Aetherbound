@@ -21,4 +21,5 @@ private:
     void DrawInteraction(const FText& Message);
     void DrawFieldSelection(const AABPlayerController& Player);
     void DrawOpeningGathering(const AABOpeningGathering& Gathering, const FText& Notice);
+    void DrawResidentConversation(const AABPlayerController& Player);
 };

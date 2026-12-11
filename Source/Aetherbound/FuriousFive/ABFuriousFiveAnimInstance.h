@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ABFuriousBodyData.h"
+#include "../Movement/ABTraversalPose.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "ABFuriousFiveAnimInstance.generated.h"
@@ -28,6 +29,10 @@ struct FABAcrobaticPose
     float MoveWeight = 0.0f;
     /** Horizontal position the take's hips are held at, in component space. */
     FVector2f Anchor = FVector2f::ZeroVector;
+    const UAnimSequence* Traversal = nullptr;
+    float TraversalTime = 0.0f;
+    FABTraversalPose Contacts;
+    FTransform MeshToWorld = FTransform::Identity;
 };
 
 USTRUCT()
@@ -63,6 +68,7 @@ private:
     /** Blends Other into Into by Weight and lifts the hips by however far the blend sinks the lowest joint below
         the same blend of the two poses' lowest joints. */
     void BlendOnFloor(FPoseContext& Into, FPoseContext& Other, float Weight) const;
+    void ApplyTraversalContacts(FCompactPose& Pose) const;
 
     TObjectPtr<const UAnimSequence> Stance;
     TObjectPtr<const UAnimSequence> Walk;
@@ -75,6 +81,17 @@ private:
     float MoveTime = 0.0f;
     float MoveWeight = 0.0f;
     FVector2f Anchor = FVector2f::ZeroVector;
+    TObjectPtr<const UAnimSequence> Traversal;
+    float TraversalTime = 0.0f;
+    FABTraversalPose Contacts;
+    FTransform MeshToWorld = FTransform::Identity;
+    struct FTraversalLimb
+    {
+        FCompactPoseBoneIndex Upper = FCompactPoseBoneIndex(INDEX_NONE);
+        FCompactPoseBoneIndex Lower = FCompactPoseBoneIndex(INDEX_NONE);
+        FCompactPoseBoneIndex End = FCompactPoseBoneIndex(INDEX_NONE);
+    };
+    FTraversalLimb TraversalLimbs[4];
 
     TArray<uint8> BoneRoles;
     TWeakObjectPtr<const USkeletalMesh> BoneRolesMesh;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "InteractableInterface.h"
 #include "ABBuildingDoor.generated.h"
 
 class UBoxComponent;
@@ -9,7 +10,7 @@ class USceneComponent;
 class UWorld;
 
 UCLASS(Blueprintable)
-class AETHERBOUND_API AABBuildingDoor : public AActor
+class AETHERBOUND_API AABBuildingDoor : public AActor, public IInteractableInterface
 {
     GENERATED_BODY()
 
@@ -17,6 +18,10 @@ public:
     AABBuildingDoor();
 
     FTransform GetArrivalTransform() const;
+
+    virtual bool CanInteract_Implementation(APawn* InteractorPawn) const override;
+    virtual void OnInteract_Implementation(APawn* InteractorPawn) override;
+    virtual void GetInteractionWidgetInfo_Implementation(APawn* InteractorPawn, FText& OutActionText) const override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Door")
     TObjectPtr<UBoxComponent> InteractionBounds;

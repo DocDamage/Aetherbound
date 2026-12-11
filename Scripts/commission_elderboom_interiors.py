@@ -1,6 +1,7 @@
 """Author furnished, streamable interiors using the owned Hearthvale kit."""
 
 from pathlib import Path
+import os
 import sys
 import traceback
 import unreal
@@ -21,6 +22,8 @@ ROOMS = {
         ("Furniture/SM_Table_B_Hex", (175, 293, 0), 0),
         ("Furniture/SM_Chair_D", (113, 295, 0), -90),
         ("Details/SM_Basket_A", (500, 120, 0), 45),
+        ("Details/SM_Bag_A", (95, 124, 0), -17),
+        ("Furniture/SM_Log_Standing_A", (553, 511, 0), 90),
     ),
     "Tavern": (
         ("Furniture/SM_Table_A", (200, 390, 0), 90),
@@ -31,6 +34,8 @@ ROOMS = {
         ("Barrels/SM_Barrel_A", (805, 521, 0), 30),
         ("Kitchen/SM_Small_Stove_A", (692, 530, 0), 180),
         ("Details/SM_Pot_Ground_A", (814, 139, 0), 10),
+        ("Details/SM_Bag_A", (820, 313, 0), 12),
+        ("Boxes/SM_Box_Wooden_A", (846, 454, 0), 90),
     ),
     "Workshop": (
         ("Furniture/SM_Table_A", (150, 468, 0), 90),
@@ -69,6 +74,8 @@ ROOMS = {
         ("Details/SM_Coins_Stack_a", (328, 358, 84), 10),
         ("Barrels/SM_Barrel_A", (117, 188, 0), 0),
         ("Boxes/SM_Box_Wooden_A", (113, 306, 0), -10),
+        ("Details/SM_Bag_A", (224, 540, 0), -8),
+        ("Details/SM_Basket_B", (511, 528, 0), 25),
     ),
     "Storehouse": (
         ("Barrels/SM_Barrel_A", (131, 496, 0), 15),
@@ -86,6 +93,8 @@ ROOMS = {
         ("Furniture/SM_Dresser_A", (145, 531, 0), 180),
         ("Details/SM_Boar_Bust", (756, 547, 145), 180),
         ("Details/SM_Lantern_b", (450, 420, 81), 20),
+        ("Boxes/SM_Box_Wooden_A", (791, 510, 0), 12),
+        ("Details/SM_Bag_A", (745, 516, 0), -16),
     ),
     "Chapel": (
         ("Furniture/SM_Table_E", (450, 498, 0), 90),
@@ -97,6 +106,22 @@ ROOMS = {
         ("Details/SM_Lantern_b", (376, 505, 85), 0),
         ("Details/SM_Lantern_b", (525, 505, 85), 0),
     ),
+}
+
+# Furniture indices refer to the established room plan. Offsets are fractions
+# of the surface half-width and depth, so the alternate furniture also fits.
+TABLE_SETTINGS = {
+    "Residence": ((4, "Household bowl", "Details/SM_DeepPlate_A", -.32, .29, 18),
+                  (4, "Household cup", "Details/SM_cup_A", .35, -.26, -28)),
+    "Tavern": ((1, "Shared plate", "Details/SM_Plate_A", .02, .16, -12),
+               (1, "Bench-side cup", "Details/SM_cup_B", -.54, -.38, 22),
+               (1, "Small meal bowl", "Details/SM_DeepPlate_B", .51, .44, 6),
+               (4, "Kitchen mortar", "Details/SM_Mortar", -.36, .28, -21),
+               (4, "Serving jug", "Details/SM_Vase_a", .42, -.37, 28)),
+    "Shop": ((3, "Shop ledger", "Details/SM_Book_f", -.48, .49, -12),
+             (3, "Stock bottle", "Details/SM_Botle_Full_b", .43, -.55, 24)),
+    "Hall": ((1, "Hall register", "Details/SM_Book_b", -.43, .32, -10),
+             (1, "Rolled hall charter", "Details/SM_Scroll_B", .46, .44, 11)),
 }
 
 
@@ -181,8 +206,15 @@ def author_room(levels, actors, assets, kind, layout, furnishings):
     pivot, _, _ = unreal.SystemLibrary.get_component_bounds(panel.static_mesh_component)
     panel.set_actor_location(unreal.Vector(south_door + 145, -6, 124) - pivot, False, True)
 
-    for index, (asset, position, yaw) in enumerate(furnishings):
-        piece(f"Furnishing {index + 1}", asset, position, yaw, collide=position[2] == 0)
+    placed = [piece(f"Furnishing {index}", asset, position, yaw, collide=position[2] == 0)
+              for index, (asset, position, yaw) in enumerate(furnishings, 1)]
+    for support, label, asset, offset_x, offset_y, yaw in TABLE_SETTINGS.get(kind, ()):
+        table = placed[support - 1].static_mesh_component
+        center, extent, _ = unreal.SystemLibrary.get_component_bounds(table)
+        at = center + unreal.Vector(extent.x * offset_x, extent.y * offset_y, extent.z)
+        item = piece(label, asset, (at.x, at.y, at.z), yaw, collide=False)
+        pivot, item_extent, _ = unreal.SystemLibrary.get_component_bounds(item.static_mesh_component)
+        item.set_actor_location(item.get_actor_location() + at - pivot + unreal.Vector(0, 0, item_extent.z), False, True)
     piece("Entry Runner", "Carpet/SM_Carpet_A", (south_door + 145, 139, 1), 90, collide=False)
     piece("Entry Lantern", "Lamp/SM_Latern_D", (south_door + 226, 77, 210), 90, collide=False)
 
@@ -228,12 +260,18 @@ def run():
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
-    for kind, furnishings in ROOMS.items():
+    selection = os.environ.get("AB_ELDERBOOM_INTERIOR_FAMILIES")
+    kinds = selection.split(",") if selection else list(ROOMS)
+    layouts = 0
+    for kind in kinds:
+        furnishings = ROOMS[kind]
         author_room(levels, actors, assets, kind, kind, furnishings)
+        layouts += 1
         if kind in VARIANTS:
             decorations = [(VARIANTS[kind].get(mesh, mesh), point, yaw) for mesh, point, yaw in furnishings]
             author_room(levels, actors, assets, kind, f"{kind}Alternate", decorations)
-    unreal.log(f"AB_ELDERBOOM_INTERIORS_OK {len(ROOMS) + len(VARIANTS)} layouts")
+            layouts += 1
+    unreal.log(f"AB_ELDERBOOM_INTERIORS_OK {layouts} layouts")
 
 
 try:

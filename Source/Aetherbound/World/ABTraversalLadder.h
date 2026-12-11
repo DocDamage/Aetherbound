@@ -23,6 +23,22 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder", meta=(ClampMin="0"))
     double LowerLandingDistance = 85.0;
 
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder", meta=(ClampMin="15"))
+    double RungSpacing = 32.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder")
+    double FirstRungHeight = 14.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder")
+    double GripDepth = 42.0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder", meta=(ClampMin="20"))
+    double HalfGripWidth = 38.0;
+
+    // Distance the two stiles continue above the upper landing. Zero describes a ladder without these handrails.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Ladder", meta=(ClampMin="0"))
+    double HandrailExtension = 0.0;
+
     FVector ClimbPoint(bool bUpper) const;
     FVector Landing(bool bUpper) const;
 };

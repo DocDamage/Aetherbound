@@ -5,6 +5,8 @@
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Curves/RichCurve.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/SkeletalMeshSocket.h"
 
 namespace
 {
@@ -31,6 +33,40 @@ double Percentile(TArray<double> Values, double Fraction)
     Values.Sort();
     return Values[FMath::RoundToInt((Values.Num() - 1) * Fraction)];
 }
+}
+
+bool UWBLevelTools::EnsureFootstepSockets(USkeletalMesh* Mesh)
+{
+    if (!Mesh)
+    {
+        return false;
+    }
+    TArray<FName> Bones;
+    const FReferenceSkeleton& Skeleton = Mesh->GetRefSkeleton();
+    for (int32 Index = 0; Index < Skeleton.GetNum(); ++Index)
+    {
+        Bones.Add(Skeleton.GetBoneName(Index));
+    }
+    const FName Names[] = {TEXT("foot_l"), TEXT("foot_r")};
+    const FName Attachments[] = {FindFoot(Bones, true), FindFoot(Bones, false)};
+    if (Attachments[0].IsNone() || Attachments[1].IsNone())
+    {
+        return false;
+    }
+    for (int32 Foot = 0; Foot < 2; ++Foot)
+    {
+        if (Bones.Contains(Names[Foot]) || Mesh->FindSocket(Names[Foot]))
+        {
+            continue;
+        }
+        Mesh->Modify();
+        USkeletalMeshSocket* Socket = NewObject<USkeletalMeshSocket>(Mesh, NAME_None, RF_Transactional);
+        Socket->SocketName = Names[Foot];
+        Socket->BoneName = Attachments[Foot];
+        Mesh->AddSocket(Socket);
+        Mesh->MarkPackageDirty();
+    }
+    return true;
 }
 
 bool UWBLevelTools::BakeFootContacts(UAnimSequence* Sequence, bool bInPlaceLocomotion,

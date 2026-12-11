@@ -1,11 +1,14 @@
 #include "ABPlayerController.h"
 
+#include "../Audio/ABAudioSubsystem.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABPartyInventory.h"
 #include "../World/ABBuildingDoor.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "../World/ABRoomLamp.h"
 #include "../World/ABWorldClock.h"
+#include "CometforgeSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
@@ -13,6 +16,7 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/PlatformMisc.h"
+#include "InteractionComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "TimerManager.h"
@@ -26,6 +30,12 @@ void AABPlayerController::BeginPlay()
         if (!BuildingSave)
         {
             BuildingSave = NewObject<UABBuildingSaveGame>(this);
+        }
+        PartyInventory->RestoreFromSave(BuildingSave->OwnedGear);
+        GetGameInstance()->GetSubsystem<UCometforgeSubsystem>()->RestoreMemorySnapshot(BuildingSave->ResidentMemory);
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->EnterRegion(*GetWorld(), HasDiscovered(TEXT("ashlands.calamity-resolved")));
         }
         RestoreExplorationTimeAndCheckpoint();
         RestoreOpeningState();
@@ -84,6 +94,8 @@ void AABPlayerController::FlushExplorationSave()
 {
     if (bExplorationSaveDirty)
     {
+        TSet<FName> PreviousOwnedGear = MoveTemp(BuildingSave->OwnedGear);
+        BuildingSave->OwnedGear = PartyInventory->GetSavedIds();
         if (IsJournalAvailable())
         {
             if (const UABWorldClock* Clock = GetGameInstance()->GetSubsystem<UABWorldClock>())
@@ -92,6 +104,10 @@ void AABPlayerController::FlushExplorationSave()
             }
         }
         bExplorationSaveDirty = !UGameplayStatics::SaveGameToSlot(BuildingSave, GetBuildingSaveSlot(), 0);
+        if (bExplorationSaveDirty)
+        {
+            BuildingSave->OwnedGear = MoveTemp(PreviousOwnedGear);
+        }
     }
 }
 
@@ -139,31 +155,99 @@ AABBuildingDoor* AABPlayerController::FindBuildingDoor() const
     return Nearest;
 }
 
-void AABPlayerController::InteractWithBuilding()
+AActor* AABPlayerController::FindBuildingInteractionTarget() const
 {
-    AABBuildingDoor* Door = FindBuildingDoor();
-    if (GetWorldTimerManager().IsTimerActive(InteriorLoadTimeout))
+    const APawn* ExplorerPawn = GetPawn();
+    const UInteractionComponent* Interaction = ExplorerPawn ? ExplorerPawn->FindComponentByClass<UInteractionComponent>() : nullptr;
+    if (!Interaction)
+    {
+        return nullptr;
+    }
+
+    if (AActor* Focus = Interaction->CurrentInteractableActor.Get(); Focus && CanUseBuildingInteraction(*Focus))
+    {
+        return Focus;
+    }
+    // Isometric movement can stop with the pawn facing away from a door it is standing beside.
+    if (AABBuildingDoor* Door = FindBuildingDoor(); Door && CanUseBuildingInteraction(*Door))
+    {
+        return Door;
+    }
+    AABRoomLamp* Lamp = FindInteriorLamp();
+    return Lamp && CanUseBuildingInteraction(*Lamp) ? Lamp : nullptr;
+}
+
+FText AABPlayerController::GetBuildingInteractionPrompt() const
+{
+    FText Prompt;
+    if (AActor* Target = FindBuildingInteractionTarget())
+    {
+        IInteractableInterface::Execute_GetInteractionWidgetInfo(Target, GetPawn(), Prompt);
+    }
+    return Prompt;
+}
+
+bool AABPlayerController::CanUseBuildingInteraction(const AActor& Target) const
+{
+    const APawn* ExplorerPawn = GetPawn();
+    if (!ExplorerPawn || !ExplorerPawn->IsOverlappingActor(&Target) || IsJournalOpen() || IsPartyInputModal() ||
+        GetWorldTimerManager().IsTimerActive(InteriorLoadTimeout))
+    {
+        return false;
+    }
+    if (const AABBuildingDoor* Door = Cast<AABBuildingDoor>(&Target))
+    {
+        if (IsValid(Door->LinkedDoor) && Door->LinkedDoor->LinkedDoor == Door)
+        {
+            return true;
+        }
+        return Door->bInteriorExit
+            ? Interior && ExteriorDoor.IsValid() && Door->GetLevel() == Interior->GetLoadedLevel()
+            : !Interior && !Door->BuildingId.IsNone() && !Door->InteriorLevel.IsNull();
+    }
+    return Target.IsA<AABRoomLamp>() && BuildingSave && ExteriorDoor.IsValid() &&
+        Interior && Target.GetLevel() == Interior->GetLoadedLevel();
+}
+
+bool AABPlayerController::InteractWithBuilding()
+{
+    if (AActor* Target = FindBuildingInteractionTarget())
+    {
+        UInteractionComponent* Interaction = GetPawn()->FindComponentByClass<UInteractionComponent>();
+        Interaction->CurrentInteractableActor = Target;
+        Interaction->PrimaryInteract();
+        return true;
+    }
+    return false;
+}
+
+void AABPlayerController::PerformBuildingInteraction(AActor& Target)
+{
+    if (!HasAuthority() || !CanUseBuildingInteraction(Target))
     {
         return;
     }
 
+    AABBuildingDoor* Door = Cast<AABBuildingDoor>(&Target);
     if (!Door)
     {
-        if (AABRoomLamp* Lamp = FindInteriorLamp(); Lamp && BuildingSave && ExteriorDoor.IsValid())
+        AABRoomLamp& Lamp = *CastChecked<AABRoomLamp>(&Target);
+        const FName BuildingId = ExteriorDoor->BuildingId;
+        const bool bNewLight = !Lamp.IsLit();
+        if (bNewLight)
         {
-            const FName BuildingId = ExteriorDoor->BuildingId;
-            const bool bNewLight = !Lamp->IsLit();
-            if (bNewLight)
-            {
-                BuildingSave->UnlitBuildingLamps.Remove(BuildingId);
-            }
-            else
-            {
-                BuildingSave->UnlitBuildingLamps.Add(BuildingId);
-            }
-            Lamp->SetLit(bNewLight);
-            bExplorationSaveDirty = true;
-            FlushExplorationSave();
+            BuildingSave->UnlitBuildingLamps.Remove(BuildingId);
+        }
+        else
+        {
+            BuildingSave->UnlitBuildingLamps.Add(BuildingId);
+        }
+        Lamp.SetLit(bNewLight);
+        bExplorationSaveDirty = true;
+        FlushExplorationSave();
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("Objects"), TEXT("interactive_object_switch_"), Lamp.GetActorLocation(), 0.41f);
         }
         return;
     }
@@ -183,11 +267,6 @@ void AABPlayerController::InteractWithBuilding()
         {
             RecordBuildingVisit(Door->BuildingId);
         }
-        return;
-    }
-
-    if (Interior || Door->bInteriorExit || Door->BuildingId.IsNone() || Door->InteriorLevel.IsNull())
-    {
         return;
     }
 
@@ -212,7 +291,7 @@ void AABPlayerController::InteractWithBuilding()
 void AABPlayerController::EnterLoadedInterior()
 {
     ULevel* LoadedLevel = Interior ? Interior->GetLoadedLevel() : nullptr;
-    if (!LoadedLevel || !ExteriorDoor.IsValid() || FindBuildingDoor() != ExteriorDoor.Get())
+    if (!LoadedLevel || !ExteriorDoor.IsValid() || !GetPawn() || !GetPawn()->IsOverlappingActor(ExteriorDoor.Get()))
     {
         ReleaseInterior();
         return;
@@ -245,6 +324,10 @@ void AABPlayerController::EnterLoadedInterior()
 
     Interior->OnLevelShown.RemoveDynamic(this, &AABPlayerController::EnterLoadedInterior);
     GetWorldTimerManager().ClearTimer(InteriorLoadTimeout);
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->EnterInterior(ExteriorDoor->InteriorLevel.ToSoftObjectPath().GetAssetFName());
+    }
     RecordBuildingVisit(BuildingId);
 }
 
@@ -270,6 +353,11 @@ bool AABPlayerController::ArriveAtDoor(const AABBuildingDoor& Door)
     {
         Camera->ResetFraming();
     }
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->PlayEffect(TEXT("Doors"), Door.bInteriorExit ? TEXT("_squeaky_") : TEXT("_close_"),
+            Spawn.GetLocation(), 0.50f);
+    }
     return true;
 }
 
@@ -281,6 +369,10 @@ void AABPlayerController::ReleaseInterior()
         Interior->OnLevelShown.RemoveDynamic(this, &AABPlayerController::EnterLoadedInterior);
         Interior->SetIsRequestingUnloadAndRemoval(true);
         Interior = nullptr;
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->LeaveInterior();
+        }
     }
     ExteriorDoor.Reset();
 }

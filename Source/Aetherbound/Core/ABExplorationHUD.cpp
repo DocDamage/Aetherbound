@@ -8,9 +8,8 @@
 #include "../Party/ABPartyBattleEncounter.h"
 #include "../Party/ABPartyGear.h"
 #include "../Party/ABPartyShop.h"
-#include "../World/ABBuildingDoor.h"
 #include "../World/ABDiscoveryMarker.h"
-#include "../World/ABRoomLamp.h"
+#include "../World/ABTownResident.h"
 #include "../World/ABTravelExit.h"
 #include "../World/ABWorldClock.h"
 #include "Engine/Canvas.h"
@@ -53,6 +52,11 @@ void AABExplorationHUD::DrawHUD()
         DrawJournal(*Player);
         return;
     }
+    if (Player->GetActiveResident())
+    {
+        DrawResidentConversation(*Player);
+        return;
+    }
     if (Player->IsJournalAvailable())
     {
         const FLinearColor Ink(0.95f, 0.91f, 0.79f);
@@ -89,35 +93,35 @@ void AABExplorationHUD::DrawHUD()
             DrawCaption(LOCTEXT("PartyShortcut", "Tab / Menu   Field leader    |    I / R3   Equipment"), 73.0f);
         }
     }
-    const AABBuildingDoor* Door = Player->FindBuildingDoor();
-    const AABRoomLamp* Lamp = !Door ? Player->FindInteriorLamp() : nullptr;
+    const AABOpeningGathering* Gathering = Player->FindOpeningGathering();
+    const AABPartyBattleEncounter* Encounter = !Gathering ? Player->FindPartyEncounter() : nullptr;
+    const AABPartyShop* Shop = !Gathering && !Encounter ? Player->FindPartyShop() : nullptr;
+    const bool bCanUseBuilding = !Gathering && !Encounter && !Shop;
+    const FText Building = bCanUseBuilding ? Player->GetBuildingInteractionPrompt() : FText::GetEmpty();
+    AABTownResident* Resident = bCanUseBuilding && Building.IsEmpty() ? Player->FindTownResident() : nullptr;
     const AABExplorer* Explorer = Cast<AABExplorer>(Player->GetPawn());
-    const FText Traversal = Explorer && !Door && !Lamp ? Explorer->GetTraversalPrompt() : FText::GetEmpty();
-    const bool bCanInteract = !Door && !Lamp && Traversal.IsEmpty();
-    const AABOpeningGathering* Gathering = bCanInteract ? Player->FindOpeningGathering() : nullptr;
-    const AABPartyBattleEncounter* Encounter = bCanInteract && !Gathering ? Player->FindPartyEncounter() : nullptr;
-    const AABPartyShop* Shop = bCanInteract && !Gathering && !Encounter ? Player->FindPartyShop() : nullptr;
-    const AABCatacombsArchive* Archive = bCanInteract ? Player->FindCatacombsArchive() : nullptr;
-    const bool bCanUseLandmark = bCanInteract && !Gathering && !Encounter && !Shop && !Archive;
+    const FText Traversal = Explorer && bCanUseBuilding && Building.IsEmpty() && !Resident
+        ? Explorer->GetTraversalPrompt() : FText::GetEmpty();
+    const bool bCanUseArchive = bCanUseBuilding && Building.IsEmpty() && !Resident && Traversal.IsEmpty();
+    const AABCatacombsArchive* Archive = bCanUseArchive ? Player->FindCatacombsArchive() : nullptr;
+    const bool bCanUseLandmark = bCanUseArchive && !Archive;
     const AABDiscoveryMarker* Discovery = bCanUseLandmark ? Player->FindDiscovery() : nullptr;
     const AABWaystation* Station = bCanUseLandmark && !Discovery ? Player->FindWaystation() : nullptr;
     const AABTravelExit* Exit = bCanUseLandmark && !Discovery && !Station ? Player->FindTravelExit() : nullptr;
-    if (!Door && !Lamp && Traversal.IsEmpty() && !Gathering && !Encounter && !Shop && !Archive && !Discovery && !Station && !Exit)
+    if (Building.IsEmpty() && !Resident && Traversal.IsEmpty() && !Gathering && !Encounter && !Shop &&
+        !Archive && !Discovery && !Station && !Exit)
     {
         return;
     }
 
     FText Message;
-    if (Door)
+    if (!Building.IsEmpty())
     {
-        Message = Door->bInteriorExit
-            ? LOCTEXT("LeaveBuilding", "E / West button   Leave")
-            : FText::Format(LOCTEXT("EnterBuilding", "E / West button   Enter {0}"), Door->BuildingName);
+        Message = Building;
     }
-    else if (Lamp)
+    else if (Resident)
     {
-        Message = Lamp->IsLit() ? LOCTEXT("ExtinguishLamp", "E / West button   Extinguish lamp")
-                                : LOCTEXT("LightLamp", "E / West button   Light lamp");
+        IInteractableInterface::Execute_GetInteractionWidgetInfo(Resident, Player->GetPawn(), Message);
     }
     else if (!Traversal.IsEmpty())
     {
@@ -275,6 +279,47 @@ void AABExplorationHUD::DrawInteraction(const FText& Message)
     DrawText(Text, FLinearColor(0.98f, 0.92f, 0.81f), Left, Top, Font);
 }
 
+void AABExplorationHUD::DrawResidentConversation(const AABPlayerController& Player)
+{
+    const AABTownResident& Resident = *Player.GetActiveResident();
+    const float Scale = FMath::Clamp(FMath::Min(Canvas->ClipY / 720.0f, Canvas->ClipX / 900.0f), 0.6f, 1.4f);
+    const float Width = FMath::Min(Canvas->ClipX - 36.0f, 800.0f * Scale);
+    const float Left = (Canvas->ClipX - Width) * 0.5f;
+    const float Pad = 22.0f * Scale;
+    UFont* Body = GEngine->GetMediumFont();
+    FTextSizingParameters Bounds(0.0f, 0.0f, Width - 2.0f * Pad, 0.0f, Body);
+    Bounds.Scaling = FVector2D(Scale, Scale);
+    TArray<FWrappedStringElement> Lines;
+    Canvas->WrapString(Bounds, 0.0f, Player.GetResidentReply().ToString(), Lines);
+    const float Height = (78.0f + 22.0f * Lines.Num() + 24.0f * Resident.Topics.Num()) * Scale;
+    const float Top = Canvas->ClipY - Height - 24.0f * Scale;
+    const FLinearColor Accent(0.60f, 0.88f, 0.78f);
+    const FLinearColor Ink(0.97f, 0.93f, 0.84f);
+    DrawRect(FLinearColor(0.02f, 0.032f, 0.042f, 0.97f), Left, Top, Width, Height);
+    DrawRect(Accent, Left, Top, Width, 3.0f * Scale);
+    DrawText(Resident.ResidentName.ToString(), Accent, Left + Pad, Top + 13.0f * Scale, Body, 1.12f * Scale);
+    float Y = Top + 39.0f * Scale;
+    for (const FWrappedStringElement& Line : Lines)
+    {
+        DrawText(Line.Value, Ink, Left + Pad, Y, Body, Scale);
+        Y += 22.0f * Scale;
+    }
+    Y += 5.0f * Scale;
+    for (int32 Index = 0; Index < Resident.Topics.Num(); ++Index)
+    {
+        const bool bSelected = Index == Player.GetResidentTopic();
+        if (bSelected)
+        {
+            DrawRect(FLinearColor(0.135f, 0.29f, 0.29f, 0.93f), Left + Pad * 0.67f, Y - 1.0f * Scale,
+                Width - Pad * 1.34f, 22.0f * Scale);
+        }
+        DrawText(Resident.Topics[Index].Question.ToString(), bSelected ? Accent : Ink, Left + Pad, Y, Body, Scale);
+        Y += 24.0f * Scale;
+    }
+    DrawText(LOCTEXT("ResidentControls", "↑ ↓ / D-pad   Topics    Enter / West   Ask    Esc / East   Leave").ToString(),
+        FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad, Top + Height - 21.0f * Scale, GEngine->GetSmallFont(), Scale);
+}
+
 void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
 {
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
@@ -287,7 +332,9 @@ void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
     const auto Items = Player.GetGearMenuItems();
     const float Scale = FMath::Clamp(FMath::Min(Canvas->ClipY / 720.0f, Canvas->ClipX / 960.0f), 0.62f, 1.4f);
     const float Width = FMath::Min(Canvas->ClipX - 24.0f, 780.0f * Scale);
-    const float Height = (184.0f + 31.0f * FMath::Max(1, Items.Num())) * Scale;
+    constexpr int32 RowsPerPage = 9;
+    const int32 FirstRow = (Player.GetGearCursor() / RowsPerPage) * RowsPerPage;
+    const float Height = (227.0f + 31.0f * FMath::Clamp(Items.Num(), 1, RowsPerPage)) * Scale;
     const float X = (Canvas->ClipX - Width) * 0.5f;
     const float Y = (Canvas->ClipY - Height) * 0.5f;
     const FLinearColor Ink(0.97f, 0.93f, 0.84f);
@@ -308,14 +355,20 @@ void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
         ABPartyGear::WeaponFamily(Warrior.MemberId)), 22, 54, Accent, true);
     Caption(FText::Format(LOCTEXT("GearTotal", "Power +{0}    Armor +{1}    Max HP +{2}"),
         Gear.Power, Gear.Armor, Gear.Health), 22, 85, Muted);
+    Caption(Player.IsSelectingOffHand() ? LOCTEXT("SelectOffHand", "Off hand") : LOCTEXT("SelectPrimaryHand", "Main hand"),
+        640, 85, Accent);
     if (Items.IsEmpty())
     {
-        Caption(LOCTEXT("EmptyGear", "The shared inventory has no equipment yet."), 22, 116, Muted);
+        Caption(LOCTEXT("EmptyGear", "The shared inventory has no equipment yet."), 22, 138, Muted);
     }
-    for (int32 Index = 0; Index < Items.Num(); ++Index)
+    if (Items.IsValidIndex(Player.GetGearCursor()))
+    {
+        Caption(ABPartyGear::DescribeEffects(Items[Player.GetGearCursor()]->Stats), 22, Height / Scale - 84, Muted);
+    }
+    for (int32 Index = FirstRow; Index < FMath::Min(FirstRow + RowsPerPage, Items.Num()); ++Index)
     {
         const FABGearItem& Item = *Items[Index];
-        const float Row = 112.0f + Index * 31.0f;
+        const float Row = 134.0f + (Index - FirstRow) * 31.0f;
         if (Index == Player.GetGearCursor())
         {
             DrawRect(FLinearColor(0.095f, 0.215f, 0.235f, 1.0f), X + 12.0f * Scale,
@@ -325,23 +378,26 @@ void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)
         Caption(Item.Name, 22, Row + 4, Color);
         Caption(FText::Format(LOCTEXT("GearEffect", "Power +{0}   Armor +{1}   HP +{2}"),
             Item.Stats.Power, Item.Stats.Armor, Item.Stats.Health), 280, Row + 4, Color);
+        Caption(ABPartyGear::GripName(Item.Grip), 505, Row + 4, Muted);
+        const bool bOffHandEquipped = Player.GetEquippedOffHand(Warrior.MemberId) == Item.Id;
         const bool bEquipped = Player.GetEquippedGear(Warrior.MemberId, Item.IsWeapon()) == Item.Id;
         FText Status = FText::Format(LOCTEXT("GearPrice", "{0} gold"), Item.Price);
         if (Player.OwnsGear(Item.Id))
         {
-            Status = bEquipped ? LOCTEXT("Equipped", "Equipped") : LOCTEXT("Owned", "Owned");
+            Status = bOffHandEquipped ? LOCTEXT("EquippedOffHand", "Off hand")
+                : bEquipped ? LOCTEXT("Equipped", "Equipped") : LOCTEXT("Owned", "Owned");
         }
         else if (Player.GetPartyRank() < Item.MinimumRank)
         {
             Status = FText::Format(LOCTEXT("GearRequiredRank", "Rank {0}"), Item.MinimumRank);
         }
-        Caption(Status, 640, Row + 4, bEquipped ? Accent : Color);
+        Caption(Status, 640, Row + 4, bEquipped || bOffHandEquipped ? Accent : Color);
     }
     if (!Player.GetWaystationNotice().IsEmpty())
     {
         Caption(Player.GetWaystationNotice(), 22, Height / Scale - 64, Accent);
     }
-    Caption(LOCTEXT("GearKeys", "← / →  Warrior    ↑ / ↓  Item    Enter / West  Select    Esc / East  Close"),
+    Caption(LOCTEXT("GearKeys", "← / →  Warrior   ↑ / ↓  Item   Q / LB  Hand   Enter / West  Select   Esc / East  Close"),
         22, Height / Scale - 34, Muted);
 }
 

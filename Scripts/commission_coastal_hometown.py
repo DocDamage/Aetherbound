@@ -238,6 +238,21 @@ def lighting_and_camera():
         zone.set_editor_property("local_settings", settings)
 
 
+def place_armorer():
+    shop_type = unreal.load_class(None, "/Script/Aetherbound.ABPartyShop")
+    at = unreal.Vector(114, 532, 0)
+    shop = place(shop_type, "Harbor Armorer", at + CAPSULE_OFFSET, unreal.Rotator())
+    shop.get_editor_property("bounds").set_box_extent(unreal.Vector(89, 72, 105))
+    shop.set_editor_property("shop_name", unreal.Text("Harbor armorer"))
+    shop.set_editor_property("stock_ids", [
+        "eldervale.crimson-sword", "eldervale.stone-war-axe", "eldervale.watch-shield", "ironreach.work-leather",
+    ])
+    shop.set_editor_property("imported_min_rank", 1)
+    shop.set_editor_property("imported_max_rank", 2)
+    sign("Armorer Sign", "Armorer", (114, 584, 202), 270, 24)
+    return shop
+
+
 def path_length(world, origin, target):
     nav = unreal.WBLevelTools
     start = nav.project_navigation_point(world, origin, NAV_EXTENT)
@@ -257,6 +272,7 @@ def coastal_map():
     world.get_world_settings().set_editor_property("default_game_mode", asset(GAME_MODE).generated_class())
     hardscape()
     furnish()
+    place_armorer()
     lighting_and_camera()
     start = tagged_start("Hometown Arrival", "DefaultArrival", unreal.Vector(*INITIAL)+CAPSULE_OFFSET, 150)
     arrival = tagged_start("Hometown Arrival from Elderboom", "Hometown.FromElderboom",

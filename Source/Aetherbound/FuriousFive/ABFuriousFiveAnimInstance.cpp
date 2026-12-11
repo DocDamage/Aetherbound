@@ -10,6 +10,7 @@
 #include "BonePose.h"
 #include "Engine/SkeletalMesh.h"
 #include "HAL/IConsoleManager.h"
+#include "TwoBoneIK.h"
 
 namespace
 {
@@ -52,6 +53,10 @@ void FABFuriousFiveAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float Del
     MoveTime = Pose.MoveTime;
     MoveWeight = Pose.MoveWeight;
     Anchor = Pose.Anchor;
+    Traversal = Pose.Traversal;
+    TraversalTime = Pose.TraversalTime;
+    Contacts = Pose.Contacts;
+    MeshToWorld = Pose.MeshToWorld;
 }
 
 void FABFuriousFiveAnimProxy::CacheBoneRoles(const FBoneContainer& Bones)
@@ -67,10 +72,30 @@ void FABFuriousFiveAnimProxy::CacheBoneRoles(const FBoneContainer& Bones)
     BoneRolesSerial = Bones.GetSerialNumber();
 
     const FReferenceSkeleton& RefSkeleton = Bones.GetReferenceSkeleton();
+    const TCHAR* const LimbNames[][3] = {{TEXT("LeftArm"), TEXT("LeftForeArm"), TEXT("LeftHand")},
+        {TEXT("RightArm"), TEXT("RightForeArm"), TEXT("RightHand")},
+        {TEXT("LeftUpLeg"), TEXT("LeftLeg"), TEXT("LeftFoot")},
+        {TEXT("RightUpLeg"), TEXT("RightLeg"), TEXT("RightFoot")}};
+    for (FTraversalLimb& Limb : TraversalLimbs)
+    {
+        Limb = FTraversalLimb();
+    }
     BoneRoles.SetNumZeroed(Count);
     for (int32 Index = 0; Index < Count; ++Index)
     {
         const FString Name = RefSkeleton.GetBoneName(Bones.MakeMeshPoseIndex(FCompactPoseBoneIndex(Index)).GetInt()).ToString();
+        for (int32 Limb = 0; Limb < UE_ARRAY_COUNT(LimbNames); ++Limb)
+        {
+            FTraversalLimb& Chain = TraversalLimbs[Limb];
+            FCompactPoseBoneIndex* Indices[] = {&Chain.Upper, &Chain.Lower, &Chain.End};
+            for (int32 Joint = 0; Joint < UE_ARRAY_COUNT(Indices); ++Joint)
+            {
+                if (Name.EndsWith(LimbNames[Limb][Joint], ESearchCase::IgnoreCase))
+                {
+                    *Indices[Joint] = FCompactPoseBoneIndex(Index);
+                }
+            }
+        }
         // *_Floor and *_CuffFloor are helpers baked per take to lift skin off the floor; they follow their parents.
         if (Name.Contains(TEXT("Floor")))
         {
@@ -155,12 +180,86 @@ TOptional<float> FABFuriousFiveAnimProxy::LowestJoint(const FCompactPose& Pose, 
 bool FABFuriousFiveAnimProxy::Evaluate(FPoseContext& Output)
 {
     CacheBoneRoles(Output.Pose.GetBoneContainer());
+    if (Traversal)
+    {
+        FAnimationPoseData Data(Output);
+        Traversal->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(TraversalTime)));
+        ApplyTraversalContacts(Output.Pose);
+        return true;
+    }
     EvaluateMember(Output);
     if (CVarFuriousHandClearance.GetValueOnAnyThread() != 0)
     {
         HandClearance.Apply(Output.Pose);
     }
     return true;
+}
+
+void FABFuriousFiveAnimProxy::ApplyTraversalContacts(FCompactPose& Pose) const
+{
+    if (Contacts.ContactWeight <= 0.0f)
+    {
+        return;
+    }
+    FCSPose<FCompactPose> Space;
+    Space.InitPose(Pose);
+    const FVector Right = FVector::CrossProduct(FVector::UpVector, Contacts.Toward);
+    const bool bLadder = Contacts.RungSpacing > 0.0;
+    const bool bLadderIdle = Contacts.Take == EABTraversalTake::LadderIdle;
+    const bool bLeftLeads = Contacts.Take == EABTraversalTake::LadderUpLeft ||
+        Contacts.Take == EABTraversalTake::LadderDownLeft;
+    const int32 LimbCount = bLadder ? UE_ARRAY_COUNT(TraversalLimbs) : 2;
+    for (int32 Index = 0; Index < LimbCount; ++Index)
+    {
+        const FTraversalLimb& Limb = TraversalLimbs[Index];
+        if (!Limb.Upper.IsValid() || !Limb.Lower.IsValid() || !Limb.End.IsValid())
+        {
+            continue;
+        }
+        FTransform Upper = Space.GetComponentSpaceTransform(Limb.Upper);
+        FTransform Lower = Space.GetComponentSpaceTransform(Limb.Lower);
+        FTransform End = Space.GetComponentSpaceTransform(Limb.End);
+        const FVector World = MeshToWorld.TransformPosition(End.GetLocation());
+        const bool bHand = Index < 2;
+        FVector Goal;
+        if (bLadder)
+        {
+            const double Width = Contacts.HalfGripWidth - 6.0;
+            const double Side = FMath::Clamp((World - Contacts.Plane) | Right, -Width, Width);
+            const double Raised = World.Z - Contacts.Plane.Z;
+            const double Rung = FMath::Clamp(Contacts.Plane.Z + FMath::RoundToDouble(Raised / Contacts.RungSpacing) *
+                Contacts.RungSpacing, Contacts.Plane.Z, Contacts.LastRungZ);
+            // Keep the climbing side free through the middle of its reach. The other side bears the rig's weight.
+            const bool bLead = (Index % 2 == 0) == bLeftLeads;
+            const float Start = bLead ? 0.03f : 0.44f;
+            const float Swing = bLadderIdle ? 0.0f : FMath::Sin(PI * FMath::Clamp((Contacts.Phase - Start) / 0.51f, 0.0f, 1.0f));
+            Goal = Contacts.Plane + Right * Side - Contacts.Toward * (bHand ? 7.0 : 13.0);
+            Goal.Z = Rung + (bHand ? 1.0 : 6.0);
+            // Near the landing the same stiles give the hands somewhere to hold above the last rung.
+            if (bHand && Contacts.UpperHandrailEndZ > Contacts.LastRungZ && World.Z > Contacts.LastRungZ)
+            {
+                const double RailSide = Index == 0 ? -Contacts.HalfGripWidth : Contacts.HalfGripWidth;
+                FVector Rail = Contacts.Plane + Right * RailSide - Contacts.Toward * 7.0;
+                Rail.Z = FMath::Min(World.Z, Contacts.UpperHandrailEndZ - 5.0);
+                Goal = FMath::Lerp(Goal, Rail, FMath::SmoothStep(Contacts.LastRungZ, Contacts.LastRungZ + 12.0, World.Z));
+            }
+            Goal.Z = FMath::Lerp(Goal.Z, World.Z, Swing);
+            Goal -= Contacts.Toward * (Swing * 8.0f);
+        }
+        else
+        {
+            Goal = Contacts.LedgeHands[Index] - Contacts.Toward * 6.0 + FVector::UpVector * 3.0;
+        }
+        const FVector Target = MeshToWorld.InverseTransformPosition(Goal);
+        AnimationCore::SolveTwoBoneIK(Upper, Lower, End, Lower.GetLocation(),
+            FMath::Lerp(End.GetLocation(), Target, Contacts.ContactWeight), false, 1.0, 1.0);
+        TArray<FBoneTransform> Transforms;
+        Transforms.Emplace(Limb.Upper, Upper);
+        Transforms.Emplace(Limb.Lower, Lower);
+        Transforms.Emplace(Limb.End, End);
+        Space.SafeSetCSBoneTransforms(Transforms);
+    }
+    FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(Space), Pose);
 }
 
 void FABFuriousFiveAnimProxy::EvaluateMember(FPoseContext& Output)

@@ -5,6 +5,7 @@
 #include "../Party/ABPartyGear.h"
 #include "ABDiscoveryMarker.h"
 #include "ABWaystation.h"
+#include "CometforgeMemorySaveGame.h"
 #include "GameFramework/SaveGame.h"
 #include "ABBuildingSaveGame.generated.h"
 
@@ -58,4 +59,7 @@ public:
 
     UPROPERTY(SaveGame)
     TMap<FName, FABGearLoadout> GearLoadouts;
+
+    UPROPERTY(SaveGame)
+    FCometforgeMemorySnapshot ResidentMemory;
 };

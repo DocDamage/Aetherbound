@@ -1,5 +1,9 @@
 #include "ABPlayerController.h"
 
+#include "../Party/ABPartyInventory.h"
+#include "../World/ABTownResident.h"
+
+#include "../Audio/ABAudioSubsystem.h"
 #include "../Combat/ABCatacombsWard.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Movement/ABExplorer.h"
@@ -94,8 +98,17 @@ bool AABPlayerController::ApplyFieldAppearance(FName Member)
 {
     const int32 Index = ABFieldParty::FindIndex(Member);
     AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
-    return Index != INDEX_NONE && Explorer && !Explorer->IsA<AABFuriousFiveExplorer>() &&
-        Explorer->GetFieldAppearance()->Apply(ABFieldParty::Roster()[Index]);
+    if (Index == INDEX_NONE || !Explorer || Explorer->IsA<AABFuriousFiveExplorer>())
+    {
+        return false;
+    }
+    UABFieldAppearance* Appearance = Explorer->GetFieldAppearance();
+    if (!Appearance->Apply(ABFieldParty::Roster()[Index]))
+    {
+        return false;
+    }
+    Appearance->ApplyGear(GetGearLoadout(Member));
+    return true;
 }
 
 bool AABPlayerController::HasCompletedOpening() const
@@ -200,7 +213,7 @@ void AABPlayerController::UpdateRandomEncounters()
     const double Step = FVector::Dist2D(Position, PreviousEncounterPosition);
     PreviousEncounterPosition = Position;
     if (IsPartyInputModal() || IsJournalOpen() || !Explorer->GetCharacterMovement()->IsMovingOnGround() ||
-        Explorer->IsOnLadder() || Explorer->IsMantling() || Step > 220.0)
+        Explorer->IsTraversing() || Step > 220.0)
     {
         return;
     }
@@ -260,7 +273,8 @@ const AABOpeningGathering* AABPlayerController::GetActiveOpeningGathering() cons
 
 bool AABPlayerController::IsPartyInputModal() const
 {
-    return bFieldSelectionOpen || bEquipmentOpen || GetActiveOpeningGathering() || PartyBattle->IsBattleOpen();
+    return bFieldSelectionOpen || bEquipmentOpen || GetActiveOpeningGathering() ||
+        GetActiveResident() || PartyBattle->IsBattleOpen();
 }
 
 bool AABPlayerController::ConfirmPartyFromJump()
@@ -301,7 +315,7 @@ void AABPlayerController::ToggleFieldSelection()
         return;
     }
     if (const AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
-        Explorer && (Explorer->IsOnLadder() || Explorer->IsMantling()))
+        Explorer && Explorer->IsTraversing())
     {
         return;
     }
@@ -314,16 +328,30 @@ void AABPlayerController::ToggleFieldSelection()
     bFieldSelectionOpen = true;
     SetPartyMenuMovementLock(true);
     ApplyFieldAppearance(Roster[FieldSelectionIndex].MemberId);
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->PlayEffect(TEXT("UI"), TEXT("basic_confirm"), {}, 0.36f);
+        Audio->SetMusic(EABMusic::Menu);
+    }
 }
 
 void AABPlayerController::CloseFieldSelection()
 {
     bFieldSelectionOpen = false;
     SetPartyMenuMovementLock(false);
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->SetMusic(EABMusic::Explore);
+    }
 }
 
 void AABPlayerController::CancelFieldSelection()
 {
+    if (GetActiveResident())
+    {
+        CloseResidentConversation();
+        return;
+    }
     if (PartyBattle && PartyBattle->IsBattleOpen())
     {
         PartyBattle->CancelTargetSelection();
@@ -353,6 +381,13 @@ void AABPlayerController::NextPartyOption()
 
 void AABPlayerController::MovePartySelection(int32 Direction)
 {
+    if (PartyBattle->IsBattleOpen() || bEquipmentOpen || bFieldSelectionOpen)
+    {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("UI"), TEXT("basic_navigate"), {}, 0.24f);
+        }
+    }
     if (PartyBattle->IsBattleOpen())
     {
         PartyBattle->MoveSelection(Direction);
@@ -371,10 +406,20 @@ void AABPlayerController::MovePartySelection(int32 Direction)
         FieldSelectionIndex = (FieldSelectionIndex + Direction + Roster.Num()) % Roster.Num();
         ApplyFieldAppearance(Roster[FieldSelectionIndex].MemberId);
     }
+    else if (const AABTownResident* Resident = GetActiveResident())
+    {
+        const int32 Count = Resident->Topics.Num();
+        ResidentTopic = (ResidentTopic + Direction + Count) % Count;
+    }
 }
 
 void AABPlayerController::ConfirmPartyOption()
 {
+    if (GetActiveResident())
+    {
+        SelectResidentTopic();
+        return;
+    }
     if (PartyBattle->IsBattleOpen())
     {
         PartyBattle->ConfirmSelection();
@@ -422,7 +467,7 @@ void AABPlayerController::ConfirmPartyOption()
 
 bool AABPlayerController::HandlePartyInteraction()
 {
-    if (bFieldSelectionOpen || bEquipmentOpen || PartyBattle->IsBattleOpen())
+    if (bFieldSelectionOpen || bEquipmentOpen || PartyBattle->IsBattleOpen() || GetActiveResident())
     {
         ConfirmPartyOption();
         return true;
@@ -436,7 +481,12 @@ bool AABPlayerController::HandlePartyInteraction()
             const double PreviousHours = BuildingSave->WorldHours;
             const int32 PreviousGold = BuildingSave->PartyGold;
             const FABGearItem* Reward = ABPartyGear::Find(Gathering->RewardGear);
-            const bool bGrantGear = Reward && !OwnsGear(Gathering->RewardGear);
+            const bool bGrantGear = !Story.IsNone() && Reward && !OwnsGear(Reward->Id);
+            if (bGrantGear && !PartyInventory->Add(Reward->Id))
+            {
+                SetWaystationNotice(LOCTEXT("ConversationInventoryFailed", "The reward could not be stored. Retry the conversation."));
+                return true;
+            }
             const int32 GoldAward = FMath::Clamp(Gathering->RewardGold, 0, 9999);
             if (Story.IsNone())
             {
@@ -446,10 +496,6 @@ bool AABPlayerController::HandlePartyInteraction()
             {
                 BuildingSave->Discoveries.Add(Story, Gathering->StoryEntry);
                 BuildingSave->PartyGold = FMath::Min(999999, BuildingSave->PartyGold + GoldAward);
-                if (bGrantGear)
-                {
-                    BuildingSave->OwnedGear.Add(Gathering->RewardGear);
-                }
             }
             bExplorationSaveDirty = true;
             FlushExplorationSave();
@@ -465,7 +511,7 @@ bool AABPlayerController::HandlePartyInteraction()
                     BuildingSave->PartyGold = PreviousGold;
                     if (bGrantGear)
                     {
-                        BuildingSave->OwnedGear.Remove(Gathering->RewardGear);
+                        PartyInventory->Remove(Reward->Id);
                     }
                 }
                 BuildingSave->WorldHours = PreviousHours;
@@ -475,6 +521,11 @@ bool AABPlayerController::HandlePartyInteraction()
             }
             Gathering->SetCompleted(true);
             OpeningGathering.Reset();
+            if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+            {
+                Audio->SetMusic(Story == TEXT("ashlands.calamity-resolved") ? EABMusic::Epilogue : EABMusic::Explore);
+                Audio->PlayDiscovery(Story, Gathering->GetActorLocation(), false);
+            }
             if (Story.IsNone())
             {
                 SetWaystationNotice(LOCTEXT("RoadObjective", "Take the inland road to Elderboom."));
@@ -482,9 +533,16 @@ bool AABPlayerController::HandlePartyInteraction()
             else
             {
                 RefreshDiscoveryPresentations();
-                SetWaystationNotice(bGrantGear
-                    ? FText::Format(LOCTEXT("StoryReward", "Received {0} and {1} gold."), Reward->Name, GoldAward)
-                    : LOCTEXT("StoryRecorded", "Objective updated in the journal."));
+                if (bGrantGear)
+                {
+                    SetWaystationNotice(GoldAward > 0
+                        ? FText::Format(LOCTEXT("StoryReward", "Received {0} and {1} gold."), Reward->Name, GoldAward)
+                        : FText::Format(LOCTEXT("StoryGearReward", "Received {0}."), Reward->Name));
+                }
+                else
+                {
+                    SetWaystationNotice(LOCTEXT("StoryRecorded", "Objective updated in the journal."));
+                }
             }
         }
         return true;
@@ -492,6 +550,10 @@ bool AABPlayerController::HandlePartyInteraction()
     if (AABOpeningGathering* Gathering = FindOpeningGathering(); Gathering && Gathering->TryBegin(*this))
     {
         OpeningGathering = Gathering;
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->StartStoryMusic(Gathering->StoryDiscovery);
+        }
         return true;
     }
     if (AABPartyBattleEncounter* Encounter = FindPartyEncounter())
@@ -537,6 +599,11 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
             : DefaultExperience + (Encounter->GetEnemyCount() - 1) * 12;
         const FABGearItem* Reward = ABPartyGear::Find(Encounter->GearReward);
         const bool bGrantGear = Reward && !OwnsGear(Reward->Id);
+        if (bGrantGear && !PartyInventory->Add(Reward->Id))
+        {
+            SetWaystationNotice(LOCTEXT("BattleInventoryFailed", "The reward could not be stored. The encounter is available to retry."));
+            return;
+        }
         const int32 PreviousGold = BuildingSave->PartyGold;
         const int32 PreviousExperience = BuildingSave->PartyExperience;
         const int32 PreviousRank = GetPartyRank();
@@ -548,10 +615,6 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
         }
         BuildingSave->PartyGold = FMath::Min(999999, PreviousGold + Award);
         BuildingSave->PartyExperience = FMath::Min(999999, PreviousExperience + ExperienceAward);
-        if (bGrantGear)
-        {
-            BuildingSave->OwnedGear.Add(Reward->Id);
-        }
         bExplorationSaveDirty = true;
         FlushExplorationSave();
         if (bExplorationSaveDirty)
@@ -564,7 +627,7 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
             BuildingSave->PartyExperience = PreviousExperience;
             if (bGrantGear)
             {
-                BuildingSave->OwnedGear.Remove(Reward->Id);
+                PartyInventory->Remove(Reward->Id);
             }
             BuildingSave->WorldHours = PreviousHours;
             bExplorationSaveDirty = bWasDirty;

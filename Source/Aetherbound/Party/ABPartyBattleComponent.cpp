@@ -1,12 +1,15 @@
 #include "ABPartyBattleComponent.h"
 
+#include "ABPartyBattleEffects.h"
+
 #include "ABPartyBattleEncounter.h"
+#include "ABGearAppearance.h"
 #include "ABPartyGear.h"
+#include "../Audio/ABAudioSubsystem.h"
 #include "../Core/ABPlayerController.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -56,6 +59,7 @@ const TArray<FText>& CommandNames()
 constexpr int32 SalveHeal = 10;
 constexpr int32 StartingSalves = 3;
 constexpr int32 RallyHeal = 7;
+constexpr int32 DragonMaster = 0;
 
 bool IsSupportTechnique(int32 Warrior)
 {
@@ -63,32 +67,6 @@ bool IsSupportTechnique(int32 Warrior)
     return Technique == ETechnique::ShieldWall || Technique == ETechnique::Rally;
 }
 
-UStaticMesh* EquippedWeapon(FName Item)
-{
-    static const TMap<FName, FString> Stock = {
-        {TEXT("ironreach.rail-spear"), TEXT("RailSpear")},
-        {TEXT("ironreach.riveter-axe"), TEXT("RiveterAxe")},
-        {TEXT("ironreach.foundry-hammer"), TEXT("FoundryHammer")},
-        {TEXT("ironreach.wayfarer-sword"), TEXT("WayfarerSword")},
-        {TEXT("ironreach.conductor-staff"), TEXT("ConductorStaff")},
-    };
-    const FString* Asset = Stock.Find(Item);
-    return Asset ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(
-        TEXT("/Game/Aetherbound/World/Ironreach/ShopStock/%s/SM_%s.SM_%s"), **Asset, **Asset, **Asset)) : nullptr;
-}
-
-float WeaponSize(FName Warrior)
-{
-    if (Warrior == TEXT("DragonMaster"))
-    {
-        return 157.0f;
-    }
-    if (Warrior == TEXT("GodBeing"))
-    {
-        return 132.0f;
-    }
-    return Warrior == TEXT("Panda") ? 96.0f : 84.0f;
-}
 }
 
 bool UABPartyBattleComponent::StartBattle()
@@ -127,8 +105,16 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
         Enemy.MaxHealth = FMath::Clamp(Source.Health, 1, 999);
         Enemy.Health = Enemy.MaxHealth;
         Enemy.Power = FMath::Clamp(Source.Power, 1, 999);
+        if (const FABGearItem* Gear = ABPartyGear::Find(Source.RangedAttack.Gear);
+            Source.RangedAttack.Projectile && Gear && Gear->bEnemyOnly)
+        {
+            Enemy.RangedGear = Gear->Stats;
+        }
+        Enemy.bCanGuard = Source.Guard != nullptr;
+        Enemy.bCanCast = Source.Cast != nullptr;
     }
     TargetEnemy = INDEX_NONE;
+    JumpTarget = INDEX_NONE;
     Salves = ABPartyBattle::StartingSalves;
     Round = 1;
 
@@ -136,11 +122,11 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
     const AABPlayerController* Player = Cast<AABPlayerController>(GetOwner());
     for (int32 Index = 0; Index < RosterSize; ++Index)
     {
-        const FABGearStats Gear = Player ? Player->GetBattleGear(Party[Index].Id) : FABGearStats{};
+        FABGearStats& Gear = MemberGear[Index];
+        Gear = Player ? Player->GetBattleGear(Party[Index].Id) : FABGearStats{};
         MemberMaxHealth[Index] = Party[Index].MaxHealth + Gear.Health;
         MemberHealth[Index] = MemberMaxHealth[Index];
         MemberPower[Index] = Party[Index].Power + Gear.Power;
-        MemberArmor[Index] = Gear.Armor;
         Guarding[Index] = false;
         TechniqueUsed[Index] = false;
     }
@@ -166,6 +152,11 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
     if (Encounter)
     {
         Encounter->SetBattlePresentation(true);
+        for (int32 Index = 0; Index < RosterSize; ++Index)
+        {
+            const FName Warrior = Party[Index].Id;
+            Encounter->SetWarriorGear(Index, Warrior, Player ? Player->GetGearLoadout(Warrior) : FABGearLoadout{});
+        }
     }
 
     const bool bAmbush = Encounter && Encounter->bRandomEncounter;
@@ -178,6 +169,10 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
     {
         BattleMessage = bAmbush ? FText::Format(LOCTEXT("AmbushOpen", "{0} ambushes the party."), Enemies[0].Name) :
             FText::Format(LOCTEXT("BattleOpen", "{0} bars the path."), Enemies[0].Name);
+    }
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+    {
+        Audio->StartBattleMusic(Encounter ? Encounter->EncounterId : NAME_None, bAmbush);
     }
     StartRound();
     return true;
@@ -215,10 +210,15 @@ bool UABPartyBattleComponent::HasTechniqueCharge(int32 Warrior) const
     return EncounterProfile().bEnableTechniques && Warrior >= 0 && Warrior < RosterSize && !TechniqueUsed[Warrior];
 }
 
+bool UABPartyBattleComponent::IsMemberAirborne(int32 Index) const
+{
+    return Index == ABPartyBattle::DragonMaster && JumpTarget != INDEX_NONE;
+}
+
 void UABPartyBattleComponent::StartRound()
 {
     Phase = EABPartyBattlePhase::PartyTurn;
-    const int32 Focus = FindEnemyFocus();
+    const int32 Focus = FindEnemyFocus(true);
     for (int32 Index = 0; Index < Enemies.Num(); ++Index)
     {
         const bool bUsesSurge = Index == 0 && EncounterProfile().bUseSurgeCycle;
@@ -238,6 +238,12 @@ void UABPartyBattleComponent::AdvanceMember()
         if (MemberHealth[ActingMember] > 0)
         {
             SelectedCommand = EABPartyBattleCommand::Strike;
+            if (IsMemberAirborne(ActingMember))
+            {
+                const int32 Target = Enemies[JumpTarget].Health > 0 ? JumpTarget : FindLivingEnemy(JumpTarget, 1);
+                JumpTarget = INDEX_NONE;
+                QueuePartyStrike(ActingMember, Target, EABPartyBattleCommand::Jump);
+            }
             return;
         }
     }
@@ -261,8 +267,14 @@ void UABPartyBattleComponent::MoveSelection(int32 Direction)
         return;
     }
     const int32 Count = GetCommandCount();
-    const int32 NewSelection = (static_cast<int32>(SelectedCommand) + FMath::Sign(Direction) + Count) % Count;
-    SelectedCommand = static_cast<EABPartyBattleCommand>(NewSelection);
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        if (GetCommandAt(Index) == SelectedCommand)
+        {
+            SelectedCommand = GetCommandAt((Index + FMath::Sign(Direction) + Count) % Count);
+            return;
+        }
+    }
 }
 
 void UABPartyBattleComponent::ConfirmSelection()
@@ -279,7 +291,7 @@ void UABPartyBattleComponent::ConfirmSelection()
             ResolveEnemyTurn();
             return;
         case EABPartyBattlePhase::ChoosingTarget:
-            QueuePartyStrike(ActingMember, TargetEnemy, SelectedCommand == EABPartyBattleCommand::Technique);
+            CommitOffensiveTarget();
             return;
         case EABPartyBattlePhase::PartyTurn:
             break;
@@ -290,10 +302,15 @@ void UABPartyBattleComponent::ConfirmSelection()
     switch (SelectedCommand)
     {
         case EABPartyBattleCommand::Strike:
+        case EABPartyBattleCommand::Jump:
             SelectOffensiveTarget();
             return;
         case EABPartyBattleCommand::Guard:
             Guarding[ActingMember] = true;
+            if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get())
+            {
+                Encounter->SetWarriorGuarding(ActingMember, true);
+            }
             BattleMessage = FText::Format(LOCTEXT("GuardMessage", "{0} braces for the next attack."), Warrior.Name);
             break;
         case EABPartyBattleCommand::Mend:
@@ -303,9 +320,18 @@ void UABPartyBattleComponent::ConfirmSelection()
             {
                 return;
             }
-            const int32 Restored = FMath::Min(ABPartyBattle::SalveHeal, MemberMaxHealth[Target] - MemberHealth[Target]);
+            const int32 Restored = FMath::Min(ABPartyBattle::SalveHeal + MemberGear[ActingMember].Healing + MemberGear[Target].HealingReceived,
+                MemberMaxHealth[Target] - MemberHealth[Target]);
             MemberHealth[Target] += Restored;
             --Salves;
+            if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get())
+            {
+                Encounter->ShowSpellCircle(Target, FLinearColor(0.19f, 1.45f, 0.55f), 0.83f);
+            }
+            if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+            {
+                Audio->PlayEffect(TEXT("Item"), TEXT("consuming_potion"), {}, 0.53f);
+            }
             BattleMessage = FText::Format(LOCTEXT("MendMessage", "{0} mends {1} for {2} HP."), Warrior.Name, Party[Target].Name, Restored);
             break;
         }
@@ -360,47 +386,104 @@ void UABPartyBattleComponent::SelectOffensiveTarget()
         Phase = EABPartyBattlePhase::ChoosingTarget;
         return;
     }
-    QueuePartyStrike(ActingMember, TargetEnemy, SelectedCommand == EABPartyBattleCommand::Technique);
+    CommitOffensiveTarget();
 }
 
-void UABPartyBattleComponent::QueuePartyStrike(int32 Warrior, int32 Target, bool bTechnique)
+void UABPartyBattleComponent::CommitOffensiveTarget()
 {
-    const auto& Member = ABPartyBattle::Warriors()[Warrior];
-    const AABPlayerController* Player = Cast<AABPlayerController>(GetOwner());
-    UStaticMesh* Weapon = Player ? ABPartyBattle::EquippedWeapon(Player->GetEquippedGear(Member.Id, true)) : nullptr;
-    Phase = EABPartyBattlePhase::ExecutingAttack;
-    if (bTechnique)
+    if (SelectedCommand == EABPartyBattleCommand::Jump)
     {
-        TechniqueUsed[Warrior] = true;
-    }
-    BattleMessage = FText::Format(LOCTEXT("ApproachEnemy", "{0} rushes toward {1}."), Member.Name, Enemies[Target].Name);
-    if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get(); Encounter &&
-        Encounter->BeginContactAttack(Warrior, AABPartyBattleEncounter::EnemyCombatantId(Target), Weapon,
-            ABPartyBattle::WeaponSize(Member.Id),
-            FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ApplyPartyStrike, Warrior, Target, bTechnique),
-            FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::FinishPartyStrike)))
-    {
+        LaunchJump(TargetEnemy);
         return;
     }
-    ApplyPartyStrike(Warrior, Target, bTechnique);
+    QueuePartyStrike(ActingMember, TargetEnemy, SelectedCommand);
+}
+
+void UABPartyBattleComponent::LaunchJump(int32 Target)
+{
+    JumpTarget = Target;
+    TargetEnemy = INDEX_NONE;
+    BattleMessage = LOCTEXT("JumpLaunch", "DragonMaster leaps out of reach.");
+    if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get(); Encounter &&
+        Encounter->BeginJump(ActingMember, FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::FinishPartyStrike)))
+    {
+        Phase = EABPartyBattlePhase::ExecutingAttack;
+        return;
+    }
     FinishPartyStrike();
 }
 
-int32 UABPartyBattleComponent::DamageEnemy(int32 Target, int32 Power)
+void UABPartyBattleComponent::QueuePartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command)
+{
+    const auto& Member = ABPartyBattle::Warriors()[Warrior];
+    const bool bLanding = Command == EABPartyBattleCommand::Jump;
+    Phase = EABPartyBattlePhase::ExecutingAttack;
+    if (Command == EABPartyBattleCommand::Technique)
+    {
+        TechniqueUsed[Warrior] = true;
+    }
+    BattleMessage = bLanding ?
+        FText::Format(LOCTEXT("JumpDescent", "DragonMaster descends toward {0}."), Enemies[Target].Name) :
+        FText::Format(LOCTEXT("ApproachEnemy", "{0} rushes toward {1}."), Member.Name, Enemies[Target].Name);
+    if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get(); Encounter && Encounter->HasPartyStage())
+    {
+        const AABPlayerController* Player = Cast<AABPlayerController>(GetOwner());
+        const FABWeaponVisual Weapon = ABGearAppearance::Primary(Member.Id,
+            Player ? Player->GetEquippedGear(Member.Id, true) : NAME_None);
+        if (Encounter->BeginContactAttack(Warrior, AABPartyBattleEncounter::EnemyCombatantId(Target),
+                Weapon.Mesh, Weapon.Length,
+                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ApplyPartyStrike, Warrior, Target, Command),
+                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::FinishPartyStrike),
+                bLanding, Weapon.Grip == EABGearGrip::TwoHanded,
+                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ShowStrikeMiss, Member.Name, Enemies[Target].Name)))
+        {
+            return;
+        }
+    }
+    ApplyPartyStrike(Warrior, Target, Command);
+    FinishPartyStrike();
+}
+
+void UABPartyBattleComponent::ShowStrikeMiss(FText Attacker, FText Target)
+{
+    BattleMessage = FText::Format(LOCTEXT("StrikeMisses", "{0} misses {1}."), Attacker, Target);
+}
+
+int32 UABPartyBattleComponent::DamageEnemy(int32 Warrior, int32 Target, int32 Power)
 {
     FEnemyState& Enemy = Enemies[Target];
-    const int32 Damage = FMath::Min(Enemy.Health, Power);
+    const FABGearStats& Gear = MemberGear[Warrior];
+    const int32 Hit = Power + ((Enemy.bStaggered || IsRecoveryRound(Target)) ? Gear.FollowUpDamage : 0);
+    const int32 Damage = FMath::Min(Enemy.Health, Enemy.bGuarding ? Gear.AgainstEnemyGuard(Hit) : Hit);
     Enemy.Health -= Damage;
     return Damage;
 }
 
-void UABPartyBattleComponent::ApplyPartyStrike(int32 Warrior, int32 Target, bool bTechnique)
+void UABPartyBattleComponent::ApplyPartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command)
 {
     const auto& Member = ABPartyBattle::Warriors()[Warrior];
     const int32 Power = GetStrikePower(Warrior, Target);
-    if (!bTechnique)
+    const int32 TechniquePower = MemberGear[Warrior].TechniquePower;
+    AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
+    const int32 Defender = AABPartyBattleEncounter::EnemyCombatantId(Target);
+    if (Encounter && Enemies[Target].bGuarding)
     {
-        const int32 Damage = DamageEnemy(Target, Power);
+        Encounter->ShowGuardEffect(Defender);
+    }
+    if (Command == EABPartyBattleCommand::Jump)
+    {
+        if (Encounter)
+        {
+            Encounter->ShowTechniqueEffect(EABBattleEffect::JumpImpact, Warrior, Defender);
+        }
+        const int32 Damage = DamageEnemy(Warrior, Target, Power * 2 + Power / 2 + TechniquePower + MemberGear[Warrior].JumpPower);
+        BattleMessage = FText::Format(LOCTEXT("JumpImpact", "DragonMaster lands on {0} for {1} damage."),
+            Enemies[Target].Name, Damage);
+        return;
+    }
+    if (Command == EABPartyBattleCommand::Strike)
+    {
+        const int32 Damage = DamageEnemy(Warrior, Target, Power);
         BattleMessage = FText::Format(LOCTEXT("StrikeMessage", "{0} strikes {1} for {2} damage."),
             Member.Name, Enemies[Target].Name, Damage);
         return;
@@ -409,12 +492,16 @@ void UABPartyBattleComponent::ApplyPartyStrike(int32 Warrior, int32 Target, bool
     using ABPartyBattle::ETechnique;
     if (Member.Technique == ETechnique::PiercingThrust)
     {
-        const int32 Damage = DamageEnemy(Target, Power * 2);
+        const int32 Damage = DamageEnemy(Warrior, Target, Power * 2 + TechniquePower);
         BattleMessage = FText::Format(LOCTEXT("PiercingResult", "Piercing Thrust deals {0} damage to {1}."), Damage, Enemies[Target].Name);
     }
     else if (Member.Technique == ETechnique::HammerBreak)
     {
-        const int32 Damage = DamageEnemy(Target, Power);
+        if (Encounter)
+        {
+            Encounter->ShowTechniqueEffect(EABBattleEffect::HammerImpact, Warrior, Defender);
+        }
+        const int32 Damage = DamageEnemy(Warrior, Target, Power + TechniquePower);
         Enemies[Target].bStaggered = Enemies[Target].Health > 0 && !IsRecoveryRound(Target);
         BattleMessage = Enemies[Target].bStaggered ?
             FText::Format(LOCTEXT("HammerInterrupted", "Hammer Break deals {0} damage and interrupts {1}."), Damage, Enemies[Target].Name) :
@@ -422,13 +509,17 @@ void UABPartyBattleComponent::ApplyPartyStrike(int32 Warrior, int32 Target, bool
     }
     else if (Member.Technique == ETechnique::SweepingBlade)
     {
-        const int32 Damage = DamageEnemy(Target, Power + Power / 2);
+        if (Encounter)
+        {
+            Encounter->ShowTechniqueEffect(EABBattleEffect::SwordSweep, Warrior, Defender);
+        }
+        const int32 Damage = DamageEnemy(Warrior, Target, Power + Power / 2 + TechniquePower);
         int32 Splash = 0;
         for (int32 Index = 0; Index < Enemies.Num(); ++Index)
         {
             if (Index != Target)
             {
-                Splash += DamageEnemy(Index, FMath::Max(1, GetStrikePower(Warrior, Index) / 2));
+                Splash += DamageEnemy(Warrior, Index, FMath::Max(1, GetStrikePower(Warrior, Index) / 2));
             }
         }
         BattleMessage = Splash > 0 ?
@@ -443,9 +534,24 @@ void UABPartyBattleComponent::UseSupportTechnique(int32 Warrior)
     TechniqueUsed[Warrior] = true;
     if (ABPartyBattle::Warriors()[Warrior].Technique == ABPartyBattle::ETechnique::ShieldWall)
     {
+        AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
         for (int32 Index = 0; Index < RosterSize; ++Index)
         {
             Guarding[Index] = MemberHealth[Index] > 0;
+            if (Encounter && Guarding[Index])
+            {
+                Encounter->SetWarriorGuarding(Index, true);
+            }
+        }
+        if (Encounter)
+        {
+            Encounter->ShowSpellCircle(Warrior, FLinearColor(0.23f, 0.79f, 1.67f), 1.02f);
+            Encounter->ShowGuardEffect(Warrior, false);
+            if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+            {
+                Audio->PlayEffect(TEXT("Effect"), TEXT("energy_shield_generate"),
+                    Encounter->GetCombatantPosition(Warrior), 0.49f);
+            }
         }
         BattleMessage = LOCTEXT("ShieldWallResult", "Armed Turtle shields the party this round.");
         return;
@@ -453,6 +559,7 @@ void UABPartyBattleComponent::UseSupportTechnique(int32 Warrior)
 
     int32 Revived = INDEX_NONE;
     int32 Restored = 0;
+    AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
     for (int32 Index = 0; Index < RosterSize; ++Index)
     {
         if (MemberHealth[Index] == 0)
@@ -463,9 +570,14 @@ void UABPartyBattleComponent::UseSupportTechnique(int32 Warrior)
             }
             Revived = Index;
         }
-        const int32 Heal = FMath::Min(MemberMaxHealth[Index] - MemberHealth[Index], ABPartyBattle::RallyHeal);
+        const int32 Heal = FMath::Min(MemberMaxHealth[Index] - MemberHealth[Index],
+            ABPartyBattle::RallyHeal + MemberGear[Warrior].Healing + MemberGear[Index].HealingReceived);
         MemberHealth[Index] += Heal;
         Restored += Heal;
+        if (Encounter && Heal > 0)
+        {
+            Encounter->ShowSpellCircle(Index, FLinearColor(1.5f, 0.93f, 0.27f), 1.12f);
+        }
     }
     BattleMessage = Revived == INDEX_NONE ?
         FText::Format(LOCTEXT("RallyResult", "Rally restores {0} HP across the party."), Restored) :
@@ -487,6 +599,17 @@ void UABPartyBattleComponent::FinishPartyStrike()
     }
     if (FindLivingEnemy(INDEX_NONE, 1) == INDEX_NONE)
     {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+        {
+            const AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
+            const bool bChapterBoss = Encounter && Encounter->bUseSurgeCycle && !Encounter->bRandomEncounter;
+            Audio->PlayEffect(bChapterBoss ? TEXT("Effect") : TEXT("UI"),
+                bChapterBoss ? TEXT("_boss_defeated_") : TEXT("confirm_long"), {}, 0.55f);
+            if (bChapterBoss)
+            {
+                Audio->PlayBattleVictory(Encounter->EncounterId);
+            }
+        }
         LastOutcome = EABPartyBattleOutcome::Victory;
         Phase = EABPartyBattlePhase::Result;
         ActingMember = INDEX_NONE;
@@ -497,17 +620,23 @@ void UABPartyBattleComponent::FinishPartyStrike()
     AdvanceMember();
 }
 
-int32 UABPartyBattleComponent::FindEnemyFocus() const
+int32 UABPartyBattleComponent::FindEnemyFocus(bool bIncludeAirborne) const
 {
     int32 Target = INDEX_NONE;
     for (int32 Index = 0; Index < RosterSize; ++Index)
     {
-        if (MemberHealth[Index] > 0 && (Target == INDEX_NONE || MemberHealth[Index] < MemberHealth[Target]))
+        if (MemberHealth[Index] > 0 && (bIncludeAirborne || !IsMemberAirborne(Index)) &&
+            (Target == INDEX_NONE || MemberHealth[Index] < MemberHealth[Target]))
         {
             Target = Index;
         }
     }
     return Target;
+}
+
+bool UABPartyBattleComponent::CanEnemyTarget(int32 Warrior) const
+{
+    return MemberHealth[Warrior] > 0 && !IsMemberAirborne(Warrior);
 }
 
 int32 UABPartyBattleComponent::FindMendTarget() const
@@ -544,6 +673,15 @@ void UABPartyBattleComponent::ContinueEnemyStrikes()
     while (Enemies.IsValidIndex(NextEnemy) && FindEnemyFocus() != INDEX_NONE)
     {
         FEnemyState& Enemy = Enemies[NextEnemy];
+        AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
+        if (Enemy.bGuarding && NextEnemyTarget == 0)
+        {
+            Enemy.bGuarding = false;
+            if (Encounter && Enemy.Health > 0)
+            {
+                Encounter->SetEnemyGuarding(NextEnemy, false);
+            }
+        }
         if (Enemy.Health == 0 || NextEnemyTarget == RosterSize || Enemy.bStaggered || IsRecoveryRound(NextEnemy))
         {
             if (Enemy.Health > 0 && (Enemy.bStaggered || IsRecoveryRound(NextEnemy)))
@@ -556,12 +694,37 @@ void UABPartyBattleComponent::ContinueEnemyStrikes()
             NextEnemyTarget = 0;
             continue;
         }
-        if (NextEnemyTarget == 0 && Enemy.Focus != INDEX_NONE && MemberHealth[Enemy.Focus] == 0)
+        if (NextEnemyTarget == 0 && IsEnemyGuardRound(NextEnemy))
+        {
+            Enemy.bGuarding = true;
+            if (Encounter)
+            {
+                Encounter->SetEnemyGuarding(NextEnemy, true);
+            }
+            BattleMessage = FText::Format(LOCTEXT("EnemyBraces", "{0} braces against your next attacks."), Enemy.Name);
+            ++NextEnemy;
+            continue;
+        }
+        if (NextEnemyTarget == 0 && IsEnemyCastRound(NextEnemy))
+        {
+            NextEnemyTarget = RosterSize;
+            Enemy.Focus = INDEX_NONE;
+            BattleMessage = FText::Format(LOCTEXT("EnemyStartsCast", "{0} prepares {1}."), Enemy.Name, Enemy.PartyAttackName);
+            if (Encounter && Encounter->BeginEnemyCast(NextEnemy, FindEnemyFocus(),
+                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ApplyEnemyCast, NextEnemy),
+                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ContinueEnemyStrikes)))
+            {
+                return;
+            }
+            ApplyEnemyCast(NextEnemy);
+            continue;
+        }
+        if (NextEnemyTarget == 0 && Enemy.Focus != INDEX_NONE && !CanEnemyTarget(Enemy.Focus))
         {
             Enemy.Focus = FindEnemyFocus();
         }
         const int32 Target = NextEnemyTarget++;
-        if (MemberHealth[Target] <= 0 || (Enemy.Focus != INDEX_NONE && Enemy.Focus != Target))
+        if (!CanEnemyTarget(Target) || (Enemy.Focus != INDEX_NONE && Enemy.Focus != Target))
         {
             continue;
         }
@@ -569,34 +732,74 @@ void UABPartyBattleComponent::ContinueEnemyStrikes()
         {
             NextEnemyTarget = RosterSize;
         }
-        BattleMessage = FText::Format(LOCTEXT("ApproachWarrior", "{0} closes in on {1}."),
-            Enemy.Name, ABPartyBattle::Warriors()[Target].Name);
-        if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get())
+        if (Encounter)
         {
             const FABPartyEnemy Profile = Encounter->GetEnemyProfile(NextEnemy);
-            if (Encounter->BeginContactAttack(AABPartyBattleEncounter::EnemyCombatantId(NextEnemy), Target,
-                Profile.Weapon, Profile.WeaponReach,
-                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ApplyEnemyStrike, NextEnemy, Target),
-                FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ContinueEnemyStrikes)))
+            const bool bRanged = Profile.RangedAttack.Projectile != nullptr;
+            BattleMessage = FText::Format(bRanged ? LOCTEXT("AimAtWarrior", "{0} takes aim at {1}.") :
+                LOCTEXT("ApproachWarrior", "{0} closes in on {1}."), Enemy.Name, ABPartyBattle::Warriors()[Target].Name);
+            FSimpleDelegate Impact = FSimpleDelegate::CreateUObject(
+                this, &UABPartyBattleComponent::ApplyEnemyStrike, NextEnemy, Target, false);
+            FSimpleDelegate Continue = FSimpleDelegate::CreateUObject(
+                this, &UABPartyBattleComponent::ContinueEnemyStrikes);
+            const bool bStarted = bRanged ?
+                Encounter->BeginEnemyShot(NextEnemy, Target, Profile.RangedAttack, MoveTemp(Impact), MoveTemp(Continue)) :
+                Encounter->BeginContactAttack(AABPartyBattleEncounter::EnemyCombatantId(NextEnemy), Target,
+                    Profile.Weapon, Profile.WeaponReach, MoveTemp(Impact), MoveTemp(Continue), false, false,
+                    FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::ShowStrikeMiss,
+                        Enemy.Name, ABPartyBattle::Warriors()[Target].Name));
+            if (bStarted)
             {
                 return;
             }
         }
-        ApplyEnemyStrike(NextEnemy, Target);
+        ApplyEnemyStrike(NextEnemy, Target, false);
     }
     FinishEnemyTurn();
 }
 
-void UABPartyBattleComponent::ApplyEnemyStrike(int32 Enemy, int32 Target)
+void UABPartyBattleComponent::ApplyEnemyCast(int32 Enemy)
+{
+    AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
+    bool bPlaySound = true;
+    for (int32 Target = 0; Target < RosterSize; ++Target)
+    {
+        if (CanEnemyTarget(Target))
+        {
+            if (Encounter)
+            {
+                Encounter->ShowSpellImpact(Enemy, Target, bPlaySound);
+                bPlaySound = false;
+            }
+            ApplyEnemyStrike(Enemy, Target, true);
+        }
+    }
+    const FEnemyState& Attacker = Enemies[Enemy];
+    BattleMessage = FText::Format(LOCTEXT("EnemyCastLands", "{0} casts {1} on the party."), Attacker.Name, Attacker.PartyAttackName);
+}
+
+void UABPartyBattleComponent::ApplyEnemyStrike(int32 Enemy, int32 Target, bool bSpell)
 {
     const FEnemyState& Attacker = Enemies[Enemy];
     const bool bSweep = Attacker.Focus == INDEX_NONE;
-    const int32 AttackPower = IsSurgeRound(Enemy) ? Attacker.Power + 6 : Attacker.Power - (bSweep ? 3 : 0);
-    int32 Damage = FMath::Max(1, AttackPower - MemberArmor[Target]);
-    if (Guarding[Target])
+    const bool bSurge = IsSurgeRound(Enemy);
+    const int32 Power = Attacker.Power + (bSpell ? 0 : Attacker.RangedGear.Power);
+    const int32 AttackPower = bSurge ? Power + 6 : Power - (bSweep ? 3 : 0);
+    const bool bGuarding = Guarding[Target];
+    const FABGearStats& Gear = MemberGear[Target];
+    if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get())
     {
-        Damage = FMath::Max(1, Damage / 2);
+        if ((bSpell && Gear.SpellArmor > 0) || (!bSpell && bSurge && Gear.SurgeArmor > 0))
+        {
+            Encounter->ShowGearWard(Target, bSpell);
+        }
+        else if (bGuarding)
+        {
+            Encounter->ShowGuardEffect(Target, !bSpell);
+        }
     }
+    const int32 Damage = Gear.AgainstIncomingHit(AttackPower, bGuarding, bSpell, bSurge,
+        bSpell ? 0 : Attacker.RangedGear.GuardPiercing);
     const int32 Loss = FMath::Min(MemberHealth[Target], Damage);
     MemberHealth[Target] -= Loss;
     BattleMessage = FText::Format(LOCTEXT("EnemyContactDamage", "{0} takes {1} damage from {2}."),
@@ -606,13 +809,22 @@ void UABPartyBattleComponent::ApplyEnemyStrike(int32 Enemy, int32 Target)
 
 void UABPartyBattleComponent::FinishEnemyTurn()
 {
-    for (bool& bGuard : Guarding)
+    AABPartyBattleEncounter* Encounter = ActiveEncounter.Get();
+    for (int32 Index = 0; Index < RosterSize; ++Index)
     {
-        bGuard = false;
+        if (Encounter && Guarding[Index])
+        {
+            Encounter->SetWarriorGuarding(Index, false);
+        }
+        Guarding[Index] = false;
     }
 
-    if (FindEnemyFocus() == INDEX_NONE)
+    if (FindEnemyFocus() == INDEX_NONE && !IsMemberAirborne(ABPartyBattle::DragonMaster))
     {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+        {
+            Audio->SetMusic(EABMusic::Defeat);
+        }
         LastOutcome = EABPartyBattleOutcome::Defeat;
         Phase = EABPartyBattlePhase::Result;
         return;
@@ -623,6 +835,11 @@ void UABPartyBattleComponent::FinishEnemyTurn()
 
 void UABPartyBattleComponent::RestoreView()
 {
+    JumpTarget = INDEX_NONE;
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(GetOwner()))
+    {
+        Audio->SetMusic(EABMusic::Explore);
+    }
     if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get())
     {
         Encounter->SetBattlePresentation(false);
@@ -681,6 +898,16 @@ int32 UABPartyBattleComponent::GetStrikePower(int32 Warrior, int32 Enemy) const
     return IsRecoveryRound(Enemy) ? Power + Power / 2 : Power;
 }
 
+bool UABPartyBattleComponent::IsEnemyGuardRound(int32 Enemy) const
+{
+    return Enemies[Enemy].bCanGuard && !IsSurgeRound(Enemy) && Round % 3 == 1;
+}
+
+bool UABPartyBattleComponent::IsEnemyCastRound(int32 Enemy) const
+{
+    return Enemies[Enemy].bCanCast && Round % 2 == 0 && !IsEnemyGuardRound(Enemy);
+}
+
 FText UABPartyBattleComponent::DescribeIntent(int32 Enemy) const
 {
     const FEnemyState& Attacker = Enemies[Enemy];
@@ -701,12 +928,20 @@ FText UABPartyBattleComponent::DescribeIntent(int32 Enemy) const
         return FText::Format(LOCTEXT("SurgeIntent", "{0} hits everyone. Guard now."),
             Attacker.PartyAttackName);
     }
+    if (IsEnemyGuardRound(Enemy))
+    {
+        return LOCTEXT("EnemyGuardIntent", "Will brace against attacks next round.");
+    }
+    if (IsEnemyCastRound(Enemy))
+    {
+        return FText::Format(LOCTEXT("EnemyCastIntent", "{0} is a spell that hits all grounded warriors."), Attacker.PartyAttackName);
+    }
     if (Attacker.Focus != INDEX_NONE)
     {
         return FText::Format(LOCTEXT("FocusedAttackIntent", "{0} targets {1}. Guard to reduce the hit."),
             Attacker.FocusedAttackName, ABPartyBattle::Warriors()[Attacker.Focus].Name);
     }
-    return FText::Format(LOCTEXT("PartyAttackIntent", "{0} hits every conscious warrior."), Attacker.PartyAttackName);
+    return FText::Format(LOCTEXT("PartyAttackIntent", "{0} hits all warriors on the ground."), Attacker.PartyAttackName);
 }
 
 bool UABPartyBattleComponent::CanUseTechnique(int32 Warrior) const
@@ -731,18 +966,35 @@ bool UABPartyBattleComponent::CanUseTechnique(int32 Warrior) const
 
 int32 UABPartyBattleComponent::GetCommandCount() const
 {
-    return ABPartyBattle::CommandNames().Num() + (EncounterProfile().bEnableTechniques ? 1 : 0);
+    const bool bCanJump = ActingMember == ABPartyBattle::DragonMaster && ActiveEncounter.IsValid();
+    return ABPartyBattle::CommandNames().Num() + (bCanJump ? 1 : 0) + (EncounterProfile().bEnableTechniques ? 1 : 0);
 }
 
-FText UABPartyBattleComponent::GetCommandLabel(int32 Index) const
+EABPartyBattleCommand UABPartyBattleComponent::GetCommandAt(int32 Index) const
 {
-    return Index == static_cast<int32>(EABPartyBattleCommand::Technique) ?
-        LOCTEXT("Technique", "Technique") : ABPartyBattle::CommandNames()[Index];
+    if (Index < ABPartyBattle::CommandNames().Num())
+    {
+        return static_cast<EABPartyBattleCommand>(Index);
+    }
+    return Index == GetCommandCount() - 1 && EncounterProfile().bEnableTechniques ?
+        EABPartyBattleCommand::Technique : EABPartyBattleCommand::Jump;
 }
 
-bool UABPartyBattleComponent::IsCommandAvailable(int32 Index) const
+FText UABPartyBattleComponent::GetCommandLabel(EABPartyBattleCommand Command) const
 {
-    const auto Command = static_cast<EABPartyBattleCommand>(Index);
+    switch (Command)
+    {
+        case EABPartyBattleCommand::Technique:
+            return LOCTEXT("Technique", "Technique");
+        case EABPartyBattleCommand::Jump:
+            return LOCTEXT("Jump", "Jump");
+        default:
+            return ABPartyBattle::CommandNames()[static_cast<int32>(Command)];
+    }
+}
+
+bool UABPartyBattleComponent::IsCommandAvailable(EABPartyBattleCommand Command) const
+{
     return (Command != EABPartyBattleCommand::Mend || CanMend()) &&
         (Command != EABPartyBattleCommand::Technique || CanUseTechnique(ActingMember));
 }
@@ -768,7 +1020,8 @@ FText UABPartyBattleComponent::DescribeCommand() const
                                    : LOCTEXT("NoWounds", "No conscious warrior needs a salve.");
             }
             return FText::Format(LOCTEXT("MendHelp", "Restore up to {0} HP to {1}."),
-                ABPartyBattle::SalveHeal, ABPartyBattle::Warriors()[FindMendTarget()].Name);
+                ABPartyBattle::SalveHeal + MemberGear[ActingMember].Healing,
+                ABPartyBattle::Warriors()[FindMendTarget()].Name);
         case EABPartyBattleCommand::Technique:
         {
             const auto& Warrior = ABPartyBattle::Warriors()[ActingMember];
@@ -782,6 +1035,8 @@ FText UABPartyBattleComponent::DescribeCommand() const
             }
             return FText::Format(LOCTEXT("TechniqueHelp", "{0} · {1} (once per battle)"), Warrior.TechniqueName, Warrior.TechniqueHelp);
         }
+        case EABPartyBattleCommand::Jump:
+            return LOCTEXT("JumpHelp", "Evade the enemy turn and land a heavy spear strike next round.");
     }
     return FText::GetEmpty();
 }
@@ -854,7 +1109,11 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         Text(21.0f, Row, Party[Index].Name, Medium, bDown ? Quiet : Ink);
         Text(21.0f, Row + 19.0f, FText::Format(LOCTEXT("HealthCount", "{0} / {1} HP"), MemberHealth[Index], MemberMaxHealth[Index]),
             Small, Quiet);
-        if (Guarding[Index] || bDown)
+        if (IsMemberAirborne(Index))
+        {
+            Text(195.0f, Row + 1.0f, LOCTEXT("Airborne", "Airborne"), Small, Brass);
+        }
+        else if (Guarding[Index] || bDown)
         {
             Text(207.0f, Row + 1.0f, bDown ? LOCTEXT("Down", "Down") : LOCTEXT("Guarding", "Guarding"), Small, Brass);
         }
@@ -891,14 +1150,15 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
     {
         for (int32 Index = 0; Index < GetCommandCount(); ++Index)
         {
-            const float Y = 421.0f + Index * 29.0f;
-            const bool bSelected = Index == static_cast<int32>(SelectedCommand);
+            const float Y = 421.0f + Index * 25.0f;
+            const EABPartyBattleCommand Command = GetCommandAt(Index);
+            const bool bSelected = Command == SelectedCommand;
             if (bSelected)
             {
                 Rect(20.0f, Y, 168.0f, 24.0f, FLinearColor(0.12f, 0.29f, 0.27f, 0.96f));
                 Rect(20.0f, Y, 3.0f, 24.0f, Tide);
             }
-            Text(32.0f, Y + 4.0f, GetCommandLabel(Index), Medium, IsCommandAvailable(Index) ? Ink : Quiet);
+            Text(32.0f, Y + 4.0f, GetCommandLabel(Command), Medium, IsCommandAvailable(Command) ? Ink : Quiet);
         }
         Text(216.0f, 430.0f, DescribeCommand(), Medium, Ink);
         Text(216.0f, 454.0f, FText::Format(LOCTEXT("Salves", "Salves left  {0}"), Salves), Small, Quiet);
@@ -993,7 +1253,11 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
         Label(Left + 15, Footer + 10, Party[Index].Name, MemberHealth[Index] > 0 ? Ink : Muted);
         Label(Left + 15, Footer + 28, FText::Format(LOCTEXT("StagePartyHealth", "{0} / {1} HP"),
             MemberHealth[Index], MemberMaxHealth[Index]), Muted);
-        if (Guarding[Index])
+        if (IsMemberAirborne(Index))
+        {
+            Label(Left + 135, Footer + 28, LOCTEXT("StageAirborne", "Airborne"), Brass);
+        }
+        else if (Guarding[Index])
         {
             Label(Left + 148, Footer + 28, LOCTEXT("StageGuard", "Guard"), Brass);
         }
@@ -1005,14 +1269,16 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
     }
     if (Phase == EABPartyBattlePhase::PartyTurn)
     {
+        const float CommandWidth = GetCommandCount() == 5 ? 92.0f : 113.0f;
         for (int32 Index = 0; Index < GetCommandCount(); ++Index)
         {
-            const float Left = 14.0f + Index * 113.0f;
-            if (Index == static_cast<int32>(SelectedCommand))
+            const float Left = 14.0f + Index * CommandWidth;
+            const EABPartyBattleCommand Command = GetCommandAt(Index);
+            if (Command == SelectedCommand)
             {
-                Box(Left, Footer + 83, 103, 30, Selected);
+                Box(Left, Footer + 83, CommandWidth - 7.0f, 30, Selected);
             }
-            Label(Left + 13, Footer + 90, GetCommandLabel(Index), IsCommandAvailable(Index) ? Ink : Muted, true);
+            Label(Left + 8, Footer + 90, GetCommandLabel(Command), IsCommandAvailable(Command) ? Ink : Muted, true);
         }
         Label(484, Footer + 86, DescribeCommand(), Ink);
         Label(484, Footer + 105, LOCTEXT("StageControls", "Up / Down or D-pad   Choose     E / West   Confirm"), Muted);

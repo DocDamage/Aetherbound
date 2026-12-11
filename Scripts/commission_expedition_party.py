@@ -212,6 +212,8 @@ def market():
                  unreal.Rotator())
     shop.get_editor_property("bounds").set_box_extent(unreal.Vector(113, 103, 110))
     shop.set_editor_property("required_discovery", rail.PRESSURE_ID)
+    shop.set_editor_property("imported_min_rank", 2)
+    shop.set_editor_property("imported_max_rank", 5)
 
     marks = ((-240, 33, 0), (-166, -118, 0), (146, -132, 0), (223, 50, 0), (48, 163, 0))
     scene = story.dialogue("Pell Inspects the Night Shift Log", (373, -437, 0), PELL_PROMPT, marks,

@@ -39,6 +39,8 @@ def tap(world, pc, key):
 
 
 def capture(world, pc, filename):
+    if os.environ.get("AB_ELDERBOOM_SKIP_PREVIEWS") == "1":
+        return
     path = (OUTPUT / filename).as_posix()
     unreal.SystemLibrary.execute_console_command(world, f'HighResShot 1280x720 filename="{path}"', pc)
     yield from wait(world, 0.7)
@@ -72,6 +74,9 @@ def enter_room(world, pc, pawn, door, binding, *, verify_view=False):
             f"Could not approach {door.get_actor_label()}")
     yield from wait(world, 0.2)
     require(pc.find_building_door() == door, f"{door.get_actor_label()} is outside interaction reach")
+    name = str(door.get_editor_property("building_name"))
+    require(str(pc.get_building_interaction_prompt()).endswith(f"Enter {name}"),
+            f"The prompt did not identify {name}")
     distance = None
     if verify_view:
         distance = yield from verify_exterior_view(world, pc, pawn, door.get_actor_label())
@@ -108,6 +113,9 @@ def play():
     pawn = unreal.GameplayStatics.get_player_pawn(world, 0)
     pc = unreal.GameplayStatics.get_player_controller(world, 0)
     movement = pawn.get_editor_property("character_movement")
+    interaction_class = unreal.load_class(None, "/Script/AdvancedInteractionSystem.InteractionComponent")
+    interaction = pawn.get_component_by_class(interaction_class)
+    require(interaction is not None, "The field pawn did not create the plugin interaction component")
     door_class = unreal.load_class(None, "/Script/Aetherbound.ABBuildingDoor")
     manifest = json.loads((OUTPUT / "ElderboomBuildingManifest.json").read_text(encoding="utf-8"))
     expected = {f"elderboom.{entry['id']}": entry for entry in manifest}
@@ -136,6 +144,21 @@ def play():
         require(not only_lamp(world).is_lit(), "The inn lamp relit after the game restarted")
         unreal.log(f"AB_ELDERBOOM_BUILDING_SAVE_OK {len(expected)} buildings")
         return
+
+    require(not str(pc.get_building_interaction_prompt()), "A distant building offers an interaction at Player Start")
+    inn = actual["elderboom.inn"]
+    origin = pawn.get_actor_location()
+    pawn.set_actor_location(inn.get_actor_location(), False, True)
+    yield from await_condition(lambda: interaction.get_editor_property("current_interactable_actor") == inn, 5,
+                               "The plugin's automatic scan did not acquire the inn entrance")
+    yield from capture(world, pc, "ElderboomInnInteraction.png")
+    pawn.set_actor_location(origin, False, True)
+    yield from await_condition(lambda: not interaction.get_editor_property("current_interactable_actor"), 5,
+                               "The plugin held onto the inn after leaving its reach")
+    yield from tap(world, pc, "E")
+    require(not pc.has_visited_building("elderboom.inn") and pawn.get_actor_location().x > -10000.0,
+            "The out-of-range inn entered or marked itself visited")
+    unreal.log("AB_ELDERBOOM_INTERACTION_FOCUS_OK inn acquired and cleared by the plugin")
 
     terrain = set()
     for actor in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.StaticMeshActor):
@@ -197,11 +220,16 @@ def play():
             if not lamp.is_lit():
                 yield from tap(world, pc, key_binding)
             require(lamp.is_lit(), "The inn lamp did not light")
+            require(str(pc.get_building_interaction_prompt()).endswith("Extinguish lamp"),
+                    "The lit lamp's prompt does not offer to extinguish it")
             yield from capture(world, pc, "ElderboomInteriorTavern.png")
             yield from tap(world, pc, key_binding)
             require(not lamp.is_lit(), "The inn lamp did not extinguish")
+            require(str(pc.get_building_interaction_prompt()).endswith("Light lamp"),
+                    "The extinguished lamp's prompt did not update after the interaction")
         yield from walk_to_interaction(pawn, exit_door.get_actor_location(),
                                        lambda: pc.find_building_door() == exit_door, f"the exit for {key}")
+        require(str(pc.get_building_interaction_prompt()).endswith("Leave"), f"{key} did not show the exit prompt")
         yield from tap(world, pc, key_binding)
         yield from await_condition(lambda: pawn.get_actor_location().x > -10000.0, 8,
                                    f"{key} did not return to the exterior door")

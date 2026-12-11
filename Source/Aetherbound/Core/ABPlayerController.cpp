@@ -1,4 +1,7 @@
 #include "ABPlayerController.h"
+
+#include "../Party/ABPartyInventory.h"
+#include "../Audio/ABAudioSubsystem.h"
 #include "../Camera/ABCameraManager.h"
 #include "../Camera/ABCameraOcclusion.h"
 #include "../Movement/ABExplorer.h"
@@ -16,6 +19,7 @@
 AABPlayerController::AABPlayerController()
 {
     PartyBattle = CreateDefaultSubobject<UABPartyBattleComponent>(TEXT("PartyBattle"));
+    PartyInventory = CreateDefaultSubobject<UABPartyInventory>(TEXT("PartyInventory"));
     PlayerCameraManagerClass = AABCameraManager::StaticClass();
     bShowMouseCursor = false;
 }
@@ -90,9 +94,8 @@ void AABPlayerController::Interact()
     {
         return;
     }
-    if (FindBuildingDoor() || FindInteriorLamp())
+    if (InteractWithBuilding() || TryTalkToResident())
     {
-        InteractWithBuilding();
         return;
     }
     if (AABExplorer* Explorer = Cast<AABExplorer>(GetPawn()); Explorer && Explorer->InteractWithTraversal())
@@ -122,6 +125,10 @@ void AABPlayerController::Interact()
     }
     if (!CanUseTravelExit(*Exit))
     {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("UI"), TEXT("_option_locked_"), {}, 0.29f);
+        }
         return;
     }
 

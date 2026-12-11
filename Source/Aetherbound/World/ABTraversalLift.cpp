@@ -1,5 +1,6 @@
 #include "ABTraversalLift.h"
 
+#include "../Audio/ABAudioSubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -89,6 +90,10 @@ bool AABTraversalLift::TryUse(const ACharacter& Character)
         bTargetUpper = bRider ? !bAtUpperStop : bUpperCall;
         bMoving = true;
         UpdateGate();
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("Chains"), TEXT("_chain_element_"), Platform->GetComponentLocation(), 0.46f);
+        }
         SetActorTickEnabled(true);
     }
     return true;
@@ -124,6 +129,10 @@ void AABTraversalLift::Tick(float DeltaSeconds)
         bAtUpperStop = bTargetUpper;
         bMoving = false;
         UpdateGate();
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("Metal"), TEXT("_metal_plate_"), Platform->GetComponentLocation(), 0.42f);
+        }
         SetActorTickEnabled(false);
     }
 }

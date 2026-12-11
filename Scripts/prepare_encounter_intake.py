@@ -20,8 +20,12 @@ STAGES = {
     "Pell": ("villagers and npcs/Fantasy_Villagers_And_NPCs_20_GLB.zip", "models_glb/Peasant_Man_Rigged.glb", {}),
     "Shopkeeper": ("villagers and npcs/Fantasy_Villagers_And_NPCs_20_GLB.zip",
                    "models_glb/Peasant_Woman_Rigged.glb", {}),
+    "HarborKeeper": ("villagers and npcs/Fantasy_Villagers_And_NPCs_20_GLB.zip",
+                     "models_glb/Old_Woman_Rigged.glb", {}),
+    "RoadWarden": ("villagers and npcs/Fantasy_Villagers_And_NPCs_20_GLB.zip",
+                   "models_glb/Village_Elder_Rigged.glb", {}),
 }
-TOWNSFOLK = {"Pell", "Shopkeeper"}
+TOWNSFOLK = {"Pell", "Shopkeeper", "HarborKeeper", "RoadWarden"}
 FORGE_ARCHIVE = "enemies for game/RPG_Bosses_Vol2_29_GLB.zip"
 FORGE_MEMBER = "models_glb/Molten_Forge_Guardian.glb"
 
@@ -128,8 +132,8 @@ def write_glb(path, data, payload):
         target.write(payload)
 
 
-def normalize_villager_skin(data, payload):
-    """Bake the vendor's centimetre rig root into the joint translations and inverse bind transforms."""
+def normalize_centimeter_skin(data, payload, *, inverse_translation_in_centimeters=False):
+    """Bake a vendor's centimetre root into its rest transforms and animation tracks."""
     scene = data["scenes"][data.get("scene", 0)]
     armature, = (data["nodes"][index] for index in scene["nodes"])
     scale, = set(armature.pop("scale"))
@@ -141,16 +145,37 @@ def normalize_villager_skin(data, payload):
         if "translation" in joint:
             joint["translation"] = [value*scale for value in joint["translation"]]
 
+    outputs = {animation["samplers"][channel["sampler"]]["output"]
+               for animation in data["animations"] for channel in animation["channels"]
+               if channel["target"]["path"] == "translation" and channel["target"]["node"] in skin["joints"]}
+    for output in outputs:
+        accessor = data["accessors"][output]
+        if accessor["type"] != "VEC3" or accessor["componentType"] != 5126 or "sparse" in accessor:
+            raise ValueError("Expected float joint translations")
+        view = data["bufferViews"][accessor["bufferView"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        stride = view.get("byteStride", 12)
+        for index in range(accessor["count"]):
+            offset = start + index * stride
+            values = struct.unpack_from("<3f", payload, offset)
+            struct.pack_into("<3f", payload, offset, *(value * scale for value in values))
+        for limit in ("min", "max"):
+            if limit in accessor:
+                accessor[limit] = [value * scale for value in accessor[limit]]
+
     inverse_bind = data["accessors"][skin["inverseBindMatrices"]]
     if inverse_bind["type"] != "MAT4" or inverse_bind["componentType"] != 5126 or "sparse" in inverse_bind:
         raise ValueError("Expected float inverse bind transforms")
     view = data["bufferViews"][inverse_bind["bufferView"]]
     start = view.get("byteOffset", 0)+inverse_bind.get("byteOffset", 0)
     stride = view.get("byteStride", 64)
+    entries = (0, 1, 2, 4, 5, 6, 8, 9, 10)
+    if inverse_translation_in_centimeters:
+        entries += (12, 13, 14)
     for index in range(inverse_bind["count"]):
         offset = start+index*stride
         matrix = list(struct.unpack_from("<16f", payload, offset))
-        for entry in (0, 1, 2, 4, 5, 6, 8, 9, 10):
+        for entry in entries:
             matrix[entry] *= scale
         struct.pack_into("<16f", payload, offset, *matrix)
 
@@ -172,7 +197,7 @@ def prepare(root, output, character):
         durations[role] = {"source": source, "seconds": max(channel_times)}
     packed = compact_payload(data, binary)
     if character in TOWNSFOLK:
-        normalize_villager_skin(data, packed)
+        normalize_centimeter_skin(data, packed)
     path = output/f"{character}.glb"
     write_glb(path, data, packed)
     return {"archive": archive_path, "member": member, "sha256": hashlib.sha256(original).hexdigest(),

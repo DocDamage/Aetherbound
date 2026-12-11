@@ -1,5 +1,6 @@
 #include "ABPlayerController.h"
 
+#include "../Audio/ABAudioSubsystem.h"
 #include "../Movement/ABExplorer.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "../World/ABDiscoveryMarker.h"
@@ -79,6 +80,7 @@ void AABPlayerController::SetupInputComponent()
     BindKey(EKeys::Tab, &AABPlayerController::ToggleFieldSelection);
     BindKey(EKeys::Gamepad_Special_Right, &AABPlayerController::ToggleFieldSelection);
     BindKey(EKeys::I, &AABPlayerController::ToggleEquipment);
+    BindKey(EKeys::Q, &AABPlayerController::ToggleGearHand);
     BindKey(EKeys::Left, &AABPlayerController::PreviousGearWarrior);
     BindKey(EKeys::Right, &AABPlayerController::NextGearWarrior);
     BindKey(EKeys::Gamepad_DPad_Left, &AABPlayerController::PreviousGearWarrior);
@@ -349,7 +351,8 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
     {
         return;
     }
-    if (!HasDiscovered(Marker.DiscoveryId))
+    const bool bNewDiscovery = !HasDiscovered(Marker.DiscoveryId);
+    if (bNewDiscovery)
     {
         BuildingSave->Discoveries.Add(Marker.DiscoveryId, Marker.Entry);
         bExplorationSaveDirty = true;
@@ -357,6 +360,13 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
     }
     FlushExplorationSave();
     OpenJournal(Marker.DiscoveryId);
+    if (bNewDiscovery && bJournalOpen)
+    {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayDiscovery(Marker.DiscoveryId, Marker.GetActorLocation());
+        }
+    }
 }
 
 void AABPlayerController::OpenJournal(FName Selection)
@@ -440,26 +450,48 @@ void AABPlayerController::ToggleJournal()
     if (!bJournalOpen)
     {
         OpenJournal(GetJournalSelection());
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this); Audio && bJournalOpen)
+        {
+            Audio->PlayEffect(TEXT("UI"), TEXT("basic_confirm"), {}, 0.26f);
+        }
         return;
     }
     bJournalOpen = false;
     SetIgnoreMoveInput(false);
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->FinishDiscovery();
+        Audio->PlayEffect(TEXT("UI"), TEXT("_cancel_"), {}, 0.22f);
+    }
     FlushExplorationSave();
 }
 
 void AABPlayerController::PreviousJournalPage()
 {
-    if (bJournalOpen)
+    if (bEquipmentOpen)
     {
-        JournalPageIndex = FMath::Max(0, JournalPageIndex - 1);
+        ToggleGearHand();
+        return;
+    }
+    if (bJournalOpen && JournalPageIndex > 0)
+    {
+        --JournalPageIndex;
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("UI"), TEXT("basic_navigate"), {}, 0.21f);
+        }
     }
 }
 
 void AABPlayerController::NextJournalPage()
 {
-    if (bJournalOpen)
+    if (bJournalOpen && JournalPageIndex + 1 < JournalPages.Num())
     {
-        JournalPageIndex = FMath::Min(JournalPages.Num() - 1, JournalPageIndex + 1);
+        ++JournalPageIndex;
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+        {
+            Audio->PlayEffect(TEXT("UI"), TEXT("basic_navigate"), {}, 0.21f);
+        }
     }
 }
 

@@ -1099,6 +1099,13 @@ struct FQuestRun
     void BuildFinaleSteps()
     {
         using namespace Finale;
+        if (Mode == TEXT("Return"))
+        {
+            Arrive(Cloudhaven, TEXT("Skyreach.FromSolkaris"));
+            Expect(TEXT("Resume the completed campaign in Cloudhaven"), HasFinaleRewards);
+            FinishFinaleReturn();
+            return;
+        }
         if (Mode == TEXT("Reload"))
         {
             Arrive(Crucible, TEXT("DefaultArrival"));
@@ -1176,6 +1183,12 @@ struct FQuestRun
         Travel(TEXT("ashlands.to-kenzora"), Bells, TEXT("Kenzora.FromAshlands"));
         Travel(TEXT("kenzora.to-solkaris"), Works, TEXT("Solkaris.FromKenzora"));
         Travel(TEXT("solkaris.to-skyreach"), Cloudhaven, TEXT("Skyreach.FromSolkaris"));
+        FinishFinaleReturn();
+    }
+
+    void FinishFinaleReturn()
+    {
+        using namespace Finale;
         Travel(TEXT("skyreach.to-frostheim"), Glacier, TEXT("Frostheim.FromSkyreach"));
         Travel(TEXT("vault.to-ridgehold"), Ridgehold, TEXT("Ridgehold.FromVault"));
         Travel(TEXT("ridgehold.to-snowline"), Snowline, TEXT("Snowline.FromRidgehold"));
@@ -1376,11 +1389,16 @@ void ABChapterPlaytest::Start(UWorld& World)
     const bool bRun = Mode == TEXT("Run") && Level == Spec->RunMap;
     const bool bReload = Mode == TEXT("Reload") && Level == Spec->ReloadMap;
     const bool bFinish = Spec->Chapter == EChapter::Finale && Mode == TEXT("Finish") && Level == Spec->ReloadMap;
-    if (!bRun && !bReload && !bFinish)
+    const bool bReturn = Spec->Chapter == EChapter::Finale && Mode == TEXT("Return") && Level == Finale::Cloudhaven;
+    if (!bRun && !bReload && !bFinish && !bReturn)
     {
         UE_LOG(LogTemp, Error, TEXT("%s_FAILED use Run in %s or %s in %s"),
             Spec->LogPrefix, Spec->RunMap, Spec->Chapter == EChapter::Finale ? TEXT("Reload/Finish") : TEXT("Reload"),
             Spec->ReloadMap);
+        if (Spec->Chapter == EChapter::Finale)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Return starts at Cloudhaven with ?Arrival=Skyreach.FromSolkaris."));
+        }
         FinishRun(World.WorldType == EWorldType::PIE, *Spec, Mode, false);
         return;
     }

@@ -1,11 +1,16 @@
 #include "ABPartyBattleEncounter.h"
 
+#include "NiagaraComponent.h"
+
+#include "ABGearAppearance.h"
 #include "ABOpeningGathering.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 
 #define LOCTEXT_NAMESPACE "ABPartyBattleEncounter"
@@ -104,11 +109,21 @@ void AABPartyBattleEncounter::BeginPlay()
 void AABPartyBattleEncounter::SetBattlePresentation(bool bActive)
 {
     CancelContact();
+    for (const TWeakObjectPtr<UNiagaraComponent>& Effect : BattleEffects)
+    {
+        if (Effect.IsValid())
+        {
+            Effect->DestroyComponent();
+        }
+    }
+    BattleEffects.Reset();
     bBattlePresentation = bActive;
     DefeatedEnemies.Reset();
+    GuardingEnemies.Reset();
     RefreshEnemies();
     for (int32 Index = 0; Index < PartyMeshes.Num(); ++Index)
     {
+        SetStowedVisibility(Index, false, false);
         USkeletalMeshComponent& Warrior = *PartyMeshes[Index];
         if (bActive && PartyMarks.IsValidIndex(Index) && PartyStances.IsValidIndex(Index) &&
             PartyStances[Index] && Warrior.GetSkeletalMeshAsset())
@@ -118,6 +133,47 @@ void AABPartyBattleEncounter::SetBattlePresentation(bool bActive)
         else
         {
             Warrior.SetVisibility(false);
+        }
+    }
+}
+
+void AABPartyBattleEncounter::SetWarriorGear(int32 Index, FName Warrior, const FABGearLoadout& Loadout)
+{
+    if (!bBattlePresentation || !HasPartyStage() || !PartyMeshes.IsValidIndex(Index) || !PartyMeshes[Index]->IsVisible())
+    {
+        return;
+    }
+    if (PartyWeapons.IsEmpty())
+    {
+        PartyWeapons.SetNum(PartyMeshes.Num());
+        PartyOffHands.SetNum(PartyMeshes.Num());
+        HasShield.Init(false, PartyMeshes.Num());
+        StowedOffHandTransforms.SetNum(PartyMeshes.Num());
+    }
+    USkeletalMeshComponent& Wearer = *PartyMeshes[Index];
+    const FABWeaponVisual Secondary = ABGearAppearance::Secondary(Warrior, Loadout.OffHand);
+    ABGearAppearance::Stow(Wearer, PartyWeapons[Index], *FString::Printf(TEXT("%sBattleWeapon"), *Warrior.ToString()),
+        Warrior, ABGearAppearance::Primary(Warrior, Loadout.Weapon), false, Secondary.Mesh != nullptr);
+    ABGearAppearance::Stow(Wearer, PartyOffHands[Index], *FString::Printf(TEXT("%sBattleOffHand"), *Warrior.ToString()),
+        Warrior, Secondary, true, Secondary.Mesh != nullptr);
+    HasShield[Index] = Secondary.Grip == EABGearGrip::Shield;
+    if (PartyOffHands[Index])
+    {
+        StowedOffHandTransforms[Index] = PartyOffHands[Index]->GetRelativeTransform();
+    }
+}
+
+void AABPartyBattleEncounter::SetStowedVisibility(int32 Index, bool bShowPrimary, bool bShowOffHand)
+{
+    if (PartyWeapons.IsValidIndex(Index))
+    {
+        if (UStaticMeshComponent* Weapon = PartyWeapons[Index].Get())
+        {
+            Weapon->SetVisibility(bShowPrimary && Weapon->GetStaticMesh());
+        }
+        if (UStaticMeshComponent* OffHand = PartyOffHands[Index].Get())
+        {
+            OffHand->SetVisibility(bShowOffHand && OffHand->GetStaticMesh());
         }
     }
 }
@@ -141,8 +197,15 @@ FABPartyEnemy AABPartyBattleEncounter::GetEnemyProfile(int32 Slot) const
         Profile.Attack = EnemyAttack;
         Profile.Run = EnemyRun;
         Profile.Hit = EnemyHit;
+        Profile.Guard = EnemyGuard;
+        Profile.Cast = EnemyCast;
+        Profile.Spell = EnemySpell;
+        Profile.Voice = EnemyVoice;
         Profile.Weapon = EnemyWeapon;
         Profile.WeaponReach = EnemyWeaponReach;
+        Profile.RangedAttack = EnemyRangedAttack;
+        Profile.AuthoredStrikeReach = EnemyAuthoredStrikeReach;
+        Profile.MeleeTarget = EnemyMeleeTarget;
     }
     return Profile;
 }
@@ -154,6 +217,26 @@ void AABPartyBattleEncounter::SetEnemyDefeated(int32 Slot)
     {
         Visual->SetActorHiddenInGame(true);
     }
+}
+
+void AABPartyBattleEncounter::SetEnemyGuarding(int32 Slot, bool bGuarding)
+{
+    if (bGuarding)
+    {
+        GuardingEnemies.Add(Slot);
+    }
+    else if (GuardingEnemies.Remove(Slot) == 0)
+    {
+        return;
+    }
+    PlayEnemyIdle(EnemyCombatantId(Slot));
+}
+
+UAnimationAsset* AABPartyBattleEncounter::GetEnemyAnimation(int32 Slot) const
+{
+    const USkeletalMeshComponent* Mesh = Slot >= 0 && Slot < GetEnemyCount() ? Combatant(EnemyCombatantId(Slot)) : nullptr;
+    UAnimSingleNodeInstance* Player = Mesh ? Mesh->GetSingleNodeInstance() : nullptr;
+    return Player ? Player->GetCurrentAsset() : nullptr;
 }
 
 void AABPartyBattleEncounter::RefreshEnemies()
@@ -176,11 +259,14 @@ void AABPartyBattleEncounter::RefreshEnemies()
 
 void AABPartyBattleEncounter::PlayEnemyIdle(int32 Index)
 {
-    UAnimSequence* Idle = GetEnemyProfile(-Index - 1).Idle;
-    if (USkeletalMeshComponent* Mesh = Combatant(Index); Mesh && Idle && Mesh->GetSkeletalMeshAsset() &&
-        Idle->GetSkeleton() == Mesh->GetSkeletalMeshAsset()->GetSkeleton())
+    const int32 Slot = -Index - 1;
+    const FABPartyEnemy Profile = GetEnemyProfile(Slot);
+    const bool bGuarding = GuardingEnemies.Contains(Slot) && Profile.Guard;
+    UAnimSequence* Stance = bGuarding ? Profile.Guard.Get() : Profile.Idle.Get();
+    if (USkeletalMeshComponent* Mesh = Combatant(Index); Mesh && Stance && Mesh->GetSkeletalMeshAsset() &&
+        Stance->GetSkeleton() == Mesh->GetSkeletalMeshAsset()->GetSkeleton())
     {
-        Mesh->PlayAnimation(Idle, true);
+        Mesh->PlayAnimation(Stance, !bGuarding);
     }
 }
 

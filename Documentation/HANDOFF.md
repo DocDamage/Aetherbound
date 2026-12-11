@@ -151,6 +151,36 @@ The four authoring passes are `Scripts/commission_underdeep.py`, `Scripts/commis
 
 Run `Scripts/bake_party_foot_contacts.py` from Unreal Editor Python to regenerate the contacts on the ten field animation sequences. It saves their originals in the isolated Saved directory and writes `PartyFootContactCurves.json`. Run `Scripts/commission_contact_stages.py` after the enemy models, rest of the encounter sequences and original encounters are commissioned. It updates the physical combat staging and equipment in the hometown, Catacombs and Far-Side Observatory.
 
+### Hyper Footsteps
+
+Open the owned Hyper Footstep System v4 project in UE 5.8. Set `AB_HYPER_DESTINATION` to the Aetherbound project directory and run `Scripts/install_hyper_footsteps.py` in that editor. After building AetherboundEditor, run `Scripts/commission_hyper_footsteps.py` in Aetherbound to attach the foot sockets and assign the collision surfaces. The shared field pawn sends contact-curve transitions to Hyper's footstep component after the rig pose finishes updating. Keep the licensed `/Game/Hyper` packages in the local asset snapshot.
+
+Run `Tests/hyper_footsteps_pie.py` with `AB_BUILDING_PIE_SAVE_SLOT` set to `AetherboundHyperFootstepsPIE` and `AB_HYPER_PIE_LOG` set to the absolute path passed to the editor's `-abslog`. Use a rendered PIE session with audio enabled and `LogABFootsteps` set to `Verbose`. The test walks the hometown court with all five warriors, crosses onto the pier, checks the active rock and wood sound cues, and verifies that stopping ends the footfalls.
+
+### Melee Trace
+
+Install Melee Trace 1.4.3 for UE 5.8 through Fab or under the project's `Plugins` directory, then build AetherboundEditor. The staged humanoid attack pose drives the trace through the held weapon or hand. During the swing, only the selected combatant receives melee traces. The selected target takes damage once at the impact frame when the trace has reached it.
+
+Set `AB_PARTY_CONTACT_MELEE_TRACE=1` when running `Tests/party_contact_pie.py` with its isolated market save fixture. The test checks detected strikes, then disables the receiver for one swing to verify that a miss still advances the turn. Set `AB_PARTY_CONTACT_ALL_ARMED=1` to check the five purchased weapons.
+
+### Advanced Modular Inventory
+
+Install Advanced Modular Inventory 1.1 for UE 5.8 through Fab or under the project's `Plugins` directory and build AetherboundEditor. The party shares one inventory for shop purchases, quest gear, and battle rewards. Saves use the existing item IDs, which rebuild the plugin inventory on load and keep the save portable across installations.
+
+Set `AB_CHECK_ADVANCED_INVENTORY=1` for the `Market` and `MarketReload` scenarios in `Tests/expedition_party_pie.py` and the guardian reward scenarios in `Tests/guardian_vaults_pie.py`. These tests check the plugin's inventory through purchases, equipment changes, battles, and reloads. Run `Aetherbound.Party.Inventory.Catalog` in the Automation panel to check the full gear catalogue and inventory rollback.
+
+### Advanced Interaction System
+
+Install Advanced Interaction System 2.1 for UE 5.8 before compiling or packaging Aetherbound. The field pawn uses the plugin's ground-level sphere trace to focus doors and lamps. The authored interaction volumes also support approaching a doorway from the side. The HUD and the interact button use the same target. The controller verifies the pawn is still within reach before opening a door or toggling a lamp.
+
+Run `Tests/elderboom_town_pie.py` with a dedicated `AB_BUILDING_PIE_SAVE_SLOT` and a copy of `ElderboomBuildingManifest.json` in that editor user's `Saved/FabImport`. Run it again with `AB_ELDERBOOM_VERIFY_BUILDING_SAVES=1` and the same slot to check that visits and lamp settings survive an editor restart.
+
+### Cometforge hometown residents
+
+Install Cometforge NPC 1.1 for UE 5.8 before building. Aetherbound stages the plugin's llama.cpp libraries beside the project editor module. Mara and Orren use authored dialogue for the eclipse and the road to Elderboom. Their daily-life topics load the bundled local model on demand and generate replies using the resident's canon. The campaign save stores each resident's memory and flags alongside the reunion state.
+
+Stage `HarborKeeper` and `RoadWarden` with `Scripts/prepare_encounter_intake.py`, import them with `Scripts/import_encounter_intake.py`, and run `Scripts/commission_hometown_residents.py` after the coastal hometown has been commissioned. The residents use their skeletal meshes' reference poses. The source takes translate both rigs below the walkable floor after Interchange import. Run `Tests/hometown_residents_pie.py` with an isolated `AetherboundResidentPIE` save slot, then run it again with `AB_RESIDENT_PIE_MODE=Reload` and the same slot.
+
 ## Continuing from Nerathis
 
 After recovering the Lantern Sanctum's signal lens, take the side causeway from the dais to Frostheim. Follow The Fivefold Oath in the journal from Ridgehold through Skyreach, Solkaris, and Kenzora to the Ashlands. Finish the relay at the Dawn Beacon after defeating the Calamity Heart.
@@ -160,6 +190,14 @@ Restore the licensed Dragon, Dragon Cave, Village, City of Height, God City, Ali
 The input-driven finale test uses `Tests/campaign_finale_pie.py` with `-ABFinaleTest=Run`. It starts in the Lantern Sanctum and uses its own save slot. Run again with `-ABFinaleTest=Reload` and the same user directory to verify the finale save. In the Win64 Development build, use the same arguments with the Lantern Sanctum and Eclipse Crucible map URLs respectively.
 
 Use `Tests/frostheim_progression_pie.py` in a fresh `AetherboundCampaignProgression_` slot for the winter stores quest, repeatable encounters, party rank and Ridgehold shop. For the other regional quests, use `Tests/regional_sidequests_pie.py` in a fresh `AetherboundRegionalSidequestPIE_` slot with `AB_REGIONAL_SIDEQUEST_MODE` set to Underdeep, Ashara, Verdanth, Eldervale, Ironreach, or Tidebreak.
+
+### Late-game gear guardians
+
+The Glacier Vault's lower gallery branches to the Rime Reliquary, where Bloodfrost Revenant guards Frostbound Leg Armor. Cloudhaven's Watch Balcony leads to Vaelith and the Celestial Cleaver on Starwatch Terrace. Ash Pass Shelter leads to the Cinder Foundry, where the Infernal Dragon Demon guards the Molten-face hammer.
+
+Run `Scripts/prepare_fab_guardian_foes.py` through Blender 5.3 with `--characters BloodfrostRevenant Vaelith InfernalDragonDemon`. Import those three names with `Scripts/import_encounter_intake.py`, then run `Scripts/commission_late_guardian_vaults.py` after the campaign maps exist. The commissioner measures the skinned idle poses and targets Vaelith's and the demon's lower torso for melee. Set `AB_LATE_GUARDIAN_PIE=1` and `AB_BUILDING_PIE_SAVE_SLOT=AetherboundLateGuardianVaultsPIE` for `Tests/guardian_vaults_pie.py`. Use a rendered editor session with `-LogCmds="LogABBattleEffects Verbose,LogABMeleeTrace Verbose"` and set `AB_GUARDIAN_PIE_LOG` to its log to verify the frost, lightning, and fire projectiles.
+
+The path off Sunspire Crossing's east shelf leads to the Stone Yard, where Elasmotherium Saxosum guards the Gilded filigree cuirass. The southern walkway off Solkaris's Diagnostic Gallery leads to the Relay Reliquary, where Clastomechanus Angelus guards the Mechanical Relic Blade. Run `Scripts/rig_standalone_guardians.py` through Blender with the local Fab Library and an output directory on F: as its arguments. Import the resulting `ElasmotheriumSaxosum` and `ClastomechanusAngelus` intakes, then run `Scripts/commission_standalone_guardians.py` after commissioning Sunspire and Solkaris. Set `AB_GUARDIAN_SELECTION=ElasmotheriumSaxosum,ClastomechanusAngelus` to run just these two cases in the guardian PIE fixture.
 
 ## Using the exploration compass
 

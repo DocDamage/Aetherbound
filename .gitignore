@@ -33,14 +33,17 @@ __pycache__/
 /Content/Aetherbound/World/Eldervale/Faymere/
 /Content/Aetherbound/World/Eldervale/Crownfall/
 /Content/Aetherbound/World/Eldervale/Highcrest/
-/Content/Aetherbound/World/Eldervale/HighcrestCastle/
+/Content/Aetherbound/World/Eldervale/HighcrestCastle/*
+!/Content/Aetherbound/World/Eldervale/HighcrestCastle/ServiceWing/
 /Content/Aetherbound/World/Eldervale/ZeppelinStation/
-/Content/Aetherbound/World/Ironreach/
+/Content/Aetherbound/World/Ironreach/*
+!/Content/Aetherbound/World/Ironreach/FreightOffice/
 /Content/Aetherbound/World/Overworld/
 /Content/Aetherbound/Marketplace/
 # Individual meshes, textures and animations imported from the owned Fab archives.
 /Content/Aetherbound/Characters/Enemies/
 /Content/Aetherbound/Characters/Townsfolk/
+/Content/Aetherbound/Characters/FuriousFive/*/Traversal/
 /Content/Aetherbound/**/__ExternalActors__/
 /Content/Aetherbound/**/__ExternalObjects__/
 # RealMotion Pro library clips and the walk/run bakes made from them carry licensed animation and the character

@@ -45,7 +45,17 @@ VAULT_HOLD, VAULT_HOLD_START = (-2890, 0, 0), (-2510, 0, 0)
 VAULT_SKY, VAULT_SKY_START = (3280, 80, 145), (2940, 80, 145)
 FROSTHEIM_THRESHOLD, SANCTUM_ARRIVAL = (4070, -440, 0), (3700, -440, 0)
 KEEPER_AT, QUARTERMASTER_AT, STORE_AT = (-585, 360, 0), (685, -360, 0), (900, 292, 0)
+RIDGEHOLD_STOCK = [
+    "ironreach.work-leather", "ironreach.rail-mail", "frostheim.glacier-mail",
+    "ironreach.wayfarer-sword", "eldervale.crimson-sword", "frostheim.frozen-dragonblade",
+    "ironreach.riveter-axe", "eldervale.stone-war-axe", "frostheim.ancient-battleaxe",
+    "eldervale.watch-shield", "frostheim.oath-shield",
+]
 CACHE_AT = (-1200, 1570, 105)
+SNOWLINE_ARENA = (485, -1420, 180)
+SNOWLINE_ARENA_APPROACH = (465, 70, 180)
+SNOWLINE_ROUTES = ((SOUTH_START, SOUTH_DOOR), (SOUTH_START, PASS_HOLD), (PASS_HOLD_START, CACHE_AT),
+                   (SNOWLINE_ARENA_APPROACH, SNOWLINE_ARENA))
 WARDEN_AT, OATH_AT = (420, 0, 35), (2310, 80, 145)
 
 
@@ -109,6 +119,21 @@ def sanctum_thawshaft():
     return ((ruins.LENS_AT, FROSTHEIM_THRESHOLD), (SANCTUM_ARRIVAL, ruins.SANCTUM_RETURN))
 
 
+def snowline_switchback_ramp(snow):
+    # Join the west edge of the high shelf across its walkable width. A diagonal ramp
+    # reached the centre of the shelf but left a step along the lower approach.
+    return coast.ramp_with_landings("Carved Ascent 2", (-1500, 145, 18), (-1235, 145, 105), 600, snow)
+
+
+def vault_oath_ramp(floor):
+    return coast.ramp_with_landings("Oath Chamber Ramp", (1190, 80, 35), (1520, 80, 145), 680, floor)
+
+
+def snowline_battle_arena(snow):
+    checkpoints.arena("Snowline Switchback Fight", SNOWLINE_ARENA, SNOWLINE_ARENA_APPROACH, snow)
+    cliff("Snowline Battle Ledge", (485, -1320, -570), (1390, 1250, 640), 4)
+
+
 def snowline_pass():
     name = "Snowline Pass"
     snow = industry.asset(SNOW_SURFACE)
@@ -118,7 +143,9 @@ def snowline_pass():
              (1720, -270, 230), (2900, -455, 295))
     for i, point in enumerate(trail):
         deck(f"Snowline Shelf {i + 1}", point, (930, 945), snow)
-        if i:
+        if i == 2:
+            snowline_switchback_ramp(snow)
+        elif i:
             coast.link(f"Carved Ascent {i}", trail[i - 1], point, 695, snow)
         x, y, z = point
         cliff(f"Snowline Mountain Shoulder {i}", (x + 240, y + 1090, z - 400),
@@ -130,8 +157,8 @@ def snowline_pass():
                       (x + 207, y + 310, z - 11), (302, 223, 64), 90 * (i % 4))
     deck("Thawshaft Mouth Landing", (-3332, 0, 0), (560, 780), snow)
     deck("Ridgehold Outer Gate Landing", (3220, -455, 295), (620, 786), snow)
-    stage = (485, 1450, 180)
-    checkpoints.arena("Snowline Switchback Fight", stage, (465, 720, 180), snow)
+    stage = SNOWLINE_ARENA
+    snowline_battle_arena(snow)
     group = "frostheim.snowline-pass.switchback"
     center, bounds = (-1600, 75, 105), (815, 405, 160)
     for suffix, model, height, display, attacks, health, power, gold in (
@@ -203,7 +230,9 @@ def ridgehold():
     shop = place(story.native("ABPartyShop"), "Ridgehold Outfitter", coast.vec(STORE_AT) + CAPSULE_OFFSET, unreal.Rotator())
     shop.get_editor_property("bounds").set_box_extent(unreal.Vector(82, 80, 105))
     shop.set_editor_property("shop_name", unreal.Text("Ridgehold outfitter"))
-    shop.set_editor_property("stock_ids", ["ironreach.work-leather", "ironreach.rail-mail", "frostheim.glacier-mail"])
+    shop.set_editor_property("stock_ids", RIDGEHOLD_STOCK)
+    shop.set_editor_property("imported_min_rank", 4)
+    shop.set_editor_property("imported_max_rank", 8)
     industry.lettering("Ridgehold Outfitter Sign", "Outfitter", (900, 521, 221), 270, 25)
     exit_gate("Ridgehold Road to Snowline", "ridgehold.to-snowline", "Snowline Pass", PASS,
               "Snowline.FromRidgehold", HOLD_PASS, reverse=True)
@@ -233,7 +262,7 @@ def glacier_vault():
                           (128 + i * 18, 105, 200 + 27 * i), 90 * j)
         light_cold(f"{label} Reflected Light", (x, y + 245, z + 353), 47, 975)
     coast.link("Lower Gallery Ramp", (-810, 0, 0), (-375, 0, 35), 668, floor)
-    coast.link("Oath Chamber Ramp", (1230, 75, 35), (1685, 80, 145), 680, floor)
+    vault_oath_ramp(floor)
     grille = industry.box("Fivefold Grille", (1470, 77, 185), (70, 690, 178), ruins.trim())
     coast.NAV.set_component_navigation(grille.static_mesh_component, False)
     boss = place(story.native("ABPartyBattleEncounter"), "Frostbound Dragon Challenge",
@@ -243,7 +272,8 @@ def glacier_vault():
         "encounter_id": WARDEN, "enemy_name": unreal.Text("Frostbound Dragon"), "required_discovery": BRIEFING,
         "enemy_health": 239, "enemy_power": 17, "gold_reward": 155, "experience_reward": 205,
         "gear_reward": "frostheim.oathguard", "enable_techniques": True, "use_battle_camera": True,
-        "use_surge_cycle": True, "completion_gate": grille, "focused_attack_name": unreal.Text("Rime tail"),
+        "use_surge_cycle": True, "completion_gate": grille, "enemy_voice": unreal.ABEnemyVoice.DRACONIC,
+        "focused_attack_name": unreal.Text("Rime tail"),
         "party_attack_name": unreal.Text("Whiteout"), "defeat_exit_text": unreal.Text("Regroup at the vault steps"),
     }.items():
         boss.set_editor_property(key, value)
@@ -280,7 +310,7 @@ def commission():
     yield from ruins.rebuild(world, "L_LanternSanctum Navigation", (300, 165, 110), (9000, 4230, 1450), routes)
     for package, build, center, bounds, routes in (
         (PASS, snowline_pass, (0, 450, 165), (7800, 5360, 1720),
-         ((SOUTH_START, SOUTH_DOOR), (SOUTH_START, PASS_HOLD), (PASS_HOLD_START, CACHE_AT))),
+         SNOWLINE_ROUTES),
         (HOLD, ridgehold, (0, 65, 113), (6340, 2860, 1290),
          ((HOLD_PASS_START, HOLD_PASS), (HOLD_PASS_START, KEEPER_AT), (KEEPER_AT, HOLD_VAULT),
           (HOLD_VAULT_START, STORE_AT), (STORE_AT, QUARTERMASTER_AT))),

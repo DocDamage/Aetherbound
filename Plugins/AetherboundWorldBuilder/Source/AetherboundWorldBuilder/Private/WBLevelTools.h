@@ -11,6 +11,8 @@ class ULevel;
 class UNavigationPath;
 class UStaticMeshComponent;
 class UAnimSequence;
+class USkeletalMesh;
+class USkeletalMeshComponent;
 
 UCLASS()
 class UWBLevelTools : public UBlueprintFunctionLibrary
@@ -42,7 +44,17 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Playtest")
     static bool SendPIEKey(APlayerController* Controller, FName KeyName, bool bPressed);
 
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Playtest")
+    static bool LogActiveSoundCues(UWorld* World, const FString& PackagePrefix);
+
     UFUNCTION(BlueprintCallable, Category = "Aetherbound|Animation")
     static bool BakeFootContacts(UAnimSequence* Sequence, bool bInPlaceLocomotion,
         float HeightTolerance, float SpeedTolerance, int32& LeftContactFrames, int32& RightContactFrames);
+
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Animation")
+    static bool EnsureFootstepSockets(USkeletalMesh* Mesh);
+
+    UFUNCTION(BlueprintCallable, Category = "Aetherbound|Animation")
+    static bool MeasureSkeletalPose(USkeletalMeshComponent* Mesh, UAnimSequence* Animation, float Seconds,
+        FVector& Minimum, FVector& Maximum);
 };

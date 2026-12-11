@@ -437,7 +437,7 @@ def set_scene_frame(scene, frame):
 
 
 def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_motion, oversample=1, in_place=False,
-              hips_scale="torso", foot_ik=False, ankle_lifts=None):
+              hips_scale="torso", foot_ik=False, ankle_lifts=None, path_driven=False):
     scene = bpy.context.scene
     source_animation = assign_action(source, take)
     source_animation.use_nla = False
@@ -477,7 +477,8 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
     pelvis_rest = source_world @ source_bones["hips"].head_local
     # A looping locomotion take keeps its sway and bob but not its straight-line travel, so it plays in place and its
     # last frame meets its first. The game moves the character instead.
-    travel = world_offset @ (pelvis_end - pelvis_start)
+    path_travel = world_offset @ (pelvis_end - pelvis_start)
+    travel = path_travel.copy()
     travel.z = 0
     if in_place and travel.length > 1e-6:
         # The shoulders set the body's heading, but a cycle must travel straight along the mesh's own forward axis
@@ -623,11 +624,15 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
                                         for part in foot_parts] for side in "lr"})
         source_actor_turn = source_world.to_quaternion().inverted() @ source.matrix_world.to_quaternion()
         world_hip = world_offset @ (source.matrix_world @ source_pelvis.head - pelvis_start)
-        if not root_motion:
-            world_hip.x = world_hip.y = 0
-        elif in_place:
-            world_hip -= travel * (step / steps)
-        world_hip.z += (world_offset @ (pelvis_start - pelvis_rest)).z
+        if path_driven:
+            # The capsule follows the authored ladder or ledge while the take preserves its weight shifts.
+            world_hip -= path_travel * (step / steps)
+        else:
+            if not root_motion:
+                world_hip.x = world_hip.y = 0
+            elif in_place:
+                world_hip -= travel * (step / steps)
+            world_hip.z += (world_offset @ (pelvis_start - pelvis_rest)).z
         hip = to_target_units @ world_hip * translation_scale
         frame = step + 1
         parent_poses, solved = {}, {}
@@ -707,6 +712,8 @@ def bake_clip(target, target_bones, source, source_bones, take, name, fps, root_
     info = {"name": name, "frames": steps + 1, "seconds": steps / fps, "mappedBones": len(roles)}
     if root_motion:
         info["travelMetres"] = travel.length * translation_scale
+    if path_driven:
+        info["sourceTravelMetres"] = [round(float(value * translation_scale), 4) for value in path_travel]
     if legs:
         info["footIkShortfallCm"] = round(ik_shortfall * 100, 2)
         info["travelDirection"] = travel.normalized() if travel.length > 1e-6 else None
@@ -1340,13 +1347,16 @@ def retarget(args):
         imported = load_objects((args.job.parent / clip["file"]).resolve())
         if clip.get("inPlace") and not clip.get("rootMotion"):
             raise ValueError(f"{clip['name']}: inPlace keeps the take's sway, so it needs rootMotion as well.")
+        if clip.get("pathDriven") and any(clip.get(flag) for flag in ("inPlace", "plantFeet", "rootMotion")):
+            raise ValueError(f"{clip['name']}: pathDriven expects the gameplay path to move the rig.")
         source = pick_rig(imported, clip.get("rig"))
         source_bones = bone_map(source, clip.get("bones", {}))
         imported_actions = set(bpy.data.actions) - before
         take = choose_take(source, imported_actions, clip.get("take"))
         baked, info = bake_clip(target, target_bones, source, source_bones, take, clip["name"],
                                 bake_fps, clip.get("rootMotion", False), oversample, clip.get("inPlace", False),
-                                clip.get("hipsScale", "torso"), clip.get("plantFeet", False))
+                                clip.get("hipsScale", "torso"), clip.get("plantFeet", False),
+                                path_driven=clip.get("pathDriven", False))
         contacts = info.pop("footContacts", None)
         if clip.get("plantFeet"):
             if contacts is None:

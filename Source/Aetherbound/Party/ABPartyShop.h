@@ -25,4 +25,11 @@ public:
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop")
     TArray<FName> StockIds;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop", meta = (ClampMin = "1", ClampMax = "8"))
+    int32 ImportedMinRank = 1;
+
+    /** Zero disables imported equipment stock. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop", meta = (ClampMin = "0", ClampMax = "8"))
+    int32 ImportedMaxRank = 0;
 };

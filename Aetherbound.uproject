@@ -8,8 +8,14 @@
     ],
     "Plugins": [
         { "Name": "EnhancedInput", "Enabled": true },
+        { "Name": "Niagara", "Enabled": true },
+        { "Name": "Synthesis", "Enabled": true },
         { "Name": "AetherboundWorldBuilder", "Enabled": true },
         { "Name": "SolidCompassSystem", "Enabled": true, "Optional": true },
+        { "Name": "MeleeTrace", "Enabled": true, "Optional": true },
+        { "Name": "AdvancedInventorySystem", "Enabled": true, "Optional": true },
+        { "Name": "AdvancedInteractionSystem", "Enabled": true },
+        { "Name": "CometforgeNPC", "Enabled": true },
         { "Name": "AndroidFileServer", "Enabled": false }
     ],
     "TargetPlatforms": ["Windows"]

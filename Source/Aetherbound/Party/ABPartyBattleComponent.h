@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ABPartyGear.h"
 #include "Components/ActorComponent.h"
 #include "ABPartyBattleComponent.generated.h"
 
@@ -33,7 +34,8 @@ enum class EABPartyBattleCommand : uint8
     Strike,
     Guard,
     Mend,
-    Technique
+    Technique,
+    Jump
 };
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FABPartyBattleFinished, EABPartyBattleOutcome, AABPartyBattleEncounter*);
@@ -91,6 +93,9 @@ public:
     bool HasTechniqueCharge(int32 Warrior) const;
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
+    bool IsMemberAirborne(int32 Index) const;
+
+    UFUNCTION(BlueprintPure, Category = "Party Battle")
     int32 GetSalves() const { return Salves; }
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
@@ -123,8 +128,12 @@ private:
         int32 Health = 1;
         int32 MaxHealth = 1;
         int32 Power = 1;
+        FABGearStats RangedGear;
         int32 Focus = INDEX_NONE;
         bool bStaggered = false;
+        bool bCanGuard = false;
+        bool bCanCast = false;
+        bool bGuarding = false;
     };
 
     bool Open(AABPartyBattleEncounter* Encounter);
@@ -133,27 +142,35 @@ private:
     void AdvanceMember();
     void ResolveEnemyTurn();
     void SelectOffensiveTarget();
-    void QueuePartyStrike(int32 Warrior, int32 Target, bool bTechnique);
-    void ApplyPartyStrike(int32 Warrior, int32 Target, bool bTechnique);
-    int32 DamageEnemy(int32 Target, int32 Power);
+    void CommitOffensiveTarget();
+    void LaunchJump(int32 Target);
+    void QueuePartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command);
+    void ApplyPartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command);
+    void ShowStrikeMiss(FText Attacker, FText Target);
+    int32 DamageEnemy(int32 Warrior, int32 Target, int32 Power);
     void UseSupportTechnique(int32 Warrior);
     void FinishPartyStrike();
     void ContinueEnemyStrikes();
-    void ApplyEnemyStrike(int32 Enemy, int32 Target);
+    void ApplyEnemyStrike(int32 Enemy, int32 Target, bool bSpell);
+    void ApplyEnemyCast(int32 Enemy);
     void FinishEnemyTurn();
     bool IsSurgeRound(int32 Enemy) const;
     bool IsRecoveryRound(int32 Enemy) const;
+    bool IsEnemyGuardRound(int32 Enemy) const;
+    bool IsEnemyCastRound(int32 Enemy) const;
     int32 GetStrikePower(int32 Warrior, int32 Enemy) const;
     void CloseResult();
     void RestoreView();
     int32 FindMendTarget() const;
-    int32 FindEnemyFocus() const;
+    int32 FindEnemyFocus(bool bIncludeAirborne = false) const;
+    bool CanEnemyTarget(int32 Warrior) const;
     int32 FindLivingEnemy(int32 From, int32 Direction) const;
     bool CanMend() const;
     bool CanUseTechnique(int32 Warrior) const;
     int32 GetCommandCount() const;
-    FText GetCommandLabel(int32 Index) const;
-    bool IsCommandAvailable(int32 Index) const;
+    EABPartyBattleCommand GetCommandAt(int32 Index) const;
+    FText GetCommandLabel(EABPartyBattleCommand Command) const;
+    bool IsCommandAvailable(EABPartyBattleCommand Command) const;
     FText DescribeIntent(int32 Enemy) const;
     FText DescribeCommand() const;
     void DrawStagedBattle(UCanvas& Canvas) const;
@@ -169,11 +186,12 @@ private:
     int32 MemberHealth[RosterSize] = {};
     int32 MemberMaxHealth[RosterSize] = {};
     int32 MemberPower[RosterSize] = {};
-    int32 MemberArmor[RosterSize] = {};
+    FABGearStats MemberGear[RosterSize] = {};
     bool Guarding[RosterSize] = {};
     bool TechniqueUsed[RosterSize] = {};
     int32 ActingMember = INDEX_NONE;
     int32 TargetEnemy = INDEX_NONE;
+    int32 JumpTarget = INDEX_NONE;
     int32 NextEnemy = 0;
     int32 NextEnemyTarget = 0;
     int32 Round = 0;

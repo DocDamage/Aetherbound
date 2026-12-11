@@ -1,11 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ABTraversalPose.h"
 #include "GameFramework/Character.h"
 #include "ABExplorer.generated.h"
 
 struct FInputActionValue;
 class AABTraversalLadder;
+class AABClimbableLedge;
 class UABFieldAppearance;
 class UEnhancedInputLocalPlayerSubsystem;
 class UInputAction;
@@ -25,6 +27,12 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Traversal")
     bool IsMantling() const { return bMantling; }
+
+    UFUNCTION(BlueprintPure, Category="Traversal")
+    bool IsOnLedge() const { return ActiveLedge.IsValid(); }
+
+    bool IsTraversing() const { return IsOnLadder() || IsOnLedge() || IsMantling(); }
+    FABTraversalPose GetTraversalPose() const;
 
     UFUNCTION(BlueprintPure, Category="Traversal")
     FText GetTraversalPrompt() const;
@@ -52,6 +60,18 @@ private:
     bool HasLanding(const FVector& Center) const;
     AABTraversalLadder* FindLadder(bool& bUpper) const;
     void Dismount(const AABTraversalLadder& Ladder, bool bUpper);
+    const AABClimbableLedge* FindLedge(double& Side, bool& bUpper) const;
+    FVector LedgeHangAt(const AABClimbableLedge& Ledge, double Side) const;
+    bool TryLedge();
+    bool FindMantleLanding(const AABClimbableLedge& Ledge, FVector& Corner, FVector& End) const;
+    void ClimbOverLedge();
+    void ReleaseLedge();
+    void TickLedge();
+    void TickTraversalStep(float DeltaSeconds);
+    void StartTraversalStep(EABTraversalTake Take, const FVector& End, double Seconds);
+    void StartTraversalStep(EABTraversalTake Take, const FVector& Corner, const FVector& End, double Seconds);
+    void TickLadder(float DeltaSeconds);
+    void PlayTraversalSound(bool bGrab) const;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> Mapping;
@@ -71,7 +91,23 @@ private:
     TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> AppliedSubsystem;
     TOptional<double> HeldMoveYaw;
     TWeakObjectPtr<AABTraversalLadder> ActiveLadder;
-    double ClimbInput = 0.0;
+    TWeakObjectPtr<const AABClimbableLedge> ActiveLedge;
+    FVector2D TraversalInput = FVector2D::ZeroVector;
+    double LedgeSide = 0.0;
+    double LedgeStepStart = 0.0;
+    double LastClimbDirection = 0.0;
+    double TraversalClock = 0.0;
+    double ReleasedTime = 0.0;
+    struct FTraversalStep
+    {
+        EABTraversalTake Take = EABTraversalTake::None;
+        FVector Start = FVector::ZeroVector;
+        FVector Corner = FVector::ZeroVector;
+        FVector End = FVector::ZeroVector;
+        double Junction = 0.0;
+        double Seconds = 1.0;
+        double Elapsed = 0.0;
+    } TraversalStep;
     FVector MantlePeak = FVector::ZeroVector;
     FVector MantleTarget = FVector::ZeroVector;
     bool bMantling = false;

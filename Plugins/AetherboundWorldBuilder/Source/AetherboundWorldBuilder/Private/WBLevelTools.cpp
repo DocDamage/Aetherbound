@@ -1,13 +1,20 @@
 #include "WBLevelTools.h"
 
+#include "ActiveSound.h"
 #include "Algo/AnyOf.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
+#include "Animation/AnimSequence.h"
 #include "ActorFactories/ActorFactory.h"
 #include "Builders/CubeBuilder.h"
 #include "Components/BrushComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Level.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputKeyEventArgs.h"
@@ -16,9 +23,85 @@
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "ScopedTransaction.h"
+#include "Sound/SoundCue.h"
 
 #define LOCTEXT_NAMESPACE "AetherboundWorldBuilderNavigation"
+
+bool UWBLevelTools::MeasureSkeletalPose(USkeletalMeshComponent* Mesh, UAnimSequence* Animation, float Seconds,
+    FVector& Minimum, FVector& Maximum)
+{
+    const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+    const FSkeletalMeshRenderData* Data = Asset ? Asset->GetResourceForRendering() : nullptr;
+    if (!Data || !Mesh->IsRegistered() || Data->LODRenderData.IsEmpty() ||
+        (Animation && Animation->GetSkeleton() != Asset->GetSkeleton()))
+    {
+        return false;
+    }
+    const FSkinWeightVertexBuffer* Skin = Mesh->GetSkinWeightBuffer(0);
+    const FSkeletalMeshLODRenderData& LOD = Data->LODRenderData[0];
+    if (!Skin || !LOD.GetNumVertices())
+    {
+        return false;
+    }
+    if (Animation)
+    {
+        Mesh->PlayAnimation(Animation, false);
+        Mesh->SetPosition(Seconds, false);
+        Mesh->TickAnimation(0.0f, false);
+        Mesh->RefreshBoneTransforms();
+    }
+    TArray<FMatrix44f> RefToLocal;
+    Mesh->CacheRefToLocalMatrices(RefToLocal);
+    if (RefToLocal.IsEmpty())
+    {
+        return false;
+    }
+    TArray<FVector3f> Points;
+    USkinnedMeshComponent::ComputeSkinnedPositions(Mesh, Points, RefToLocal, LOD, *Skin);
+    FBox Bounds(ForceInit);
+    const FTransform Transform = Mesh->GetComponentTransform();
+    for (const FVector3f Point : Points)
+    {
+        Bounds += Transform.TransformPosition(FVector(Point));
+    }
+    if (!Bounds.IsValid)
+    {
+        return false;
+    }
+    Minimum = Bounds.Min;
+    Maximum = Bounds.Max;
+    return true;
+}
+
+bool UWBLevelTools::LogActiveSoundCues(UWorld* World, const FString& PackagePrefix)
+{
+    if (!World || PackagePrefix.IsEmpty())
+    {
+        return false;
+    }
+    FAudioDeviceHandle Device = World->GetAudioDevice();
+    if (!Device.IsValid())
+    {
+        return false;
+    }
+    FAudioThread::RunCommandOnAudioThread([Device, PackagePrefix]()
+    {
+        for (const FActiveSound* Sound : Device->GetActiveSounds())
+        {
+            if (const USoundCue* Cue = Sound ? Cast<USoundCue>(Sound->GetSound()) : nullptr)
+            {
+                const FString Path = Cue->GetPathName();
+                if (Path.StartsWith(PackagePrefix))
+                {
+                    UE_LOG(LogTemp, Display, TEXT("AB_PIE_ACTIVE_SOUND %s"), *Path);
+                }
+            }
+        }
+    });
+    return true;
+}
 
 bool UWBLevelTools::ConfigureNavigationVolume(ANavMeshBoundsVolume* Volume, FVector Size)
 {

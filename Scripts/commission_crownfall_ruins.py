@@ -147,6 +147,7 @@ def glow(label, at, rgb, intensity, radius):
     light.set_editor_property("intensity", float(intensity))
     light.set_editor_property("attenuation_radius", float(radius))
     light.set_editor_property("cast_shadows", False)
+    return actor
 
 
 def frame(label, center, extent, yaw, *, distance=1040, pitch=-45, priority=10):
