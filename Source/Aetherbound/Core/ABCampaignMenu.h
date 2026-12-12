@@ -25,6 +25,7 @@ private:
     TArray<FName> JournalEntries;
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
+    FText SaveNotice;
     int32 FormationOrigin = INDEX_NONE;
     FText FormationNotice;
     bool bOffHand = false;
@@ -112,6 +113,24 @@ class UABAudioSettingsScreen : public UABCampaignMenu
 
 UCLASS()
 class UABFormationScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABSaveScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABOverwriteSaveScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABLoadSaveScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };

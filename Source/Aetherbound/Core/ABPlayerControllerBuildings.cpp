@@ -32,13 +32,17 @@ void AABPlayerController::BeginPlay()
         {
             BuildingSave = NewObject<UABBuildingSaveGame>(this);
         }
+        const bool bManualArrival = RestoreManualArrival();
         PartyInventory->RestoreFromSave(BuildingSave->OwnedGear);
         GetGameInstance()->GetSubsystem<UCometforgeSubsystem>()->RestoreMemorySnapshot(BuildingSave->ResidentMemory);
         if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
         {
             Audio->EnterRegion(*GetWorld(), HasDiscovered(TEXT("ashlands.calamity-resolved")));
         }
-        RestoreExplorationTimeAndCheckpoint();
+        if (!bManualArrival)
+        {
+            RestoreExplorationTimeAndCheckpoint();
+        }
         RestoreOpeningState();
     }
 }

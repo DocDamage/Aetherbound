@@ -1,3 +1,4 @@
+#include "GameFramework/GameModeBase.h"
 #include "ABChapterPlaytest.h"
 
 #if !UE_BUILD_SHIPPING
@@ -891,7 +892,83 @@ struct FQuestRun
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        const auto OpenSaveMenu = [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 9; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Cast<UABSaveScreen>(Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->GetTop()) != nullptr;
+        };
+        Expect(TEXT("Block manual saving in the hometown away from a save point"), [OpenSaveMenu](const FScene& Scene)
+        {
+            if (!OpenSaveMenu(Scene))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const bool bBlocked = !Scene.Player.CanWriteManualSave() && !Scene.Player.ManualSlotExists();
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return bBlocked;
+        });
         CheckOpenLedge();
+        Expect(TEXT("Enter Whisperwood to exercise unrestricted manual saving"), [](const FScene& Scene)
+        {
+            UGameplayStatics::OpenLevel(&Scene.Player, TEXT("/Game/Aetherbound/World/Eldervale/Whisperwood/L_Whisperwood"));
+            return true;
+        });
+        const auto SavedPosition = MakeShared<FVector>();
+        Add(TEXT("Write a manual save in Whisperwood with the controller"), [OpenSaveMenu, SavedPosition](const FScene& Scene)
+        {
+            if (UGameplayStatics::GetCurrentLevelName(&Scene.World) != TEXT("L_Whisperwood"))
+            {
+                return EStepResult::Waiting;
+            }
+            *SavedPosition = Scene.Pawn.GetActorLocation();
+            if (!OpenSaveMenu(Scene) || !Scene.Player.CanWriteManualSave())
+            {
+                return EStepResult::Failed;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Scene.Player.ManualSlotExists() ? EStepResult::Done : EStepResult::Failed;
+        });
+        Capture(TEXT("CampaignSaveLarge.png"));
+        Expect(TEXT("Default overwrite confirmation to Cancel and load the manual save"), [](const FScene& Scene)
+        {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABOverwriteSaveScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABSaveScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABLoadSaveScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return true;
+        });
+        Add(TEXT("Resume at the manual-save position"), [SavedPosition](const FScene& Scene)
+        {
+            const auto* GameMode = Scene.World.GetAuthGameMode<AGameModeBase>();
+            if (!GameMode || !UGameplayStatics::HasOption(GameMode->OptionsString, TEXT("ABManualArrival")))
+            {
+                return EStepResult::Waiting;
+            }
+            return FVector::Dist2D(Scene.Pawn.GetActorLocation(), *SavedPosition) < 100.f &&
+                !UGameplayStatics::IsGamePaused(&Scene.World) ? EStepResult::Done : EStepResult::Waiting;
+        });
+
     }
 
     void CheckOpenLedge()

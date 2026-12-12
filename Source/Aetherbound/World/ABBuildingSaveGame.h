@@ -34,6 +34,12 @@ public:
     FName CheckpointArrival;
 
     UPROPERTY(SaveGame)
+    FString ManualMap;
+
+    UPROPERTY(SaveGame)
+    FTransform ManualPosition;
+
+    UPROPERTY(SaveGame)
     EABCourierProgress CourierProgress = EABCourierProgress::Unstarted;
 
     UPROPERTY(SaveGame)

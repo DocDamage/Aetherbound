@@ -164,6 +164,12 @@ public:
 
     void Interact();
     void OpenCampaignMenu();
+    FText DescribeManualSaveAvailability() const;
+    FText DescribeManualSlot() const;
+    bool CanWriteManualSave() const;
+    bool ManualSlotExists() const;
+    FText WriteManualSave();
+    FText LoadManualSave();
     bool UsesLargeCampaignMenuText() const { return bLargeCampaignMenuText; }
     bool UsesHighContrastCampaignMenu() const { return bHighContrastCampaignMenu; }
     void SetCampaignAccessibility(bool bLargeText, bool bHighContrast);
@@ -248,6 +254,8 @@ private:
     void UseWaystation(const AABWaystation& Station, bool bRest);
     void RestAtWaystation();
     void RestoreExplorationTimeAndCheckpoint();
+    bool RestoreManualArrival();
+    mutable TOptional<FText> CachedManualSlotDescription;
     const FABDiscoveryEntry* GetCourierPage() const;
     const FABDiscoveryEntry* GetIronreachPage() const;
     const FABDiscoveryEntry* GetTidebreakPage() const;

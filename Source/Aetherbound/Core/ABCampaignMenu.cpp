@@ -87,7 +87,10 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bControls = IsA<UABControlsScreen>();
     const bool bAudio = IsA<UABAudioSettingsScreen>();
     const bool bFormation = IsA<UABFormationScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation;
+    const bool bSave = IsA<UABSaveScreen>();
+    const bool bOverwrite = IsA<UABOverwriteSaveScreen>();
+    const bool bLoadSave = IsA<UABLoadSaveScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -140,7 +143,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bFormation ? LOCTEXT("FormationTitle", "Formation") :
+    const FText Title = bSave ? LOCTEXT("SaveTitle", "Save and Load") :
+        bOverwrite ? LOCTEXT("OverwriteTitle", "Overwrite manual save?") :
+        bLoadSave ? LOCTEXT("LoadSaveTitle", "Load manual save?") : bFormation ? LOCTEXT("FormationTitle", "Formation") :
         bSettings ? LOCTEXT("SettingsTitle", "Settings") :
         bControls ? LOCTEXT("ControlsTitle", "Controls") :
         bAudio ? LOCTEXT("AudioTitle", "Audio") : bAccessibility ? LOCTEXT("AccessibilityTitle", "Accessibility") :
@@ -184,6 +189,51 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
         Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
         Submenu(LOCTEXT("FormationCommand", "Formation"), UABFormationScreen::StaticClass());
+        Submenu(LOCTEXT("SaveCommand", "Save and Load"), UABSaveScreen::StaticClass());
+    }
+
+    if (bSave)
+    {
+        Label(TAttribute<FText>::CreateLambda([Player] { return Player->DescribeManualSlot(); }));
+        Label(TAttribute<FText>::CreateLambda([Player] { return Player->DescribeManualSaveAvailability(); }));
+        Button(LOCTEXT("WriteManual", "Write manual save"), FOnClicked::CreateWeakLambda(this, [this, Player, Router]
+        {
+            if (!Player->CanWriteManualSave())
+            {
+                SaveNotice = Player->DescribeManualSaveAvailability();
+            }
+            else if (Player->ManualSlotExists())
+            {
+                Router->Push(UABOverwriteSaveScreen::StaticClass());
+            }
+            else
+            {
+                SaveNotice = Player->WriteManualSave();
+            }
+            return FReply::Handled();
+        }));
+        Submenu(LOCTEXT("LoadManual", "Load manual save"), UABLoadSaveScreen::StaticClass());
+    }
+    if (bOverwrite || bLoadSave)
+    {
+        Label(bOverwrite ? LOCTEXT("OverwritePrompt", "Replace the existing manual save with your current progress?")
+            : LOCTEXT("LoadSavePrompt", "Return to the location and progress in your manual save?"));
+        Label(Player->DescribeManualSlot());
+        Button(LOCTEXT("CancelSaveAction", "Cancel"), FOnClicked::CreateWeakLambda(this, [Router]
+        {
+            Router->Back();
+            return FReply::Handled();
+        }));
+        Button(bOverwrite ? LOCTEXT("Overwrite", "Overwrite") : LOCTEXT("Load", "Load"),
+            FOnClicked::CreateWeakLambda(this, [this, Player, bOverwrite]
+            {
+                SaveNotice = bOverwrite ? Player->WriteManualSave() : Player->LoadManualSave();
+                return FReply::Handled();
+            }));
+    }
+    if (bSave || bOverwrite || bLoadSave)
+    {
+        Label(TAttribute<FText>::CreateLambda([this] { return SaveNotice; }));
     }
 
     if (bFormation)
