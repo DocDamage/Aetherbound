@@ -1,6 +1,7 @@
 #include "ABPartyBattleComponent.h"
 
 #include "ABPartyBattleEffects.h"
+#include "ABBattleRewards.h"
 
 #include "ABPartyBattleEncounter.h"
 #include "ABGearAppearance.h"
@@ -1141,6 +1142,30 @@ FText UABPartyBattleComponent::DescribeCommand() const
     return FText::GetEmpty();
 }
 
+namespace
+{
+FText DescribeBattleRewards(const AABPlayerController* Player, const AABPartyBattleEncounter* Encounter)
+{
+    const FABBattleRewards Rewards = Player ? GetBattleRewards(*Player, Encounter) : FABBattleRewards{};
+    if (Rewards.bOpensWardStair)
+    {
+        return LOCTEXT("WardVictoryReward", "The Ward Stair will open.");
+    }
+    const FABGearItem* Item = ABPartyGear::Find(Rewards.Gear);
+    if (Item)
+    {
+        return FText::Format(LOCTEXT("BattleRewardsWithGear", "Rewards: {0} gold   |   {1} XP   |   {2}"),
+            Rewards.Gold, Rewards.Experience, Item->Name);
+    }
+    if (Rewards.Gold > 0 || Rewards.Experience > 0)
+    {
+        return FText::Format(LOCTEXT("BattleRewards", "Rewards: {0} gold   |   {1} XP"),
+            Rewards.Gold, Rewards.Experience);
+    }
+    return LOCTEXT("VictoryBody", "The path is clear.");
+}
+}
+
 void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
 {
     if (!IsBattleOpen() || !GEngine || Canvas.ClipX <= 0.0f || Canvas.ClipY <= 0.0f)
@@ -1291,7 +1316,7 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
     const bool bWon = LastOutcome == EABPartyBattleOutcome::Victory;
     Text(20.0f, 425.0f, bWon ? LOCTEXT("Victory", "Victory") : LOCTEXT("Defeat", "The party fell back"),
         Medium, bWon ? Tide : Brass, 1.35f);
-    Text(20.0f, 461.0f, bWon ? LOCTEXT("VictoryBody", "The path is clear.") :
+    Text(20.0f, 461.0f, bWon ? DescribeBattleRewards(Cast<AABPlayerController>(GetOwner()), ActiveEncounter.Get()) :
         LOCTEXT("DefeatBody", "Recover and try the encounter again whenever you're ready."), Medium, Ink);
     Text(20.0f, 507.0f, bWon ? LOCTEXT("VictoryContinue", "E / West    Continue") :
         FText::Format(LOCTEXT("DefeatExit", "E / West    {0}"), EncounterProfile().DefeatExitText),
@@ -1426,11 +1451,13 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
     else
     {
         const bool bWon = LastOutcome == EABPartyBattleOutcome::Victory;
-        const int32 Gold = EncounterProfile().GoldReward;
-        const FText Result = bWon ? FText::Format(LOCTEXT("StageVictory", "Victory   •   {0} gold"), Gold) :
-            LOCTEXT("StageDefeat", "The party fell back");
-        Label(16, Footer + 87, Result, bWon ? Accent : Brass, true);
-        Label(375, Footer + 90, bWon ? LOCTEXT("StageContinue", "E / West   Continue") :
+        const FText Result = bWon ? LOCTEXT("StageVictory", "Victory") : LOCTEXT("StageDefeat", "The party fell back");
+        Label(16, Footer + 84, Result, bWon ? Accent : Brass, true);
+        if (bWon)
+        {
+            Label(16, Footer + 107, DescribeBattleRewards(Cast<AABPlayerController>(GetOwner()), ActiveEncounter.Get()), Ink);
+        }
+        Label(bWon ? 880 : 375, Footer + 86, bWon ? LOCTEXT("StageContinue", "E / West   Continue") :
             FText::Format(LOCTEXT("StageExit", "E / West   {0}"), EncounterProfile().DefeatExitText), Muted);
     }
 }

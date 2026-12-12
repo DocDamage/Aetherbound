@@ -1,5 +1,6 @@
 #include "ABPlayerController.h"
 
+#include "../Party/ABBattleRewards.h"
 #include "../Party/ABPartyInventory.h"
 #include "../World/ABTownResident.h"
 
@@ -636,6 +637,37 @@ bool AABPlayerController::HandlePartyInteraction()
     return false;
 }
 
+FABBattleRewards GetBattleRewards(const AABPlayerController& Player, const AABPartyBattleEncounter* Encounter)
+{
+    FABBattleRewards Rewards;
+    if (!Encounter || Encounter->EncounterId.IsNone())
+    {
+        return Rewards;
+    }
+    if (Encounter->EncounterId == AABCatacombsWard::EncounterId)
+    {
+        Rewards.bOpensWardStair = Player.GetCatacombsProgress() == EABCatacombsProgress::Investigating;
+        return Rewards;
+    }
+    if (!Encounter->bRandomEncounter && Player.HasClearedPartyEncounter(Encounter->EncounterId))
+    {
+        return Rewards;
+    }
+    const int32 Award = FMath::Clamp(Encounter->GoldReward, 0, 9999);
+    const int32 DefaultExperience = Encounter->bRandomEncounter ? 12 + Award / 2 : 30 + Award / 2;
+    const int32 Experience = Encounter->ExperienceReward > 0
+        ? FMath::Min(9999, Encounter->ExperienceReward)
+        : DefaultExperience + (Encounter->GetEnemyCount() - 1) * 12;
+    Rewards.Gold = FMath::Clamp(999999 - Player.GetPartyGold(), 0, Award);
+    Rewards.Experience = FMath::Clamp(999999 - Player.GetPartyExperience(), 0, Experience);
+    const FABGearItem* Gear = ABPartyGear::Find(Encounter->GearReward);
+    if (Gear && !Player.OwnsGear(Gear->Id))
+    {
+        Rewards.Gear = Gear->Id;
+    }
+    return Rewards;
+}
+
 void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter* Encounter)
 {
     SetPartyMenuMovementLock(false);
@@ -651,13 +683,9 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
         {
             return;
         }
-        const int32 Award = FMath::Clamp(Encounter->GoldReward, 0, 9999);
-        const int32 DefaultExperience = bOneTime ? 30 + Award / 2 : 12 + Award / 2;
-        const int32 ExperienceAward = Encounter->ExperienceReward > 0
-            ? FMath::Min(9999, Encounter->ExperienceReward)
-            : DefaultExperience + (Encounter->GetEnemyCount() - 1) * 12;
-        const FABGearItem* Reward = ABPartyGear::Find(Encounter->GearReward);
-        const bool bGrantGear = Reward && !OwnsGear(Reward->Id);
+        const FABBattleRewards Rewards = GetBattleRewards(*this, Encounter);
+        const FABGearItem* Reward = ABPartyGear::Find(Rewards.Gear);
+        const bool bGrantGear = Reward != nullptr;
         if (bGrantGear && !PartyInventory->Add(Reward->Id))
         {
             SetWaystationNotice(LOCTEXT("BattleInventoryFailed", "The reward could not be stored. The encounter is available to retry."));
@@ -672,8 +700,8 @@ void AABPlayerController::FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPa
         {
             BuildingSave->ClearedPartyEncounters.Add(Encounter->EncounterId);
         }
-        BuildingSave->PartyGold = FMath::Min(999999, PreviousGold + Award);
-        BuildingSave->PartyExperience = FMath::Min(999999, PreviousExperience + ExperienceAward);
+        BuildingSave->PartyGold = FMath::Min(999999, PreviousGold + Rewards.Gold);
+        BuildingSave->PartyExperience = FMath::Min(999999, PreviousExperience + Rewards.Experience);
         bExplorationSaveDirty = true;
         FlushExplorationSave();
         if (bExplorationSaveDirty)

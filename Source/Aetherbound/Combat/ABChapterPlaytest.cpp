@@ -14,6 +14,7 @@
 #include "../Party/ABPartyBattleComponent.h"
 #include "../Party/ABPartyBattleEncounter.h"
 #include "../Party/ABPartyGear.h"
+#include "../Party/ABBattleRewards.h"
 #include "../Party/ABPartyShop.h"
 #include "../World/ABDiscoveryMarker.h"
 #include "../World/ABDiscoveryPresentation.h"
@@ -1164,6 +1165,49 @@ struct FQuestRun
             const bool bReturned = Router->GetDepth() == 1;
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        const FName RewardId(TEXT("playtest.battle-rewards"));
+        Expect(TEXT("Start a short encounter and compute its reward preview"), [RewardId](const FScene& Scene)
+        {
+            auto* Encounter = Scene.World.SpawnActor<AABPartyBattleEncounter>();
+            if (!Encounter)
+            {
+                return false;
+            }
+            Encounter->EncounterId = RewardId;
+            Encounter->EnemyHealth = 1;
+            Encounter->GoldReward = 24;
+            Encounter->GearReward = TEXT("frostheim.oathguard");
+            const FABBattleRewards Rewards = GetBattleRewards(Scene.Player, Encounter);
+            return Rewards.Gold == 24 && Rewards.Experience == 42 && Rewards.Gear == Encounter->GearReward
+                && Scene.Player.GetPartyBattle()->StartEncounter(Encounter);
+        });
+        Key(TEXT("Use a strike to reach Victory"), EKeys::Enter);
+        Add(TEXT("Show the victory result before paying rewards"), [RewardId](const FScene& Scene)
+        {
+            const auto* Battle = Scene.Player.GetPartyBattle();
+            if (Battle->GetPhase() != EABPartyBattlePhase::Result)
+            {
+                return EStepResult::Waiting;
+            }
+            return Battle->GetLastOutcome() == EABPartyBattleOutcome::Victory && !Scene.Player.HasClearedPartyEncounter(RewardId)
+                ? EStepResult::Done : EStepResult::Failed;
+        });
+        Capture(TEXT("BattleVictoryRewards.png"));
+        const TSharedRef<int32> GoldBefore = MakeShared<int32>(0);
+        const TSharedRef<int32> ExperienceBefore = MakeShared<int32>(0);
+        Expect(TEXT("Record progression before confirming the battle result"), [GoldBefore, ExperienceBefore](const FScene& Scene)
+        {
+            *GoldBefore = Scene.Player.GetPartyGold();
+            *ExperienceBefore = Scene.Player.GetPartyExperience();
+            return true;
+        });
+        Key(TEXT("Confirm battle rewards with the controller"), EKeys::Gamepad_FaceButton_Left);
+        Expect(TEXT("Grant the exact gold, XP, and item shown in the victory preview"),
+            [RewardId, GoldBefore, ExperienceBefore](const FScene& Scene)
+        {
+            return Scene.Player.HasClearedPartyEncounter(RewardId) && Scene.Player.GetPartyGold() == *GoldBefore + 24
+                && Scene.Player.GetPartyExperience() == *ExperienceBefore + 42 && Scene.Player.OwnsGear(TEXT("frostheim.oathguard"));
         });
     }
 
