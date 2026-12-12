@@ -504,7 +504,7 @@ void UABPartyBattleComponent::LaunchJump(int32 Target)
 {
     JumpTarget = Target;
     TargetEnemy = INDEX_NONE;
-    BattleMessage = LOCTEXT("JumpLaunch", "DragonMaster leaps out of reach.");
+    BattleMessage = FText::Format(LOCTEXT("JumpLaunch", "{0} leaps out of reach."), ABPartyBattle::Warriors()[ActingMember].Name);
     if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get(); Encounter &&
         Encounter->BeginJump(ActingMember, FSimpleDelegate::CreateUObject(this, &UABPartyBattleComponent::FinishPartyStrike)))
     {
@@ -524,7 +524,7 @@ void UABPartyBattleComponent::QueuePartyStrike(int32 Warrior, int32 Target, EABP
         TechniqueUsed[Warrior] = true;
     }
     BattleMessage = bLanding ?
-        FText::Format(LOCTEXT("JumpDescent", "DragonMaster descends toward {0}."), Enemies[Target].Name) :
+        FText::Format(LOCTEXT("JumpDescent", "{0} descends toward {1}."), Member.Name, Enemies[Target].Name) :
         FText::Format(LOCTEXT("ApproachEnemy", "{0} rushes toward {1}."), Member.Name, Enemies[Target].Name);
     if (AABPartyBattleEncounter* Encounter = ActiveEncounter.Get(); Encounter && Encounter->HasPartyStage())
     {
@@ -1144,6 +1144,17 @@ FText UABPartyBattleComponent::DescribeCommand() const
 
 namespace
 {
+bool UsesBattleHighContrast(const UActorComponent& Battle)
+{
+    const auto* Player = Cast<AABPlayerController>(Battle.GetOwner());
+    return Player && Player->UsesHighContrastCampaignMenu();
+}
+
+FText SelectedBattleLabel(FText Label, bool bSelected)
+{
+    return bSelected ? FText::Format(LOCTEXT("SelectedBattleLabel", "> {0}"), Label) : Label;
+}
+
 FText DescribeBattleRewards(const AABPlayerController* Player, const AABPartyBattleEncounter* Encounter)
 {
     const FABBattleRewards Rewards = Player ? GetBattleRewards(*Player, Encounter) : FABBattleRewards{};
@@ -1178,12 +1189,14 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         return;
     }
 
-    const FLinearColor Ink(FColor::FromHex(TEXT("E9DFCA")));
-    const FLinearColor Quiet(FColor::FromHex(TEXT("C7BDAA")));
-    const FLinearColor Tide(FColor::FromHex(TEXT("6AC291")));
-    const FLinearColor Brass(FColor::FromHex(TEXT("F4CD85")));
-    const FLinearColor Panel(FColor::FromHex(TEXT("242323F5")));
-    const FLinearColor Track(FColor::FromHex(TEXT("382A23")));
+    const bool bHighContrast = UsesBattleHighContrast(*this);
+    const FLinearColor Ink = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("E9DFCA")));
+    const FLinearColor Quiet = bHighContrast ? FLinearColor(0.74f, 0.74f, 0.74f) : FLinearColor(FColor::FromHex(TEXT("C7BDAA")));
+    const FLinearColor Tide = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("6AC291")));
+    const FLinearColor Brass = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("F4CD85")));
+    const FLinearColor Panel = bHighContrast ? FLinearColor::Black : FLinearColor(FColor::FromHex(TEXT("242323F5")));
+    const FLinearColor Track = bHighContrast ? FLinearColor(0.20f, 0.20f, 0.20f) : FLinearColor(FColor::FromHex(TEXT("382A23")));
+    const FLinearColor Selected = bHighContrast ? FLinearColor(0.10f, 0.10f, 0.10f) : FLinearColor(0.12f, 0.29f, 0.27f, 0.96f);
     UFont* Medium = GEngine->GetMediumFont();
     UFont* Small = GEngine->GetSmallFont();
 
@@ -1228,10 +1241,10 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         const bool bDown = MemberHealth[Index] == 0;
         if (bActive)
         {
-            Rect(10.0f, Row - 4.0f, 274.0f, 50.0f, FLinearColor(0.10f, 0.24f, 0.23f, 0.94f));
+            Rect(10.0f, Row - 4.0f, 274.0f, 50.0f, Selected);
             Rect(10.0f, Row - 4.0f, 3.0f, 50.0f, Tide);
         }
-        Text(21.0f, Row, Party[Index].Name, Medium, bDown ? Quiet : Ink);
+        Text(21.0f, Row, SelectedBattleLabel(Party[Index].Name, bActive), Medium, bDown ? Quiet : Ink);
         Text(21.0f, Row + 19.0f, FText::Format(LOCTEXT("HealthCount", "{0} / {1} HP"), MemberHealth[Index], MemberMaxHealth[Index]),
             Small, Quiet);
         if (IsMemberAirborne(Index))
@@ -1255,10 +1268,10 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         const float Row = 29.0f + 64.0f * Index;
         if (TargetEnemy == Index)
         {
-            Rect(618.0f, Row - 1.0f, 364.0f, 59.0f, FLinearColor(0.12f, 0.29f, 0.27f, 0.96f));
+            Rect(618.0f, Row - 1.0f, 364.0f, 59.0f, Selected);
             Rect(618.0f, Row - 1.0f, 3.0f, 59.0f, Tide);
         }
-        Text(629.0f, Row + 3.0f, Enemy.Name, Medium, Enemy.Health > 0 ? Ink : Quiet);
+        Text(629.0f, Row + 3.0f, SelectedBattleLabel(Enemy.Name, TargetEnemy == Index), Medium, Enemy.Health > 0 ? Ink : Quiet);
         if (CanSeeEnemyHealth(Index))
         {
             Text(889.0f, Row + 5.0f, FText::Format(LOCTEXT("EnemyHealth", "{0} / {1} HP"), Enemy.Health, Enemy.MaxHealth), Small, Quiet);
@@ -1271,7 +1284,11 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         Text(629.0f, Row + 34.0f, DescribeIntent(Index), Small, Quiet);
     }
 
-    Text(307.0f, 12.0f, DescribeUpcomingTurns(), Small, Brass);
+    if (const FText Forecast = DescribeUpcomingTurns(); !Forecast.IsEmpty())
+    {
+        Rect(302.0f, 0.0f, 300.0f, 34.0f, Panel);
+        Text(311.0f, 12.0f, Forecast, Small, Brass);
+    }
     Rect(0.0f, 366.0f, Width, 184.0f, Panel);
     Text(20.0f, 380.0f, BattleMessage, Medium, Ink, 1.05f);
     Rect(20.0f, 411.0f, Width - 40.0f, 1.0f, Track);
@@ -1288,10 +1305,11 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
             const bool bSelected = Command == SelectedCommand;
             if (bSelected)
             {
-                Rect(20.0f, Y, 168.0f, 24.0f, FLinearColor(0.12f, 0.29f, 0.27f, 0.96f));
+                Rect(20.0f, Y, 168.0f, 24.0f, Selected);
                 Rect(20.0f, Y, 3.0f, 24.0f, Tide);
             }
-            Text(32.0f, Y + 4.0f, GetCommandLabel(Command), Medium, IsCommandAvailable(Command) ? Ink : Quiet);
+            Text(32.0f, Y + 4.0f, SelectedBattleLabel(GetCommandLabel(Command), bSelected),
+                Medium, IsCommandAvailable(Command) ? Ink : Quiet);
         }
         Text(216.0f, 430.0f, DescribeCommand(), Medium, Ink);
         Text(216.0f, 454.0f, FText::Format(LOCTEXT("Salves", "Salves left  {0}"), Salves), Small, Quiet);
@@ -1329,12 +1347,13 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
     const float Scale = FMath::Min(1.4f, FMath::Min(Canvas.ClipX / (Width + 40.0f), Canvas.ClipY / 650.0f));
     const FVector2D Origin((Canvas.ClipX - Width * Scale) / 2.0f, 0);
     const float Footer = Canvas.ClipY / Scale - 151.0f;
-    const FLinearColor Panel(FColor::FromHex(TEXT("242323F5")));
-    const FLinearColor Selected(FColor::FromHex(TEXT("614332FA")));
-    const FLinearColor Accent(FColor::FromHex(TEXT("6AC291")));
-    const FLinearColor Ink(FColor::FromHex(TEXT("E9DFCA")));
-    const FLinearColor Muted(FColor::FromHex(TEXT("C7BDAA")));
-    const FLinearColor Brass(FColor::FromHex(TEXT("F4CD85")));
+    const bool bHighContrast = UsesBattleHighContrast(*this);
+    const FLinearColor Panel = bHighContrast ? FLinearColor::Black : FLinearColor(FColor::FromHex(TEXT("242323F5")));
+    const FLinearColor Selected = bHighContrast ? FLinearColor(0.10f, 0.10f, 0.10f) : FLinearColor(FColor::FromHex(TEXT("614332FA")));
+    const FLinearColor Accent = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("6AC291")));
+    const FLinearColor Ink = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("E9DFCA")));
+    const FLinearColor Muted = bHighContrast ? FLinearColor(0.74f, 0.74f, 0.74f) : FLinearColor(FColor::FromHex(TEXT("C7BDAA")));
+    const FLinearColor Brass = bHighContrast ? FLinearColor::White : FLinearColor(FColor::FromHex(TEXT("F4CD85")));
     const auto Box = [&Canvas, Origin, Scale](float X, float Y, float W, float H, FLinearColor Color)
     {
         FCanvasTileItem Item(Origin + FVector2D(X, Y) * Scale, FVector2D(W, H) * Scale, Color);
@@ -1363,7 +1382,7 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
             Box(EnemyLeft + 6, Row, EnemyWidth - 12, 58, Selected);
             Box(EnemyLeft + 6, Row, 3, 58, Accent);
         }
-        Label(EnemyLeft + 16, Row + 4, Enemy.Name, Enemy.Health > 0 ? Ink : Muted, true);
+        Label(EnemyLeft + 16, Row + 4, SelectedBattleLabel(Enemy.Name, TargetEnemy == Index), Enemy.Health > 0 ? Ink : Muted, true);
         if (CanSeeEnemyHealth(Index))
         {
             Label(EnemyLeft + 314, Row + 7,
@@ -1401,7 +1420,8 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
             Box(4, Row, Card - 8, 45, Selected);
             Box(4, Row, 3, 45, Brass);
         }
-        Label(15, Row + 3, Party[Index].Name, MemberHealth[Index] > 0 ? Ink : Muted);
+        Label(15, Row + 3, SelectedBattleLabel(Party[Index].Name, ActingMember == Index),
+            MemberHealth[Index] > 0 ? Ink : Muted);
         Label(15, Row + 18, FText::Format(LOCTEXT("StagePartyHealth", "{0} / {1} HP"),
             MemberHealth[Index], MemberMaxHealth[Index]), Muted);
         Box(15, Row + 35, Card - 30, 3, Selected);
@@ -1410,9 +1430,10 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
         {
             Label(157, Row + 18, LOCTEXT("StageAirborne", "Airborne"), Brass);
         }
-        else if (Guarding[Index])
+        else if (MemberHealth[Index] == 0 || Guarding[Index])
         {
-            Label(157, Row + 18, LOCTEXT("StageGuard", "Guard"), Brass);
+            Label(157, Row + 18, MemberHealth[Index] == 0 ? LOCTEXT("StageDown", "Down")
+                : LOCTEXT("StageGuard", "Guard"), Brass);
         }
     }
     Label(17, Footer + 56, BattleMessage, Ink);
@@ -1431,7 +1452,8 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
             {
                 Box(Left, Footer + 83, CommandWidth - 7.0f, 30, Selected);
             }
-            Label(Left + 8, Footer + 90, GetCommandLabel(Command), IsCommandAvailable(Command) ? Ink : Muted, true);
+            Label(Left + 8, Footer + 90, SelectedBattleLabel(GetCommandLabel(Command), Command == SelectedCommand),
+                IsCommandAvailable(Command) ? Ink : Muted, true);
         }
         Label(484, Footer + 86, DescribeCommand(), Ink);
         Label(484, Footer + 105, LOCTEXT("StageControls", "Up / Down or D-pad   Choose     E / West   Confirm     F / North   Analyze"), Muted);

@@ -1182,6 +1182,7 @@ struct FQuestRun
             return Rewards.Gold == 24 && Rewards.Experience == 42 && Rewards.Gear == Encounter->GearReward
                 && Scene.Player.GetPartyBattle()->StartEncounter(Encounter);
         });
+        Capture(TEXT("BattleCommandContrast.png"));
         Key(TEXT("Use a strike to reach Victory"), EKeys::Enter);
         Add(TEXT("Show the victory result before paying rewards"), [RewardId](const FScene& Scene)
         {
