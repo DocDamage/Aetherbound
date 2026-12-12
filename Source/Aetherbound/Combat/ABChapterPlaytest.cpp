@@ -57,7 +57,7 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall, Title, Equipment };
+enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall, Title, Equipment, Dialogue };
 
 struct FChapterSpec
 {
@@ -71,6 +71,8 @@ struct FChapterSpec
 };
 
 const FChapterSpec Chapters[] = {
+    {EChapter::Dialogue, TEXT("ABDialogueTest="), TEXT("ABDialogueCapture"), TEXT("AB_DIALOGUE"),
+        TEXT("DialogueTests"), TEXT("L_CoastalHometown"), TEXT("L_CoastalHometown")},
     {EChapter::Equipment, TEXT("ABEquipmentTest="), TEXT("ABEquipmentCapture"), TEXT("AB_EQUIPMENT"),
         TEXT("EquipmentTests"), TEXT("L_Whisperwood"), TEXT("L_Whisperwood")},
     {EChapter::Title, TEXT("ABTitleTest="), TEXT("ABTitleCapture"), TEXT("AB_TITLE"),
@@ -665,6 +667,49 @@ struct FQuestRun
             }
             return !Scene.Player.IsAtTitleScreen() && !UGameplayStatics::IsGamePaused(&Scene.World)
                 ? EStepResult::Done : EStepResult::Waiting;
+        });
+    }
+
+    void BuildDialogueHistorySteps()
+    {
+        Expect(TEXT("Start on the field-leader selector"), [](const FScene& Scene)
+        {
+            return Scene.Player.IsFieldSelectionOpen();
+        });
+        Key(TEXT("Choose the field leader"), EKeys::Enter);
+        Use(TEXT("Start the opening conversation"), EInteraction::Dialogue, NAME_None, EKeys::E);
+        Expect(TEXT("Record just the first displayed line"), [](const FScene& Scene)
+        {
+            const auto* Gathering = Scene.Player.GetActiveOpeningGathering();
+            const auto& History = Scene.Player.GetDialogueHistory();
+            return Gathering && History.Num() == 1 && History[0].Value.EqualTo(Gathering->GetLine());
+        });
+        Key(TEXT("Advance the conversation"), EKeys::Enter);
+        Expect(TEXT("Record the second line and keep the first"), [](const FScene& Scene)
+        {
+            const auto* Gathering = Scene.Player.GetActiveOpeningGathering();
+            const auto& History = Scene.Player.GetDialogueHistory();
+            return Gathering && History.Num() == 2 && History[1].Value.EqualTo(Gathering->GetLine());
+        });
+        Key(TEXT("Open dialogue history using View"), EKeys::Gamepad_Special_Left);
+        Expect(TEXT("Pause the scene and browse earlier dialogue"), [](const FScene& Scene)
+        {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABDialogueHistoryScreen>(Router->GetTop()) || !UGameplayStatics::IsGamePaused(&Scene.World))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Scene.Player.GetDialogueHistory().Num() == 2;
+        });
+        Capture(TEXT("CampaignDialogueHistory.png"));
+        Expect(TEXT("Close history without advancing the scene or unlocking movement"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            const auto* Gathering = Scene.Player.GetActiveOpeningGathering();
+            const auto& History = Scene.Player.GetDialogueHistory();
+            return Gathering && History.Num() == 2 && History[1].Value.EqualTo(Gathering->GetLine()) &&
+                !UGameplayStatics::IsGamePaused(&Scene.World) && Scene.Player.IsMoveInputIgnored();
         });
     }
 
@@ -2398,6 +2443,7 @@ void ABChapterPlaytest::Start(UWorld& World)
         case EChapter::Fall: Test->BuildFallSteps(); break;
         case EChapter::Title: Test->BuildTitleSteps(); break;
         case EChapter::Equipment: Test->BuildEquipmentComparisonSteps(); break;
+        case EChapter::Dialogue: Test->BuildDialogueHistorySteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));

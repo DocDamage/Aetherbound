@@ -27,6 +27,7 @@ private:
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
     int32 HelpTopicIndex = 0;
+    int32 DialogueHistoryIndex = 0;
     FName SelectedShopSale;
     FText TitleNotice;
     FText SaveNotice;
@@ -182,6 +183,12 @@ class UABShopSellScreen : public UABCampaignMenu
 
 UCLASS()
 class UABShopBuybackScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABDialogueHistoryScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };

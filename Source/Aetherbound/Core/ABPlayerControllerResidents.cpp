@@ -52,6 +52,20 @@ bool EnsureLocalModel(UCometforgeSubsystem& Brain)
 }
 }
 
+void AABPlayerController::RecordDialogueLine(const FText& Speaker, const FText& Line)
+{
+    if (Line.IsEmpty())
+    {
+        return;
+    }
+    constexpr int32 MaxLines = 80;
+    if (DialogueHistory.Num() == MaxLines)
+    {
+        DialogueHistory.RemoveAt(0);
+    }
+    DialogueHistory.Emplace(Speaker, Line);
+}
+
 bool AABPlayerController::CanTalkToResident(const AABTownResident& Resident) const
 {
     const AABExplorer* Explorer = Cast<AABExplorer>(GetPawn());
@@ -125,6 +139,7 @@ void AABPlayerController::OpenResidentConversation(AABTownResident& Resident)
     ActiveResident = &Resident;
     ResidentTopic = 0;
     ResidentReply = FText::FromString(Brain->OpenConversation(Id));
+    RecordDialogueLine(Resident.ResidentName, ResidentReply);
     SetPartyMenuMovementLock(true);
     SaveResidentMemory();
 }
@@ -144,6 +159,7 @@ void AABPlayerController::SelectResidentTopic()
     {
         Audio->PlayEffect(TEXT("UI"), TEXT("basic_confirm"), {}, 0.32f);
     }
+    RecordDialogueLine(LOCTEXT("DialogueTraveler", "Traveler"), Topic.Question);
     const FString Question = Topic.Question.ToString();
     const bool bUsesLocalModel = Topic.bUsesLocalModel;
     const auto Dispatch = [this, Question, bUsesLocalModel]()
@@ -188,6 +204,7 @@ void AABPlayerController::ReceiveResidentReply(const FString& Reply)
     {
         ResidentReply = Reply.IsEmpty() || Reply.StartsWith(TEXT("[Cometforge]"))
             ? Resident->SmallTalkFallback : FText::FromString(Reply);
+        RecordDialogueLine(Resident->ResidentName, ResidentReply);
     }
     SaveResidentMemory();
 }

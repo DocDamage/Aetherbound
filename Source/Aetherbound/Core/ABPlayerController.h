@@ -172,6 +172,9 @@ public:
 
     void Interact();
     void OpenCampaignMenu();
+    void OpenDialogueHistory();
+    void RecordDialogueLine(const FText& Speaker, const FText& Line);
+    const TArray<TPair<FText, FText>>& GetDialogueHistory() const { return DialogueHistory; }
     bool IsAtTitleScreen() const { return bAtTitleScreen; }
     bool CanContinueCampaign() const;
     bool HasCampaignSaveFile() const;
@@ -358,6 +361,7 @@ private:
     bool bGearOffHand = false;
     bool QueueBootTitleScreen();
     bool bAtTitleScreen = false;
+    TArray<TPair<FText, FText>> DialogueHistory;
     void LoadCampaignAccessibility();
     bool bLargeCampaignMenuText = false;
     bool bHighContrastCampaignMenu = false;

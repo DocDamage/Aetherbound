@@ -1,5 +1,7 @@
 #include "ABOpeningGathering.h"
 
+#include "../Core/ABPlayerController.h"
+
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../FuriousFive/ABFuriousSoleData.h"
 #include "../Movement/ABExplorer.h"
@@ -315,6 +317,10 @@ bool AABOpeningGathering::TryBegin(APlayerController& Controller)
         ABPartyStage::PlaceWarrior(*CastMeshes[Index], *Stances[Index], Mark);
     }
     Page = 0;
+    if (auto* Player = Cast<AABPlayerController>(&Controller))
+    {
+        Player->RecordDialogueLine(GetSpeaker(), GetLine());
+    }
     SceneCamera->SetRelativeRotation((CameraAim - SceneCamera->GetRelativeLocation()).Rotation());
     Controller.SetViewTarget(this);
     SetActorTickEnabled(true);
@@ -332,6 +338,10 @@ bool AABOpeningGathering::Advance(APlayerController& Controller)
         return true;
     }
     ++Page;
+    if (auto* Player = Cast<AABPlayerController>(&Controller))
+    {
+        Player->RecordDialogueLine(GetSpeaker(), GetLine());
+    }
     return false;
 }
 

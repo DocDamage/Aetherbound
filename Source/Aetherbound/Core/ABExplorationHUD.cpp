@@ -261,7 +261,7 @@ void AABExplorationHUD::DrawOpeningGathering(const AABOpeningGathering& Gatherin
         DrawText(Line.Value, FLinearColor(0.97f, 0.93f, 0.84f), Left + Pad, Y, BodyFont, Scale);
         Y += 22.0f * Scale;
     }
-    const FText Footer = Notice.IsEmpty() ? LOCTEXT("ContinueOpening", "E / West   Continue") : Notice;
+    const FText Footer = Notice.IsEmpty() ? LOCTEXT("ContinueOpening", "E / West   Continue    J / View   History") : Notice;
     DrawText(Footer.ToString(), FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad,
         Top + Height - 29.0f * Scale, SmallFont, Scale);
 }
@@ -316,7 +316,7 @@ void AABExplorationHUD::DrawResidentConversation(const AABPlayerController& Play
         DrawText(Resident.Topics[Index].Question.ToString(), bSelected ? Accent : Ink, Left + Pad, Y, Body, Scale);
         Y += 24.0f * Scale;
     }
-    DrawText(LOCTEXT("ResidentControls", "↑ ↓ / D-pad   Topics    Enter / West   Ask    Esc / East   Leave").ToString(),
+    DrawText(LOCTEXT("ResidentControls", "↑ ↓ / D-pad   Topics    Enter / West   Ask    Esc / East   Leave    J / View   History").ToString(),
         FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad, Top + Height - 21.0f * Scale, GEngine->GetSmallFont(), Scale);
 }
 

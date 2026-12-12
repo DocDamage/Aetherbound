@@ -119,6 +119,15 @@ bool AABPlayerController::StartCampaignFromTitle(bool bNewCampaign)
     return true;
 }
 
+void AABPlayerController::OpenDialogueHistory()
+{
+    if ((GetActiveOpeningGathering() || GetActiveResident()) && GetLocalPlayer())
+    {
+        GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->OpenRoot(
+            UABDialogueHistoryScreen::StaticClass(), true, true);
+    }
+}
+
 void AABPlayerController::OpenCampaignMenu()
 {
     if (IsJournalAvailable() && !IsJournalOpen() && !IsPartyInputModal() && !GetActiveResident() && GetLocalPlayer())
@@ -175,7 +184,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bFieldGuide = IsA<UABFieldGuideScreen>();
     const bool bShopSell = IsA<UABShopSellScreen>();
     const bool bShopBuyback = IsA<UABShopBuybackScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign && !bFieldGuide && !bShopSell && !bShopBuyback;
+    const bool bDialogueHistory = IsA<UABDialogueHistoryScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign && !bFieldGuide && !bShopSell && !bShopBuyback && !bDialogueHistory;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -228,7 +238,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bShopSell ? LOCTEXT("SellTitle", "Sell") :
+    const FText Title = bDialogueHistory ? LOCTEXT("HistoryTitle", "Dialogue History") :
+        bShopSell ? LOCTEXT("SellTitle", "Sell") :
         bShopBuyback ? LOCTEXT("BuybackTitle", "Buyback") : bShop ? (ActiveShop && !ActiveShop->ShopName.IsEmpty()
         ? ActiveShop->ShopName : LOCTEXT("ShopTitle", "Shop")) : bFieldGuide ? LOCTEXT("FieldGuideTitle", "Field Guide") :
         bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
@@ -343,6 +354,41 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("SaveCommand", "Save and Load"), UABSaveScreen::StaticClass());
         Submenu(LOCTEXT("WorldMapCommand", "World Map"), UABWorldMapScreen::StaticClass());
         Submenu(LOCTEXT("FieldGuideCommand", "Field Guide"), UABFieldGuideScreen::StaticClass());
+        Submenu(LOCTEXT("DialogueHistoryCommand", "Dialogue History"), UABDialogueHistoryScreen::StaticClass());
+    }
+
+    if (bDialogueHistory)
+    {
+        const TArray<TPair<FText, FText>>& Lines = Player->GetDialogueHistory();
+        if (Lines.IsEmpty())
+        {
+            Label(LOCTEXT("NoDialogueHistory", "No dialogue has been recorded in this area."));
+        }
+        else
+        {
+            DialogueHistoryIndex = Lines.Num() - 1;
+            Button(LOCTEXT("EarlierDialogue", "Earlier line"), FOnClicked::CreateWeakLambda(this, [this]
+            {
+                DialogueHistoryIndex = FMath::Max(0, DialogueHistoryIndex - 1);
+                return FReply::Handled();
+            }));
+            Button(LOCTEXT("LaterDialogue", "Later line"), FOnClicked::CreateWeakLambda(this, [this, Player]
+            {
+                DialogueHistoryIndex = FMath::Min(DialogueHistoryIndex + 1, Player->GetDialogueHistory().Num() - 1);
+                return FReply::Handled();
+            }));
+            Label(TAttribute<FText>::CreateLambda([this, Player]
+            {
+                const auto& Entries = Player->GetDialogueHistory();
+                if (!Entries.IsValidIndex(DialogueHistoryIndex))
+                {
+                    return FText::GetEmpty();
+                }
+                const auto& Line = Entries[DialogueHistoryIndex];
+                return FText::Format(LOCTEXT("DialogueHistoryLine", "Line {0} of {1}\n\n{2}\n{3}"),
+                    DialogueHistoryIndex + 1, Entries.Num(), Line.Key, Line.Value);
+            }));
+        }
     }
 
     if (bFieldGuide)

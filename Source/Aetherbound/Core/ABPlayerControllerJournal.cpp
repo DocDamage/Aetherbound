@@ -459,6 +459,11 @@ void AABPlayerController::OpenJournal(FName Selection)
 
 void AABPlayerController::ToggleJournal()
 {
+    if (GetActiveOpeningGathering() || GetActiveResident())
+    {
+        OpenDialogueHistory();
+        return;
+    }
     if (!bJournalOpen)
     {
         OpenJournal(GetJournalSelection());
