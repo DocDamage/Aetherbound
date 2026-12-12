@@ -17,6 +17,45 @@ const TArray<FABFuriousFiveMember>& GearRoster()
 {
     return GetDefault<AABFuriousFiveExplorer>()->Roster;
 }
+bool UsesOffHand(const FABGearItem& Item, bool bOffHand)
+{
+    return Item.IsShield() || (Item.IsWeapon() && bOffHand);
+}
+
+FName& EquipmentSlot(FABGearLoadout& Loadout, const FABGearItem& Item, bool bOffHand)
+{
+    return UsesOffHand(Item, bOffHand) ? Loadout.OffHand : Item.IsWeapon() ? Loadout.Weapon : Loadout.Armor;
+}
+
+void RemoveGearId(FABGearLoadout& Loadout, FName Id)
+{
+    for (FName* Slot : {&Loadout.Weapon, &Loadout.OffHand, &Loadout.Armor})
+    {
+        if (*Slot == Id)
+        {
+            *Slot = NAME_None;
+        }
+    }
+}
+
+FABGearStats CalculateGearStats(const FABGearLoadout& Loadout, int32 Rank)
+{
+    const int32 RankBonus = Rank - 1;
+    FABGearStats Result{RankBonus / 2, RankBonus / 3, RankBonus * 3};
+    for (const FName Id : {Loadout.Weapon, Loadout.Armor})
+    {
+        if (const FABGearItem* Item = ABPartyGear::Find(Id))
+        {
+            Result.Add(Item->Stats);
+        }
+    }
+    if (const FABGearItem* Secondary = ABPartyGear::Find(Loadout.OffHand))
+    {
+        Result.Add(Secondary->Stats, Secondary->IsWeapon());
+    }
+    return Result;
+}
+
 }
 
 int32 AABPlayerController::GetPartyGold() const
@@ -78,20 +117,38 @@ FABGearLoadout AABPlayerController::GetGearLoadout(FName Warrior) const
 
 FABGearStats AABPlayerController::GetBattleGear(FName Warrior) const
 {
-    const int32 RankBonus = GetPartyRank() - 1;
-    FABGearStats Result{RankBonus / 2, RankBonus / 3, RankBonus * 3};
-    for (bool bWeapon : {true, false})
+    return CalculateGearStats(GetGearLoadout(Warrior), GetPartyRank());
+}
+
+bool AABPlayerController::PreviewEquipment(FName Warrior, FName ItemId, bool bOffHand,
+    FABGearStats& Projected, bool& bRemoving) const
+{
+    const FABGearItem* Item = ABPartyGear::Find(ItemId);
+    if (!Item || !OwnsGear(ItemId) || !Item->CanEquip(Warrior))
     {
-        if (const FABGearItem* Item = ABPartyGear::Find(GetEquippedGear(Warrior, bWeapon)))
-        {
-            Result.Add(Item->Stats);
-        }
+        return false;
     }
-    if (const FABGearItem* Secondary = ABPartyGear::Find(GetEquippedOffHand(Warrior)))
+
+    FABGearLoadout Loadout = GetGearLoadout(Warrior);
+    FName& Slot = EquipmentSlot(Loadout, *Item, bOffHand);
+    bRemoving = Slot == ItemId;
+    if (!bRemoving && UsesOffHand(*Item, bOffHand) &&
+        !ABPartyGear::CanEquipOffHand(Warrior, *Item, ABPartyGear::Find(Loadout.Weapon)))
     {
-        Result.Add(Secondary->Stats, Secondary->IsWeapon());
+        return false;
     }
-    return Result;
+    RemoveGearId(Loadout, ItemId);
+    if (!bRemoving)
+    {
+        Slot = ItemId;
+    }
+    if (const FABGearItem* Secondary = ABPartyGear::Find(Loadout.OffHand);
+        Secondary && !ABPartyGear::CanEquipOffHand(Warrior, *Secondary, ABPartyGear::Find(Loadout.Weapon)))
+    {
+        Loadout.OffHand = NAME_None;
+    }
+    Projected = CalculateGearStats(Loadout, GetPartyRank());
+    return true;
 }
 
 AABPartyShop* AABPlayerController::FindPartyShop() const
@@ -270,7 +327,7 @@ void AABPlayerController::ChangeEquipment(FName Warrior, FName ItemId, bool bOff
                 SelectedMember->DisplayName, ABPartyGear::WeaponFamily(Warrior).ToLower()));
         return;
     }
-    const bool bUseOffHand = Item.IsShield() || (Item.IsWeapon() && bOffHand);
+    const bool bUseOffHand = UsesOffHand(Item, bOffHand);
     const FName Equipped = bUseOffHand ? GetEquippedOffHand(Warrior) : GetEquippedGear(Warrior, Item.IsWeapon());
     const bool bRemove = Equipped == Item.Id;
     if (bUseOffHand && !bRemove &&
@@ -308,19 +365,12 @@ void AABPlayerController::ChangeEquipment(FName Warrior, FName ItemId, bool bOff
     }
     for (auto& [Member, Loadout] : BuildingSave->GearLoadouts)
     {
-        for (FName* Slot : {&Loadout.Weapon, &Loadout.OffHand, &Loadout.Armor})
-        {
-            if (*Slot == Item.Id)
-            {
-                *Slot = NAME_None;
-            }
-        }
+        RemoveGearId(Loadout, Item.Id);
     }
     FABGearLoadout& Loadout = BuildingSave->GearLoadouts.FindOrAdd(Warrior);
     if (!bRemove)
     {
-        FName& Slot = bUseOffHand ? Loadout.OffHand : Item.IsWeapon() ? Loadout.Weapon : Loadout.Armor;
-        Slot = Item.Id;
+        EquipmentSlot(Loadout, Item, bOffHand) = Item.Id;
     }
     for (auto& [Member, MemberLoadout] : BuildingSave->GearLoadouts)
     {

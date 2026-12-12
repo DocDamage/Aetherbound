@@ -697,15 +697,24 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
             Button(TAttribute<FText>::CreateLambda([this, Player, Item, SelectedMember]
             {
                 const FName Warrior = SelectedMember().MemberId;
-                const bool bUseOffHand = Item->IsShield() || (Item->IsWeapon() && bOffHand);
-                const FName Slotted = bUseOffHand ? Player->GetEquippedOffHand(Warrior)
-                    : Player->GetEquippedGear(Warrior, Item->IsWeapon());
-                const FText Action = Item->Id == Slotted ? LOCTEXT("RemoveItem", "Unequip") :
-                    !Item->CanEquip(Warrior) || (bUseOffHand && !ABPartyGear::CanEquipOffHand(Warrior,
-                        *Item, ABPartyGear::Find(Player->GetEquippedGear(Warrior, true))))
-                        ? LOCTEXT("UnavailableItem", "Unavailable") : LOCTEXT("EquipItem", "Equip");
-                return FText::Format(LOCTEXT("EquipmentRow", "{0}   |   {1}\n{2}"),
-                    Item->Name, Action, ABPartyGear::DescribeEffects(Item->Stats));
+                FABGearStats Projected;
+                bool bRemoving = false;
+                if (!Player->PreviewEquipment(Warrior, Item->Id, bOffHand, Projected, bRemoving))
+                {
+                    return FText::Format(LOCTEXT("UnavailableEquipmentRow", "{0}   |   Unavailable\n{1}"),
+                        Item->Name, ABPartyGear::DescribeEffects(Item->Stats));
+                }
+                const FABGearStats Current = Player->GetBattleGear(Warrior);
+                const auto Signed = [](int32 Value)
+                {
+                    FNumberFormattingOptions Format;
+                    Format.SetAlwaysSign(true);
+                    return FText::AsNumber(Value, &Format);
+                };
+                return FText::Format(LOCTEXT("EquipmentComparison", "{0}   |   {1}\n{2}\nChange: HP {3}   Power {4}   Armor {5}"),
+                    Item->Name, bRemoving ? LOCTEXT("RemoveItem", "Unequip") : LOCTEXT("EquipItem", "Equip"),
+                    ABPartyGear::DescribeEffects(Item->Stats), Signed(Projected.Health - Current.Health),
+                    Signed(Projected.Power - Current.Power), Signed(Projected.Armor - Current.Armor));
             }), FOnClicked::CreateWeakLambda(this, [this, Player, Item, SelectedMember]
             {
                 Player->ChangeEquipment(SelectedMember().MemberId, Item->Id, bOffHand);

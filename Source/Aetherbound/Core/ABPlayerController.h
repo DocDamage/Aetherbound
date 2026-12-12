@@ -145,6 +145,7 @@ public:
     int32 GetGearCursor() const { return GearCursor; }
     int32 GetGearWarrior() const { return GearWarrior; }
     bool OwnsGear(FName Item) const;
+    bool PreviewEquipment(FName Warrior, FName ItemId, bool bOffHand, FABGearStats& Projected, bool& bRemoving) const;
     void ChangeEquipment(FName Warrior, FName Item, bool bOffHand, bool bAllowPurchase = false);
     TArray<const FABGearItem*> GetGearMenuItems() const;
 

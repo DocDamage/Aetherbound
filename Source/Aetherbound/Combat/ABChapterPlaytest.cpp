@@ -55,7 +55,7 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall, Title };
+enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall, Title, Equipment };
 
 struct FChapterSpec
 {
@@ -69,6 +69,8 @@ struct FChapterSpec
 };
 
 const FChapterSpec Chapters[] = {
+    {EChapter::Equipment, TEXT("ABEquipmentTest="), TEXT("ABEquipmentCapture"), TEXT("AB_EQUIPMENT"),
+        TEXT("EquipmentTests"), TEXT("L_Whisperwood"), TEXT("L_Whisperwood")},
     {EChapter::Title, TEXT("ABTitleTest="), TEXT("ABTitleCapture"), TEXT("AB_TITLE"),
         TEXT("TitleTests"), TEXT("L_CoastalHometown"), TEXT("L_CoastalHometown")},
     {EChapter::Catacombs, TEXT("ABCatacombsTest="), TEXT("ABCatacombsCapture"), TEXT("AB_CATACOMBS_QUEST"),
@@ -1064,6 +1066,7 @@ struct FQuestRun
                 !UGameplayStatics::IsGamePaused(&Scene.World) ? EStepResult::Done : EStepResult::Waiting;
         });
 
+        BuildEquipmentComparisonSteps();
         Expect(TEXT("Hide regular enemy HP when battle opens"), [](const FScene& Scene)
         {
             auto* Battle = Scene.Player.GetPartyBattle();
@@ -1090,6 +1093,51 @@ struct FQuestRun
             return Battle->CanSeeEnemyHealth(0) && Battle->GetActingMember() == 1;
         });
         Capture(TEXT("BattleHealthRevealed.png"));
+    }
+
+    void BuildEquipmentComparisonSteps()
+    {
+        Expect(TEXT("Preview owned armor without equipping it, then confirm the change"), [](const FScene& Scene)
+        {
+            const FName Warrior(TEXT("DragonMaster"));
+            const FName Item(TEXT("ironreach.rail-mail"));
+            auto* Reward = Scene.World.SpawnActor<AABPartyBattleEncounter>();
+            Reward->EncounterId = TEXT("playtest.equipment-preview");
+            Reward->GearReward = Item;
+            Scene.Player.GetPartyBattle()->OnBattleFinished.Broadcast(EABPartyBattleOutcome::Victory, Reward);
+            const FABGearStats Before = Scene.Player.GetBattleGear(Warrior);
+            FABGearStats Preview;
+            bool bRemoving = false;
+            if (!Scene.Player.PreviewEquipment(Warrior, Item, false, Preview, bRemoving) || bRemoving ||
+                !Scene.Player.GetEquippedGear(Warrior, false).IsNone() ||
+                Preview.Armor != Before.Armor + 2 || Preview.Health != Before.Health + 3)
+            {
+                return false;
+            }
+            Scene.Player.OpenCampaignMenu();
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABEquipmentScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            for (int32 Index = 0; Index < 3; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            const bool bFocusDidNotEquip = Scene.Player.GetEquippedGear(Warrior, false).IsNone();
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const FABGearStats After = Scene.Player.GetBattleGear(Warrior);
+            return bFocusDidNotEquip && Scene.Player.GetEquippedGear(Warrior, false) == Item &&
+                After.Armor == Preview.Armor && After.Health == Preview.Health && After.Power == Preview.Power;
+        });
+        Capture(TEXT("CampaignEquipmentComparison.png"));
+        Expect(TEXT("Resume exploration after the equipment comparison"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
     }
 
     void CheckOpenLedge()
@@ -2182,6 +2230,7 @@ void ABChapterPlaytest::Start(UWorld& World)
         case EChapter::Guardian: Test->BuildGuardianSteps(); break;
         case EChapter::Fall: Test->BuildFallSteps(); break;
         case EChapter::Title: Test->BuildTitleSteps(); break;
+        case EChapter::Equipment: Test->BuildEquipmentComparisonSteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));
