@@ -675,7 +675,8 @@ struct FQuestRun
         {
             Scene.Player.OpenCampaignMenu();
             const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
-            return IsValid(Router->GetTop()) && Router->GetDepth() == 1 && UGameplayStatics::IsGamePaused(&Scene.World);
+            return IsValid(Router->GetTop()) && Router->GetDepth() == 1 && UGameplayStatics::IsGamePaused(&Scene.World)
+                && !Scene.Player.IsCompassVisible();
         });
         Capture(TEXT("CampaignMainMenu.png"));
         Expect(TEXT("Open inventory from the campaign menu"), [](const FScene& Scene)

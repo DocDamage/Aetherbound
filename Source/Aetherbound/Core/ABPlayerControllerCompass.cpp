@@ -3,7 +3,9 @@
 #include "../World/ABTravelExit.h"
 #include "Blueprint/UserWidget.h"
 #include "Components/SceneComponent.h"
+#include "Engine/LocalPlayer.h"
 #include "EngineUtils.h"
+#include "JRPGUIMenuRouter.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
@@ -72,8 +74,11 @@ void SetRouteTitle(USceneComponent& Indicator, const FText& Name)
 void AABPlayerController::UpdateCompass()
 {
     const APawn* Explorer = GetPawn();
+    const ULocalPlayer* LocalPlayer = GetLocalPlayer();
+    const UJRPGUIMenuRouter* Router = LocalPlayer ? LocalPlayer->GetSubsystem<UJRPGUIMenuRouter>() : nullptr;
+    const bool bMenuOpen = Router && Router->GetDepth() > 0;
     const bool bExploring = IsLocalController() && Explorer && IsJournalAvailable() && !Interior &&
-        GetViewTarget() == Explorer && !IsJournalOpen() && !IsPartyInputModal();
+        GetViewTarget() == Explorer && !IsJournalOpen() && !IsPartyInputModal() && !bMenuOpen;
     if (bExploring && !bCompassSetupAttempted)
     {
         bCompassSetupAttempted = true;

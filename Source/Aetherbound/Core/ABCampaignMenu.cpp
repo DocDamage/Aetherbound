@@ -21,7 +21,10 @@ void AABPlayerController::OpenCampaignMenu()
 {
     if (IsJournalAvailable() && !IsJournalOpen() && !IsPartyInputModal() && !GetActiveResident() && GetLocalPlayer())
     {
-        GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->OpenRoot(UABCampaignMenu::StaticClass(), true, true);
+        if (GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->OpenRoot(UABCampaignMenu::StaticClass(), true, true))
+        {
+            UpdateCompass();
+        }
     }
 }
 
