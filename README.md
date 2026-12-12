@@ -1,15 +1,15 @@
-# Aetherbound
+# The Sun We Owe
 
-A controller-first 2.5D exploration JRPG built in Unreal Engine 5.8.4. Eldervale is the first region.
+The Sun We Owe is a controller-first, fixed-camera 3D JRPG. Five warriors take the Fivefold Oath and set out from a coastal hometown. As they uncover what earlier generations sacrificed, they learn why the oath exists and what they owe for the world they inherited.
 
-The journey begins in a coastal hometown. Choose the warrior who represents the five during exploration, meet the rest of the party at the fountain, then take the inland road to Elderboom. Tab or Menu opens the field-leader selection again.
+- **Five lives, one price.** All five warriors fight together as they grapple with who pays for the oath.
+- **Readable turns.** Enemy tells, party techniques, and equipment give players information to make each turn count.
+- **Handmade places.** Composed cameras frame towns, ruins, and routes built around exploration and discovery.
 
-Elderboom's 20 buildings have furnished interiors and return doors. Use E or the west face button to enter, leave, and use interior lamps.
+Begin in Eldervale and follow the inland road to Elderboom. Open the campaign menu with **M** or the controller **Menu** button to inspect Inventory, Equipment, Status, and Skills. Use the D-pad to move, **A** to confirm, **B** to go back, and the shoulders to switch party members inside character screens. The campaign menu includes a 150% text option.
 
-Check in at Elderboom's waystation to begin the River Dispatch. Use R or the north face button to rest at a waystation, and J or View to open the Wayfarer's Journal. Deliver the dispatch through Faymere to Highcrest to open the two-way coach route.
+## Build locally
 
-Read the archivist's request in Highcrest Keep to begin The Silent Watch. Touch the Ward Seal in the Forgotten Catacombs to challenge the Hollow Sentinel with all five warriors. Use the arrow keys or D-pad to select Strike, Guard or Mend. Confirm with E, Enter or the west face button.
+The repository requires licensed local content to build. See [asset dependencies](Documentation/ASSET_DEPENDENCIES.md) and the [handoff](Documentation/HANDOFF.md) for the required files and the local Elderboom map.
 
-Build the `AetherboundEditor Win64 Development` target, then open `Aetherbound.uproject` with UE 5.8.4. **Tools → Aetherbound World Builder** opens the Fab catalog, open-level scan and playtest controls. See [handoff](Documentation/HANDOFF.md) for the licensed local Elderboom level, [milestones](Documentation/MILESTONE_TRACKER.md) for verification, and [architecture](Documentation/TECHNICAL_ARCHITECTURE.md) for module responsibilities.
-
-The public repository contains Aetherbound code, the authored campaign maps through the Ashlands, documentation and integration scripts. Licensed Fab payloads, the locally derived Elderboom scene, the temporary Epic mannequin and the private Fab ownership export live in the local project and its asset backup.
+Build the `AetherboundEditor Win64 Development` target and open `Aetherbound.uproject` in Unreal Engine 5.8.4. The internal Unreal names preserve existing asset and save references. See the [project overview](Documentation/PROJECT_OVERVIEW.md) and [milestone tracker](Documentation/MILESTONE_TRACKER.md) for implementation and verification notes.
