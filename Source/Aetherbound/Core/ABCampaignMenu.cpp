@@ -5,6 +5,7 @@
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Party/ABPartyGear.h"
 #include "../World/ABDiscoveryMarker.h"
+#include "../World/ABTravelExit.h"
 #include "../Party/ABPartyBattleComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
@@ -13,6 +14,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SCanvas.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
@@ -90,7 +92,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bSave = IsA<UABSaveScreen>();
     const bool bOverwrite = IsA<UABOverwriteSaveScreen>();
     const bool bLoadSave = IsA<UABLoadSaveScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave;
+    const bool bWorldMap = IsA<UABWorldMapScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -143,7 +146,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bSave ? LOCTEXT("SaveTitle", "Save and Load") :
+    const FText Title = bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
+        bSave ? LOCTEXT("SaveTitle", "Save and Load") :
         bOverwrite ? LOCTEXT("OverwriteTitle", "Overwrite manual save?") :
         bLoadSave ? LOCTEXT("LoadSaveTitle", "Load manual save?") : bFormation ? LOCTEXT("FormationTitle", "Formation") :
         bSettings ? LOCTEXT("SettingsTitle", "Settings") :
@@ -190,6 +194,65 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
         Submenu(LOCTEXT("FormationCommand", "Formation"), UABFormationScreen::StaticClass());
         Submenu(LOCTEXT("SaveCommand", "Save and Load"), UABSaveScreen::StaticClass());
+        Submenu(LOCTEXT("WorldMapCommand", "World Map"), UABWorldMapScreen::StaticClass());
+    }
+
+    if (bWorldMap)
+    {
+        const auto Routes = Player->GetMapRoutes();
+        if (!Player->GetPawn() || Routes.IsEmpty())
+        {
+            Label(LOCTEXT("NoMapRoutes", "No routes are available from here."));
+        }
+        else
+        {
+            const FVector2D PartyPosition(Player->GetPawn()->GetActorLocation());
+            FBox2D Bounds(PartyPosition, PartyPosition);
+            for (const AABTravelExit* Exit : Routes)
+            {
+                Bounds += FVector2D(Exit->GetActorLocation());
+            }
+            const FVector2D MapSize(420.0, 190.0);
+            const FVector2D Extent = Bounds.GetSize();
+            const double MapScale = FMath::Min((MapSize.X - 60) / FMath::Max(Extent.X, 1.0),
+                (MapSize.Y - 60) / FMath::Max(Extent.Y, 1.0));
+            const auto Position = [Center = Bounds.GetCenter(), MapSize, MapScale](FVector2D Point)
+            {
+                return (Point - Center) * MapScale + MapSize * 0.5 - FVector2D(14.0);
+            };
+            TSharedRef<SCanvas> Plot = SNew(SCanvas);
+            Plot->AddSlot().Position(Position(PartyPosition)).Size(FVector2D(100.0, 32.0))
+                [Text(LOCTEXT("PartyMarker", "You"))];
+            for (int32 Index = 0; Index < Routes.Num(); ++Index)
+            {
+                const AABTravelExit* Exit = Routes[Index];
+                const FName Id = Exit->ExitId;
+                const FText Name = Exit->DestinationName;
+                Plot->AddSlot().Position(Position(FVector2D(Exit->GetActorLocation()))).Size(FVector2D(44.0, 32.0))
+                    [Text(FText::AsNumber(Index + 1))];
+                Button(TAttribute<FText>::CreateLambda([Player, Id, Name, Index]
+                {
+                    return FText::Format(Player->GetRoutePingId() == Id
+                        ? LOCTEXT("MarkedMapRoute", "{0}. {1}  (Tracked)") : LOCTEXT("MapRoute", "{0}. {1}"),
+                        Index + 1, Name);
+                }), FOnClicked::CreateWeakLambda(this, [this, Player, Id]
+                {
+                    const bool bSuccess = Player->SelectMapRoute(Id);
+                    RouteNotice = bSuccess
+                        ? Player->GetRoutePingId() == Id ? LOCTEXT("RouteTracked", "Route marked on your compass.")
+                            : LOCTEXT("RouteCleared", "Route marker cleared.")
+                        : LOCTEXT("RouteUnavailable", "This route could not be marked.");
+                    return FReply::Handled();
+                }));
+            }
+            Frame->InsertSlot(1).AutoHeight().HAlign(HAlign_Center).Padding(8, 4)
+            [
+                SNew(SBox).WidthOverride(MapSize.X).HeightOverride(MapSize.Y)
+                [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                    .BorderBackgroundColor(FLinearColor(0.065f, 0.055f, 0.040f))[Plot]]
+            ];
+            Label(TAttribute<FText>::CreateLambda([this] { return RouteNotice; }));
+        }
     }
 
     if (bSave)

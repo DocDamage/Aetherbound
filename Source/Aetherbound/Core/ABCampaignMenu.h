@@ -26,6 +26,7 @@ private:
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
     FText SaveNotice;
+    FText RouteNotice;
     int32 FormationOrigin = INDEX_NONE;
     FText FormationNotice;
     bool bOffHand = false;
@@ -131,6 +132,12 @@ class UABOverwriteSaveScreen : public UABCampaignMenu
 
 UCLASS()
 class UABLoadSaveScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABWorldMapScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };

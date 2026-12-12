@@ -130,6 +130,45 @@ FName AABPlayerController::GetRoutePingId() const
     return CompassRoute.IsValid() ? CompassRoute->ExitId : NAME_None;
 }
 
+TArray<AABTravelExit*> AABPlayerController::GetMapRoutes() const
+{
+    TArray<AABTravelExit*> Routes;
+    if (!IsJournalAvailable() || IsInBuildingInterior())
+    {
+        return Routes;
+    }
+    for (AABTravelExit* Exit : TActorRange<AABTravelExit>(GetWorld()))
+    {
+        if (!Exit->ExitId.IsNone() && !Exit->Destination.IsNull() && !Exit->DestinationStart.IsNone() &&
+            !Exit->DestinationName.IsEmpty() && CanUseTravelExit(*Exit))
+        {
+            Routes.Add(Exit);
+        }
+    }
+    Routes.Sort([](const AABTravelExit& A, const AABTravelExit& B)
+    {
+        return FNameLexicalLess()(A.ExitId, B.ExitId);
+    });
+    return Routes;
+}
+
+bool AABPlayerController::SelectMapRoute(FName ExitId)
+{
+    if (ExitId == GetRoutePingId())
+    {
+        ClearRoutePing();
+        return true;
+    }
+    for (AABTravelExit* Exit : GetMapRoutes())
+    {
+        if (Exit->ExitId == ExitId)
+        {
+            return TrackCompassRoute(*Exit);
+        }
+    }
+    return false;
+}
+
 AABTravelExit* AABPlayerController::FindReachableCompassRoute() const
 {
     UWorld* World = GetWorld();
@@ -175,29 +214,40 @@ void AABPlayerController::ToggleRoutePing()
         return;
     }
 
-    AABTravelExit* Exit = FindReachableCompassRoute();
-    if (!Exit)
+    if (AABTravelExit* Exit = FindReachableCompassRoute())
     {
-        return;
+        TrackCompassRoute(*Exit);
     }
-    if (UClass* Class = LoadClass<USceneComponent>(nullptr, IndicatorClassPath))
+}
+
+bool AABPlayerController::TrackCompassRoute(AABTravelExit& Exit)
+{
+    if (!IsValid(CompassComponent) || !CanUseTravelExit(Exit))
     {
-        USceneComponent* Indicator = NewObject<USceneComponent>(Exit, Class, NAME_None, RF_Transient);
-        SetRouteTitle(*Indicator, Exit->DestinationName);
-        Indicator->SetupAttachment(Exit->GetRootComponent());
-        Indicator->SetRelativeLocation(FVector(0.0, 0.0, 165.0));
-        Indicator->RegisterComponent();
-        if (SetTrackedIndicator(*CompassComponent, TEXT("AddTrackedIndicator"), *Indicator))
-        {
-            RoutePingComponent = Indicator;
-            CompassRoute = Exit;
-            UE_LOG(LogAetherboundCompass, Log, TEXT("Marked route %s"), *Exit->ExitId.ToString());
-        }
-        else
-        {
-            Indicator->DestroyComponent();
-        }
+        return false;
     }
+    UClass* Class = LoadClass<USceneComponent>(nullptr, IndicatorClassPath);
+    if (!Class)
+    {
+        return false;
+    }
+
+    USceneComponent* Indicator = NewObject<USceneComponent>(&Exit, Class, NAME_None, RF_Transient);
+    SetRouteTitle(*Indicator, Exit.DestinationName);
+    Indicator->SetupAttachment(Exit.GetRootComponent());
+    Indicator->SetRelativeLocation(FVector(0.0, 0.0, 165.0));
+    Indicator->RegisterComponent();
+    if (!SetTrackedIndicator(*CompassComponent, TEXT("AddTrackedIndicator"), *Indicator))
+    {
+        Indicator->DestroyComponent();
+        return false;
+    }
+
+    ClearRoutePing();
+    RoutePingComponent = Indicator;
+    CompassRoute = &Exit;
+    UE_LOG(LogAetherboundCompass, Log, TEXT("Marked route %s"), *Exit.ExitId.ToString());
+    return true;
 }
 
 void AABPlayerController::ClearRoutePing()

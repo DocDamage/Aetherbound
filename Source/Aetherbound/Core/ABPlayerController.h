@@ -80,6 +80,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Compass")
     FName GetRoutePingId() const;
+    TArray<AABTravelExit*> GetMapRoutes() const;
+    bool SelectMapRoute(FName ExitId);
 
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Waystation")
@@ -236,6 +238,7 @@ private:
     void UpdateCompass();
     void ClearRoutePing();
     AABTravelExit* FindReachableCompassRoute() const;
+    bool TrackCompassRoute(AABTravelExit& Exit);
 
     UFUNCTION()
     void EnterLoadedInterior();

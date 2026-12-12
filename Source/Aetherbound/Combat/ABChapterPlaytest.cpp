@@ -892,6 +892,29 @@ struct FQuestRun
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        Expect(TEXT("Mark the hometown route from the map with the controller"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 10; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABWorldMapScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return !Scene.Player.GetRoutePingId().IsNone();
+        });
+        Capture(TEXT("CampaignWorldMapLarge.png"));
+        Expect(TEXT("Clear the route and leave the map with the controller"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return Scene.Player.GetRoutePingId().IsNone() && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         const auto OpenSaveMenu = [](const FScene& Scene)
         {
             Scene.Player.OpenCampaignMenu();
