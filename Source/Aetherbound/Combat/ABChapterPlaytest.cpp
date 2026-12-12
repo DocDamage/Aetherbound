@@ -800,6 +800,33 @@ struct FQuestRun
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        Expect(TEXT("Open Encyclopedia and browse recorded lore with the controller"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 7; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABEncyclopediaScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Cast<UABRecordedLoreScreen>(Router->GetTop()) && UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Capture(TEXT("CampaignEncyclopediaLoreLarge.png"));
+        Expect(TEXT("Restore lore focus, then open known equipment and quick resume"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const bool bEquipment = Cast<UABEncyclopediaItemsScreen>(Router->GetTop()) != nullptr;
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return bEquipment && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         CheckOpenLedge();
     }
 

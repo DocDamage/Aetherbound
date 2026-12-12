@@ -65,3 +65,21 @@ class UABStatisticsScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
+
+UCLASS()
+class UABEncyclopediaScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABRecordedLoreScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABEncyclopediaItemsScreen : public UABInventoryScreen
+{
+    GENERATED_BODY()
+};

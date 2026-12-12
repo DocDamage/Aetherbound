@@ -55,7 +55,10 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bMemberScreen = bEquipment || bStatus || bSkills;
     const bool bJournal = IsA<UABJournalScreen>();
     const bool bStatistics = IsA<UABStatisticsScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics;
+    const bool bEncyclopedia = IsA<UABEncyclopediaScreen>();
+    const bool bRecordedLore = IsA<UABRecordedLoreScreen>();
+    const bool bEncyclopediaItems = IsA<UABEncyclopediaItemsScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -105,7 +108,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
+    const FText Title = bEncyclopediaItems ? LOCTEXT("KnownEquipmentTitle", "Known equipment") :
+        bEncyclopedia ? LOCTEXT("EncyclopediaTitle", "Encyclopedia") :
+        bRecordedLore ? LOCTEXT("RecordedLoreTitle", "Recorded lore") : bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
         bEquipment ? LOCTEXT("EquipmentTitle", "Equipment") :
         bStatus ? LOCTEXT("StatusTitle", "Status") :
         bSkills ? LOCTEXT("SkillsTitle", "Skills") :
@@ -114,6 +119,16 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(Title, true)];
     Frame->AddSlot().FillHeight(1)[Body];
 
+    const auto Submenu = [this, Router, &Button](FText Caption, TSubclassOf<UJRPGUIScreen> Screen)
+    {
+        const TSharedRef<TWeakPtr<SWidget>> ReturnFocus = MakeShared<TWeakPtr<SWidget>>();
+        *ReturnFocus = Button(Caption, FOnClicked::CreateWeakLambda(this, [this, Router, Screen, ReturnFocus]
+        {
+            FirstAction = *ReturnFocus;
+            Router->Push(Screen);
+            return FReply::Handled();
+        }));
+    };
     if (bRoot)
     {
         Label(FText::Format(LOCTEXT("PartyTotals", "Party rank {0}   |   Gold {1}"),
@@ -124,16 +139,6 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
             Names.Add(Member.DisplayName);
         }
         Label(FText::Join(FText::FromString(TEXT("  /  ")), Names));
-        const auto Submenu = [this, Router, &Button](FText Caption, TSubclassOf<UJRPGUIScreen> Screen)
-        {
-            const TSharedRef<TWeakPtr<SWidget>> ReturnFocus = MakeShared<TWeakPtr<SWidget>>();
-            *ReturnFocus = Button(Caption, FOnClicked::CreateWeakLambda(this, [this, Router, Screen, ReturnFocus]
-            {
-                FirstAction = *ReturnFocus;
-                Router->Push(Screen);
-                return FReply::Handled();
-            }));
-        };
         Submenu(LOCTEXT("Inventory", "Inventory"), UABInventoryScreen::StaticClass());
         Submenu(LOCTEXT("Equipment", "Equipment"), UABEquipmentScreen::StaticClass());
         Submenu(LOCTEXT("Status", "Status"), UABStatusScreen::StaticClass());
@@ -149,6 +154,36 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         }));
         Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
         Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
+        Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
+    }
+
+    if (bEncyclopedia)
+    {
+        Submenu(LOCTEXT("LoreCommand", "Recorded lore"), UABRecordedLoreScreen::StaticClass());
+        Submenu(LOCTEXT("KnownEquipmentCommand", "Known equipment"), UABEncyclopediaItemsScreen::StaticClass());
+    }
+    if (bRecordedLore)
+    {
+        TArray<FName> Pages;
+        FName DefaultPage;
+        Player->CollectJournalPages(Pages, DefaultPage);
+        bool bHasRecords = false;
+        for (const FName Id : Pages)
+        {
+            if (Player->HasDiscovered(Id))
+            {
+                if (const FABDiscoveryEntry* Entry = Player->FindJournalEntry(Id))
+                {
+                    Label(FText::Format(LOCTEXT("LoreRecord", "{0}\n{1}\n{2}"),
+                        Entry->Title, Entry->Location, Entry->Details));
+                    bHasRecords = true;
+                }
+            }
+        }
+        if (!bHasRecords)
+        {
+            Label(LOCTEXT("NoLoreRecords", "No discoveries have been recorded yet."));
+        }
     }
 
     if (bStatistics)
