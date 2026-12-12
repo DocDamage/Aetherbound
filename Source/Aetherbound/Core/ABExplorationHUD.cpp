@@ -237,33 +237,122 @@ void AABExplorationHUD::DrawFieldSelection(const AABPlayerController& Player)
     }
 }
 
+namespace
+{
+void DrawDialoguePanel(UCanvas& Canvas, const AABPlayerController& Player, const FText& Speaker,
+    const FText& Body, const FText& Footer, const TArray<FText>& Topics, int32 SelectedTopic)
+{
+    if (Canvas.ClipX <= 36.f || Canvas.ClipY <= 36.f)
+    {
+        return;
+    }
+    const bool bHighContrast = Player.UsesHighContrastCampaignMenu();
+    const FLinearColor Panel = bHighContrast ? FLinearColor::Black : FLinearColor(0.022f, 0.035f, 0.045f, 0.97f);
+    const FLinearColor Accent = bHighContrast ? FLinearColor::White : FLinearColor(0.54f, 0.86f, 0.78f);
+    const FLinearColor Ink = bHighContrast ? FLinearColor::White : FLinearColor(0.97f, 0.93f, 0.84f);
+    const FLinearColor Secondary = bHighContrast ? FLinearColor::White : FLinearColor(0.74f, 0.80f, 0.78f);
+    const FLinearColor Focus = bHighContrast ? FLinearColor(0.10f, 0.10f, 0.10f) : FLinearColor(0.135f, 0.29f, 0.29f, 0.93f);
+    UFont* BodyFont = GEngine->GetMediumFont();
+    UFont* FooterFont = GEngine->GetSmallFont();
+
+    const float BaseScale = FMath::Clamp(FMath::Min(Canvas.ClipY / 720.f, Canvas.ClipX / 900.f), 0.60f, 1.50f);
+    float Scale = BaseScale * (Player.UsesLargeCampaignMenuText() ? 1.50f : 1.f);
+    constexpr float Margin = 18.f;
+    constexpr float Padding = 22.f;
+    constexpr float BodyLineHeight = 22.f;
+    constexpr float FooterLineHeight = 17.f;
+    constexpr float MaxWidth = 800.f;
+    float Width = 0.f;
+    float Height = 0.f;
+    TArray<FWrappedStringElement> BodyLines;
+    TArray<FWrappedStringElement> FooterLines;
+    TArray<TArray<FWrappedStringElement>> TopicLines;
+    for (;;)
+    {
+        Width = FMath::Min(Canvas.ClipX - Margin * 2.f, MaxWidth * Scale);
+        const float WrapWidth = FMath::Max(1.f, Width - Padding * 2.f * Scale);
+        const auto Wrap = [&Canvas, Scale, WrapWidth](const FText& Text, UFont* Font, TArray<FWrappedStringElement>& Lines)
+        {
+            Lines.Reset();
+            FTextSizingParameters Bounds(0.f, 0.f, WrapWidth, 0.f, Font);
+            Bounds.Scaling = FVector2D(Scale, Scale);
+            Canvas.WrapString(Bounds, 0.f, Text.ToString(), Lines);
+        };
+        Wrap(Body, BodyFont, BodyLines);
+        Wrap(Footer, FooterFont, FooterLines);
+        TopicLines.SetNum(Topics.Num());
+        float TopicHeight = 0.f;
+        for (int32 Index = 0; Index < Topics.Num(); ++Index)
+        {
+            const FText Topic = Index == SelectedTopic
+                ? FText::Format(LOCTEXT("DialogueTopicFocus", "> {0}"), Topics[Index]) : Topics[Index];
+            Wrap(Topic, BodyFont, TopicLines[Index]);
+            TopicHeight += BodyLineHeight * TopicLines[Index].Num() + 4.f;
+        }
+        Height = (62.f + BodyLineHeight * BodyLines.Num() + TopicHeight + FooterLineHeight * FooterLines.Num()) * Scale;
+        if (Height <= Canvas.ClipY - Margin * 2.f)
+        {
+            break;
+        }
+        Scale *= 0.85f;
+    }
+
+    const float Left = (Canvas.ClipX - Width) * 0.5f;
+    const float Top = Canvas.ClipY - Height - Margin;
+    const float TextX = Left + Padding * Scale;
+    const auto Rect = [&Canvas](float X, float Y, float W, float H, const FLinearColor& Color)
+    {
+        FCanvasTileItem Item(FVector2D(X, Y), FVector2D(W, H), Color);
+        Item.BlendMode = SE_BLEND_Translucent;
+        Canvas.DrawItem(Item);
+    };
+    const auto Draw = [&Canvas, TextX, Scale](float Y, const FString& Text, UFont* Font,
+        const FLinearColor& Color, float Size = 1.f)
+    {
+        FCanvasTextItem Item(FVector2D(TextX, Y), FText::FromString(Text), Font, Color);
+        Item.Scale = FVector2D(Size * Scale);
+        Canvas.DrawItem(Item);
+    };
+
+    Rect(Left, Top, Width, Height, Panel);
+    Rect(Left, Top, Width, 3.f * Scale, Accent);
+    Draw(Top + 12.f * Scale, Speaker.ToString(), BodyFont, Accent, 1.12f);
+    float Y = Top + 38.f * Scale;
+    for (const FWrappedStringElement& Line : BodyLines)
+    {
+        Draw(Y, Line.Value, BodyFont, Ink);
+        Y += BodyLineHeight * Scale;
+    }
+    Y += 4.f * Scale;
+    for (int32 Index = 0; Index < TopicLines.Num(); ++Index)
+    {
+        const bool bSelected = Index == SelectedTopic;
+        if (bSelected)
+        {
+            Rect(TextX - 9.f * Scale, Y - 1.f * Scale, Width - (2.f * Padding - 18.f) * Scale,
+                (BodyLineHeight * TopicLines[Index].Num() + 1.f) * Scale, Focus);
+        }
+        for (const FWrappedStringElement& Line : TopicLines[Index])
+        {
+            Draw(Y, Line.Value, BodyFont, bSelected ? Accent : Ink);
+            Y += BodyLineHeight * Scale;
+        }
+        Y += 4.f * Scale;
+    }
+    Y += 6.f * Scale;
+    for (const FWrappedStringElement& Line : FooterLines)
+    {
+        Draw(Y, Line.Value, FooterFont, Secondary);
+        Y += FooterLineHeight * Scale;
+    }
+}
+}
+
 void AABExplorationHUD::DrawOpeningGathering(const AABOpeningGathering& Gathering, const FText& Notice)
 {
-    const float Scale = FMath::Clamp(Canvas->ClipY / 720.0f, 0.75f, 1.55f);
-    const float Width = FMath::Min(Canvas->ClipX - 36.0f, 770.0f * Scale);
-    const float Left = (Canvas->ClipX - Width) * 0.5f;
-    const float Pad = 23.0f * Scale;
-    UFont* BodyFont = GEngine->GetMediumFont();
-    UFont* SmallFont = GEngine->GetSmallFont();
-    FTextSizingParameters Bounds(0.0f, 0.0f, Width - 2.0f * Pad, 0.0f, BodyFont);
-    Bounds.Scaling = FVector2D(Scale, Scale);
-    TArray<FWrappedStringElement> Lines;
-    Canvas->WrapString(Bounds, 0.0f, Gathering.GetLine().ToString(), Lines);
-    const float Height = (91.0f + 22.0f * Lines.Num()) * Scale;
-    const float Top = Canvas->ClipY - Height - 29.0f * Scale;
-    const FLinearColor Accent(0.54f, 0.86f, 0.78f);
-    DrawRect(FLinearColor(0.022f, 0.035f, 0.045f, 0.97f), Left, Top, Width, Height);
-    DrawRect(Accent, Left, Top, Width, 3.0f * Scale);
-    DrawText(Gathering.GetSpeaker().ToString(), Accent, Left + Pad, Top + 15.0f * Scale, BodyFont, 1.12f * Scale);
-    float Y = Top + 42.0f * Scale;
-    for (const FWrappedStringElement& Line : Lines)
-    {
-        DrawText(Line.Value, FLinearColor(0.97f, 0.93f, 0.84f), Left + Pad, Y, BodyFont, Scale);
-        Y += 22.0f * Scale;
-    }
+    const auto* Player = CastChecked<AABPlayerController>(GetOwningPlayerController());
     const FText Footer = Notice.IsEmpty() ? LOCTEXT("ContinueOpening", "E / West   Continue    J / View   History") : Notice;
-    DrawText(Footer.ToString(), FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad,
-        Top + Height - 29.0f * Scale, SmallFont, Scale);
+    DrawDialoguePanel(*Canvas, *Player, Gathering.GetSpeaker(), Gathering.GetLine(), Footer, {}, INDEX_NONE);
 }
 
 void AABExplorationHUD::DrawInteraction(const FText& Message)
@@ -282,42 +371,14 @@ void AABExplorationHUD::DrawInteraction(const FText& Message)
 void AABExplorationHUD::DrawResidentConversation(const AABPlayerController& Player)
 {
     const AABTownResident& Resident = *Player.GetActiveResident();
-    const float Scale = FMath::Clamp(FMath::Min(Canvas->ClipY / 720.0f, Canvas->ClipX / 900.0f), 0.6f, 1.4f);
-    const float Width = FMath::Min(Canvas->ClipX - 36.0f, 800.0f * Scale);
-    const float Left = (Canvas->ClipX - Width) * 0.5f;
-    const float Pad = 22.0f * Scale;
-    UFont* Body = GEngine->GetMediumFont();
-    FTextSizingParameters Bounds(0.0f, 0.0f, Width - 2.0f * Pad, 0.0f, Body);
-    Bounds.Scaling = FVector2D(Scale, Scale);
-    TArray<FWrappedStringElement> Lines;
-    Canvas->WrapString(Bounds, 0.0f, Player.GetResidentReply().ToString(), Lines);
-    const float Height = (78.0f + 22.0f * Lines.Num() + 24.0f * Resident.Topics.Num()) * Scale;
-    const float Top = Canvas->ClipY - Height - 24.0f * Scale;
-    const FLinearColor Accent(0.60f, 0.88f, 0.78f);
-    const FLinearColor Ink(0.97f, 0.93f, 0.84f);
-    DrawRect(FLinearColor(0.02f, 0.032f, 0.042f, 0.97f), Left, Top, Width, Height);
-    DrawRect(Accent, Left, Top, Width, 3.0f * Scale);
-    DrawText(Resident.ResidentName.ToString(), Accent, Left + Pad, Top + 13.0f * Scale, Body, 1.12f * Scale);
-    float Y = Top + 39.0f * Scale;
-    for (const FWrappedStringElement& Line : Lines)
+    TArray<FText> Topics;
+    for (const FABResidentTopic& Topic : Resident.Topics)
     {
-        DrawText(Line.Value, Ink, Left + Pad, Y, Body, Scale);
-        Y += 22.0f * Scale;
+        Topics.Add(Topic.Question);
     }
-    Y += 5.0f * Scale;
-    for (int32 Index = 0; Index < Resident.Topics.Num(); ++Index)
-    {
-        const bool bSelected = Index == Player.GetResidentTopic();
-        if (bSelected)
-        {
-            DrawRect(FLinearColor(0.135f, 0.29f, 0.29f, 0.93f), Left + Pad * 0.67f, Y - 1.0f * Scale,
-                Width - Pad * 1.34f, 22.0f * Scale);
-        }
-        DrawText(Resident.Topics[Index].Question.ToString(), bSelected ? Accent : Ink, Left + Pad, Y, Body, Scale);
-        Y += 24.0f * Scale;
-    }
-    DrawText(LOCTEXT("ResidentControls", "↑ ↓ / D-pad   Topics    Enter / West   Ask    Esc / East   Leave    J / View   History").ToString(),
-        FLinearColor(0.74f, 0.80f, 0.78f), Left + Pad, Top + Height - 21.0f * Scale, GEngine->GetSmallFont(), Scale);
+    DrawDialoguePanel(*Canvas, Player, Resident.ResidentName, Player.GetResidentReply(),
+        LOCTEXT("ResidentDialogueControls", "D-pad / arrows   Topics    Enter / West   Ask    Esc / East   Leave    J / View   History"),
+        Topics, Player.GetResidentTopic());
 }
 
 void AABExplorationHUD::DrawEquipment(const AABPlayerController& Player)

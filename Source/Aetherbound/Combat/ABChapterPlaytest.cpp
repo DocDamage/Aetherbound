@@ -691,6 +691,7 @@ struct FQuestRun
             const auto& History = Scene.Player.GetDialogueHistory();
             return Gathering && History.Num() == 2 && History[1].Value.EqualTo(Gathering->GetLine());
         });
+        Capture(TEXT("LiveDialogueAccessibility.png"));
         Key(TEXT("Open dialogue history using View"), EKeys::Gamepad_Special_Left);
         Expect(TEXT("Pause the scene and browse earlier dialogue"), [](const FScene& Scene)
         {
