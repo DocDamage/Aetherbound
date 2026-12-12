@@ -9,6 +9,7 @@ class UABCampaignMenu : public UJRPGUIScreen
     GENERATED_BODY()
 
 public:
+    int32 GetHelpTopicIndex() const { return HelpTopicIndex; }
     int32 GetJournalIndex() const { return JournalIndex; }
     int32 GetSelectedMemberIndex() const { return MemberIndex; }
 
@@ -25,6 +26,7 @@ private:
     TArray<FName> JournalEntries;
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
+    int32 HelpTopicIndex = 0;
     FText TitleNotice;
     FText SaveNotice;
     FText RouteNotice;
@@ -151,6 +153,12 @@ class UABTitleScreen : public UABCampaignMenu
 
 UCLASS()
 class UABNewCampaignScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABFieldGuideScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };

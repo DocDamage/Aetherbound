@@ -168,7 +168,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bWorldMap = IsA<UABWorldMapScreen>();
     const bool bTitle = IsA<UABTitleScreen>();
     const bool bNewCampaign = IsA<UABNewCampaignScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign;
+    const bool bFieldGuide = IsA<UABFieldGuideScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign && !bFieldGuide;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -221,7 +222,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
+    const FText Title = bFieldGuide ? LOCTEXT("FieldGuideTitle", "Field Guide") :
+        bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
         bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
         bSave ? LOCTEXT("SaveTitle", "Save and Load") :
         bOverwrite ? LOCTEXT("OverwriteTitle", "Overwrite manual save?") :
@@ -332,6 +334,33 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("FormationCommand", "Formation"), UABFormationScreen::StaticClass());
         Submenu(LOCTEXT("SaveCommand", "Save and Load"), UABSaveScreen::StaticClass());
         Submenu(LOCTEXT("WorldMapCommand", "World Map"), UABWorldMapScreen::StaticClass());
+        Submenu(LOCTEXT("FieldGuideCommand", "Field Guide"), UABFieldGuideScreen::StaticClass());
+    }
+
+    if (bFieldGuide)
+    {
+        static const TArray<TPair<FText, FText>> Topics = {
+            {LOCTEXT("GuideCombat", "Combat"),
+             LOCTEXT("GuideCombatText", "The five warriors act before the enemy turn. Read the foe's intent before choosing Strike, Guard, or a technique. Guard when an enemy telegraphs a heavy hit. To reveal a foe's HP, choose Analyze with F or the top face button, then confirm the target. Analyzing spends the acting warrior's turn.")},
+            {LOCTEXT("GuideEquipment", "Equipment"),
+             LOCTEXT("GuideEquipmentText", "Use the shoulder buttons or Page Up and Page Down to change warriors in Equipment. Each item shows how equipping or removing it changes max HP, power, and armor. Confirm to apply the change. Shields need a compatible one-handed weapon.")},
+            {LOCTEXT("GuideTravel", "Travel and saves"),
+             LOCTEXT("GuideTravelText", "Choose a local exit on the World Map to mark it on your compass. Walk to the exit and interact to travel. Waystations can save a checkpoint. The Save and Load screen tells you whether you can write a manual save at your current location.")}
+        };
+        for (int32 TopicIndex = 0; TopicIndex < Topics.Num(); ++TopicIndex)
+        {
+            Button(TAttribute<FText>::CreateLambda([this, TopicIndex]
+            {
+                return TopicIndex == HelpTopicIndex
+                    ? FText::Format(LOCTEXT("GuideCurrentTopic", "{0}  (Selected)"), Topics[TopicIndex].Key)
+                    : Topics[TopicIndex].Key;
+            }), FOnClicked::CreateWeakLambda(this, [this, TopicIndex]
+            {
+                HelpTopicIndex = TopicIndex;
+                return FReply::Handled();
+            }));
+        }
+        Label(TAttribute<FText>::CreateLambda([this] { return Topics[HelpTopicIndex].Value; }));
     }
 
     if (bWorldMap)

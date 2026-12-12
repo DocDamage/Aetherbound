@@ -1,4 +1,3 @@
-#include "GameFramework/GameModeBase.h"
 #include "ABChapterPlaytest.h"
 
 #if !UE_BUILD_SHIPPING
@@ -8,6 +7,7 @@
 #include "Engine/LocalPlayer.h"
 #include "JRPGUIMenuRouter.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/GameModeBase.h"
 #include "../Movement/ABExplorer.h"
 #include "../Party/ABFieldAppearance.h"
 #include "../Party/ABOpeningGathering.h"
@@ -1137,6 +1137,33 @@ struct FQuestRun
         {
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Expect(TEXT("Open the Field Guide and select a lesson with the controller"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 11; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const auto* Guide = Cast<UABFieldGuideScreen>(Router->GetTop());
+            if (!Guide || !UGameplayStatics::IsGamePaused(&Scene.World))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Guide->GetHelpTopicIndex() == 1;
+        });
+        Capture(TEXT("CampaignFieldGuide.png"));
+        Expect(TEXT("Return from the Field Guide and resume exploration"), [](const FScene& Scene)
+        {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            const bool bReturned = Router->GetDepth() == 1;
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
     }
 
