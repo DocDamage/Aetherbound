@@ -110,6 +110,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Party Battle")
     void CancelTargetSelection();
 
+    static FText DescribeMemberTechnique(FName Member);
+    static FText DescribeMemberStats(FName Member, const FABGearStats& Gear);
+
     void DrawBattle(UCanvas& Canvas) const;
 
     FABPartyBattleFinished OnBattleFinished;

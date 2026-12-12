@@ -3,6 +3,7 @@
 #include "ABPlayerController.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Party/ABPartyGear.h"
+#include "../Party/ABPartyBattleComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
 #include "JRPGUIMenuRouter.h"
@@ -44,73 +45,220 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     AABPlayerController* Player = GetOwningPlayer<AABPlayerController>();
     UJRPGUIMenuRouter* Router = Player->GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
     const bool bInventory = IsA<UABInventoryScreen>();
-    TSharedRef<SVerticalBox> Body = SNew(SVerticalBox);
-    const FLinearColor Brass(FColor::FromHex(TEXT("C1A064")));
-    const FLinearColor Ink(FColor::FromHex(TEXT("E9DFCA")));
-    const auto Label = [&Body, Ink](const FText& Text, bool bHeading = false)
+    const bool bEquipment = IsA<UABEquipmentScreen>();
+    const bool bStatus = IsA<UABStatusScreen>();
+    const bool bSkills = IsA<UABSkillsScreen>();
+    const bool bMemberScreen = bEquipment || bStatus || bSkills;
+    const bool bRoot = !bInventory && !bMemberScreen;
+    const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
+    const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
-        Body->AddSlot().AutoHeight().Padding(0, 6)[SNew(STextBlock).Text(Text).ColorAndOpacity(Ink)
-            .Font(FCoreStyle::GetDefaultFontStyle(bHeading ? "Bold" : "Regular", bHeading ? 34 : 19))];
+        return GetDefault<AABFuriousFiveExplorer>()->Roster[MemberIndex];
+    };
+
+    const FLinearColor Brass(FColor::FromHex(TEXT("C1A064")));
+    const FLinearColor Ink(FColor::FromHex(TEXT("F5EBD7")));
+    const auto Text = [Player, Ink](TAttribute<FText> Value, bool bHeading = false)
+    {
+        return SNew(STextBlock).Text(Value).ColorAndOpacity(Ink).AutoWrapText(true)
+            .Font_Lambda([Player, bHeading]
+            {
+                const int32 Size = bHeading ? 30 : 18;
+                return FCoreStyle::GetDefaultFontStyle(bHeading ? "Bold" : "Regular",
+                    Player->bLargeCampaignMenuText ? Size * 3 / 2 : Size);
+            });
+    };
+
+    TSharedRef<SVerticalBox> Frame = SNew(SVerticalBox);
+    TSharedRef<SScrollBox> Body = SNew(SScrollBox)
+        .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll);
+    const auto Label = [&Body, &Text](TAttribute<FText> Value)
+    {
+        Body->AddSlot().Padding(8, 6)[Text(Value)];
     };
     FirstAction.Reset();
-    const auto Button = [this, &Body](const FText& Text, FOnClicked Action)
+    const auto Button = [this, &Body, &Text](TAttribute<FText> Value, FOnClicked Action)
     {
-        TSharedRef<SButton> Row = SNew(SButton).ContentPadding(FMargin(14, 8)).OnClicked(Action)
-            [SNew(STextBlock).Text(Text).Font(FCoreStyle::GetDefaultFontStyle("Bold", 18))];
+        TSharedRef<SButton> Row = SNew(SButton).ContentPadding(FMargin(12, 7))
+            .ButtonColorAndOpacity(FLinearColor(0.17f, 0.15f, 0.12f, 1))
+            .OnClicked(Action)[Text(Value)];
         if (!FirstAction.IsValid())
         {
             FirstAction = Row;
         }
-        Body->AddSlot().AutoHeight().Padding(0, 4)[Row];
-    };
-    Label(bInventory ? LOCTEXT("InventoryTitle", "Inventory") : LOCTEXT("MainTitle", "Aetherbound"), true);
-    Label(FText::Format(LOCTEXT("PartyTotals", "Party rank {0}   |   Gold {1}"),
-        Player->GetPartyRank(), Player->GetPartyGold()));
-    if (bInventory)
-    {
-        TSharedRef<SScrollBox> Items = SNew(SScrollBox);
-        int32 Count = 0;
-        for (const FABGearItem& Item : ABPartyGear::Catalog())
-        {
-            if (Player->OwnsGear(Item.Id))
+        Body->AddSlot().Padding(8, 3)
+        [
+            SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(2)
+            .BorderBackgroundColor_Lambda([WeakRow = TWeakPtr<SButton>(Row)]
             {
-                Items->AddSlot().Padding(8, 4)[SNew(STextBlock).AutoWrapText(true)
-                    .Font(FCoreStyle::GetDefaultFontStyle("Regular", 18)).ColorAndOpacity(Ink)
-                    .Text(FText::Format(LOCTEXT("Item", "{0}   {1}"), Item.Name, ABPartyGear::DescribeEffects(Item.Stats)))];
-                ++Count;
-            }
+                const TSharedPtr<SButton> Pinned = WeakRow.Pin();
+                return Pinned && Pinned->HasKeyboardFocus() ? FLinearColor::White : FLinearColor::Transparent;
+            })
+            [Row]
+        ];
+        return Row;
+    };
+
+    const FText Title = bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
+        bEquipment ? LOCTEXT("EquipmentTitle", "Equipment") :
+        bStatus ? LOCTEXT("StatusTitle", "Status") :
+        bSkills ? LOCTEXT("SkillsTitle", "Skills") : LOCTEXT("MainTitle", "The Sun We Owe");
+    Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(Title, true)];
+    Frame->AddSlot().FillHeight(1)[Body];
+
+    if (bRoot)
+    {
+        Label(FText::Format(LOCTEXT("PartyTotals", "Party rank {0}   |   Gold {1}"),
+            Player->GetPartyRank(), Player->GetPartyGold()));
+        TArray<FText> Names;
+        for (const auto& Member : Roster)
+        {
+            Names.Add(Member.DisplayName);
         }
-        if (Count == 0)
+        Label(FText::Join(FText::FromString(TEXT("  /  ")), Names));
+        const auto Submenu = [this, Router, &Button](FText Caption, TSubclassOf<UJRPGUIScreen> Screen)
+        {
+            const TSharedRef<TWeakPtr<SWidget>> ReturnFocus = MakeShared<TWeakPtr<SWidget>>();
+            *ReturnFocus = Button(Caption, FOnClicked::CreateWeakLambda(this, [this, Router, Screen, ReturnFocus]
+            {
+                FirstAction = *ReturnFocus;
+                Router->Push(Screen);
+                return FReply::Handled();
+            }));
+        };
+        Submenu(LOCTEXT("Inventory", "Inventory"), UABInventoryScreen::StaticClass());
+        Submenu(LOCTEXT("Equipment", "Equipment"), UABEquipmentScreen::StaticClass());
+        Submenu(LOCTEXT("Status", "Status"), UABStatusScreen::StaticClass());
+        Submenu(LOCTEXT("Skills", "Skills"), UABSkillsScreen::StaticClass());
+        Button(TAttribute<FText>::CreateLambda([Player]
+        {
+            return Player->bLargeCampaignMenuText ? LOCTEXT("LargeTextOn", "Menu text size: 150%")
+                : LOCTEXT("LargeTextOff", "Menu text size: 100%");
+        }), FOnClicked::CreateWeakLambda(this, [Player]
+        {
+            Player->bLargeCampaignMenuText = !Player->bLargeCampaignMenuText;
+            return FReply::Handled();
+        }));
+    }
+
+    if (bMemberScreen && !Roster.IsEmpty())
+    {
+        Frame->InsertSlot(1).AutoHeight().Padding(8, 4)[Text(TAttribute<FText>::CreateLambda([SelectedMember, this, Count = Roster.Num()]
+        {
+            return FText::Format(LOCTEXT("MemberHeading", "{0}  ({1}/{2})"),
+                SelectedMember().DisplayName, MemberIndex + 1, Count);
+        }))];
+        Button(LOCTEXT("PreviousMember", "Previous party member"), FOnClicked::CreateWeakLambda(this, [this]
+        {
+            SwitchMember(-1);
+            return FReply::Handled();
+        }));
+        Button(LOCTEXT("NextMember", "Next party member"), FOnClicked::CreateWeakLambda(this, [this]
+        {
+            SwitchMember(1);
+            return FReply::Handled();
+        }));
+        if (bSkills)
+        {
+            Label(TAttribute<FText>::CreateLambda([SelectedMember]
+            {
+                return UABPartyBattleComponent::DescribeMemberTechnique(SelectedMember().MemberId);
+            }));
+        }
+        else
+        {
+            Label(TAttribute<FText>::CreateLambda([Player, SelectedMember]
+            {
+                const FName Id = SelectedMember().MemberId;
+                return UABPartyBattleComponent::DescribeMemberStats(Id, Player->GetBattleGear(Id));
+            }));
+            Label(TAttribute<FText>::CreateLambda([Player, SelectedMember]
+            {
+                const FABGearLoadout Gear = Player->GetGearLoadout(SelectedMember().MemberId);
+                const auto Name = [](FName Id)
+                {
+                    const FABGearItem* Item = ABPartyGear::Find(Id);
+                    return Item ? Item->Name : LOCTEXT("EmptySlot", "Empty");
+                };
+                return FText::Format(LOCTEXT("Loadout", "Main hand: {0}\nOff hand: {1}\nArmor: {2}"),
+                    Name(Gear.Weapon), Name(Gear.OffHand), Name(Gear.Armor));
+            }));
+        }
+        if (bEquipment)
+        {
+            Button(TAttribute<FText>::CreateLambda([this]
+            {
+                return bOffHand ? LOCTEXT("OffHand", "Weapon slot: Off hand") : LOCTEXT("MainHand", "Weapon slot: Main hand");
+            }), FOnClicked::CreateWeakLambda(this, [this]
+            {
+                bOffHand = !bOffHand;
+                return FReply::Handled();
+            }));
+        }
+    }
+
+    if (bInventory || (bEquipment && !Roster.IsEmpty()))
+    {
+        const auto Items = Player->GetGearMenuItems();
+        if (Items.IsEmpty())
         {
             Label(LOCTEXT("Empty", "No equipment in inventory."));
         }
-        Body->AddSlot().AutoHeight()[SNew(SBox).MaxDesiredHeight(300)[Items]];
-    }
-    else
-    {
-        for (const FABFuriousFiveMember& Member : GetDefault<AABFuriousFiveExplorer>()->Roster)
+        for (const FABGearItem* Item : Items)
         {
-            Label(Member.DisplayName);
+            if (bInventory)
+            {
+                Label(FText::Format(LOCTEXT("Item", "{0}\n{1}"), Item->Name, ABPartyGear::DescribeEffects(Item->Stats)));
+                continue;
+            }
+            Button(TAttribute<FText>::CreateLambda([this, Player, Item, SelectedMember]
+            {
+                const FName Warrior = SelectedMember().MemberId;
+                const bool bUseOffHand = Item->IsShield() || (Item->IsWeapon() && bOffHand);
+                const FName Slotted = bUseOffHand ? Player->GetEquippedOffHand(Warrior)
+                    : Player->GetEquippedGear(Warrior, Item->IsWeapon());
+                const FText Action = Item->Id == Slotted ? LOCTEXT("RemoveItem", "Unequip") :
+                    !Item->CanEquip(Warrior) || (bUseOffHand && !ABPartyGear::CanEquipOffHand(Warrior,
+                        *Item, ABPartyGear::Find(Player->GetEquippedGear(Warrior, true))))
+                        ? LOCTEXT("UnavailableItem", "Unavailable") : LOCTEXT("EquipItem", "Equip");
+                return FText::Format(LOCTEXT("EquipmentRow", "{0}   |   {1}\n{2}"),
+                    Item->Name, Action, ABPartyGear::DescribeEffects(Item->Stats));
+            }), FOnClicked::CreateWeakLambda(this, [this, Player, Item, SelectedMember]
+            {
+                Player->ChangeEquipment(SelectedMember().MemberId, Item->Id, bOffHand);
+                EquipmentNotice = Player->GetWaystationNotice();
+                return FReply::Handled();
+            }));
         }
-        Button(LOCTEXT("Inventory", "Inventory"), FOnClicked::CreateWeakLambda(this, [Router]
+        if (bEquipment)
         {
-            Router->Push(UABInventoryScreen::StaticClass());
-            return FReply::Handled();
-        }));
-        Button(LOCTEXT("Equipment", "Equipment"), FOnClicked::CreateWeakLambda(this, [Player, Router]
-        {
-            Router->CloseAll();
-            Player->ToggleEquipment();
-            return FReply::Handled();
-        }));
+            Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(TAttribute<FText>::CreateLambda([this]
+            {
+                return EquipmentNotice;
+            }))];
+        }
     }
-    Button(bInventory ? LOCTEXT("Back", "Back") : LOCTEXT("Resume", "Resume"),
+
+    Button(bRoot ? LOCTEXT("Resume", "Resume") : LOCTEXT("Back", "Back"),
         FOnClicked::CreateWeakLambda(this, [Router] { Router->Back(); return FReply::Handled(); }));
-    return SNew(SBorder).HAlign(HAlign_Center).VAlign(VAlign_Center)
+    Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(bMemberScreen
+        ? LOCTEXT("MemberControls", "Shoulders or Page Up / Down: Party member   |   Menu: Resume")
+        : LOCTEXT("MenuControls", "Menu or M: Resume   |   B or Esc: Back"))];
+    return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(FMargin(16, 14))
         .BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("101010ED"))))
         [SNew(SBox).WidthOverride(760)
-            [SNew(SBorder).Padding(2).BorderBackgroundColor(Brass)
-                [SNew(SBorder).Padding(30).BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("242323"))))[Body]]]];
+            [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(2).BorderBackgroundColor(Brass)
+                [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(16).BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("242323"))))[Frame]]]];
+}
+
+void UABCampaignMenu::SwitchMember(int32 Direction)
+{
+    const int32 Count = GetDefault<AABFuriousFiveExplorer>()->Roster.Num();
+    if (Count > 0)
+    {
+        MemberIndex = (MemberIndex + Direction + Count) % Count;
+        EquipmentNotice = FText::GetEmpty();
+    }
 }
 
 FReply UABCampaignMenu::NativeOnFocusReceived(const FGeometry& Geometry, const FFocusEvent& Event)
@@ -131,13 +279,25 @@ void UABCampaignMenu::ReleaseSlateResources(bool bReleaseChildren)
 FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
     const FKey Key = Event.GetKey();
-    if (!IsA<UABInventoryScreen>() && (Key == EKeys::Enter || Key == EKeys::Gamepad_FaceButton_Bottom) &&
-        HasKeyboardFocus())
+    if (Key == EKeys::M || Key == EKeys::Gamepad_Special_Right)
     {
-        GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->Push(UABInventoryScreen::StaticClass());
+        GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->CloseAll();
         return FReply::Handled();
     }
-    if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)
+    if (IsA<UABEquipmentScreen>() || IsA<UABSkillsScreen>() || IsA<UABStatusScreen>())
+    {
+        if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::PageUp)
+        {
+            SwitchMember(-1);
+            return FReply::Handled();
+        }
+        if (Key == EKeys::Gamepad_RightShoulder || Key == EKeys::PageDown)
+        {
+            SwitchMember(1);
+            return FReply::Handled();
+        }
+    }
+    if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right)
     {
         GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->Back();
         return FReply::Handled();

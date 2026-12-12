@@ -141,6 +141,7 @@ public:
     int32 GetGearCursor() const { return GearCursor; }
     int32 GetGearWarrior() const { return GearWarrior; }
     bool OwnsGear(FName Item) const;
+    void ChangeEquipment(FName Warrior, FName Item, bool bOffHand, bool bAllowPurchase = false);
     TArray<const FABGearItem*> GetGearMenuItems() const;
 
     UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
@@ -161,6 +162,7 @@ public:
 
     void Interact();
     void OpenCampaignMenu();
+    bool bLargeCampaignMenuText = false;
     virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
     void ToggleEquipment();
     bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }

@@ -34,15 +34,15 @@ struct FWarrior
 const TArray<FWarrior>& Warriors()
 {
     static const TArray<FWarrior> Party = {
-        { TEXT("DragonMaster"), LOCTEXT("DragonMaster", "DragonMaster"), 28, 8, ETechnique::PiercingThrust,
+        { TEXT("DragonMaster"), LOCTEXT("DragonMaster", "Ren Vael"), 28, 8, ETechnique::PiercingThrust,
             LOCTEXT("PiercingThrust", "Piercing Thrust"), LOCTEXT("ThrustHelp", "Strike one foe for double damage.") },
-        { TEXT("ArmedTurtle"), LOCTEXT("ArmedTurtle", "Armed Turtle"), 34, 6, ETechnique::ShieldWall,
+        { TEXT("ArmedTurtle"), LOCTEXT("ArmedTurtle", "Brask"), 34, 6, ETechnique::ShieldWall,
             LOCTEXT("ShieldWall", "Shield Wall"), LOCTEXT("ShieldWallHelp", "Guard all conscious warriors for this round.") },
-        { TEXT("GalanMonster"), LOCTEXT("GalanMonster", "Galan Monster"), 32, 9, ETechnique::HammerBreak,
+        { TEXT("GalanMonster"), LOCTEXT("GalanMonster", "Vesk"), 32, 9, ETechnique::HammerBreak,
             LOCTEXT("HammerBreak", "Hammer Break"), LOCTEXT("HammerHelp", "Strike one foe and interrupt its next move.") },
-        { TEXT("Panda"), LOCTEXT("Panda", "Panda"), 26, 7, ETechnique::SweepingBlade,
+        { TEXT("Panda"), LOCTEXT("Panda", "Tamsin"), 26, 7, ETechnique::SweepingBlade,
             LOCTEXT("SweepingBlade", "Sweeping Blade"), LOCTEXT("SweepHelp", "Strike one foe harder and graze every other foe.") },
-        { TEXT("GodBeing"), LOCTEXT("GodBeing", "God Being"), 24, 6, ETechnique::Rally,
+        { TEXT("GodBeing"), LOCTEXT("GodBeing", "Aurel"), 24, 6, ETechnique::Rally,
             LOCTEXT("Rally", "Rally"), LOCTEXT("RallyHelp", "Restore 7 HP to the party and revive one fallen warrior.") },
     };
     return Party;
@@ -67,6 +67,22 @@ bool IsSupportTechnique(int32 Warrior)
     return Technique == ETechnique::ShieldWall || Technique == ETechnique::Rally;
 }
 
+}
+
+FText UABPartyBattleComponent::DescribeMemberTechnique(FName Member)
+{
+    const auto* Warrior = ABPartyBattle::Warriors().FindByPredicate(
+        [Member](const ABPartyBattle::FWarrior& Entry) { return Entry.Id == Member; });
+    return Warrior ? FText::Format(LOCTEXT("TechniqueSummary", "{0}\n{1}\nOnce per battle."),
+        Warrior->TechniqueName, Warrior->TechniqueHelp) : FText::GetEmpty();
+}
+
+FText UABPartyBattleComponent::DescribeMemberStats(FName Member, const FABGearStats& Gear)
+{
+    const auto* Warrior = ABPartyBattle::Warriors().FindByPredicate(
+        [Member](const ABPartyBattle::FWarrior& Entry) { return Entry.Id == Member; });
+    return Warrior ? FText::Format(LOCTEXT("MemberStats", "Max HP {0}   Power {1}   Armor {2}"),
+        Warrior->MaxHealth + Gear.Health, Warrior->Power + Gear.Power, Gear.Armor) : FText::GetEmpty();
 }
 
 bool UABPartyBattleComponent::StartBattle()
@@ -1094,7 +1110,7 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
 
     Rect(0.0f, 0.0f, 294.0f, 353.0f, Panel);
     Rect(0.0f, 0.0f, 294.0f, 3.0f, Tide);
-    Text(19.0f, 14.0f, LOCTEXT("PartyTitle", "Furious Five"), Medium, Ink, 1.22f);
+    Text(19.0f, 14.0f, LOCTEXT("PartyTitle", "The Fivefold"), Medium, Ink, 1.22f);
     const auto& Party = ABPartyBattle::Warriors();
     for (int32 Index = 0; Index < RosterSize; ++Index)
     {

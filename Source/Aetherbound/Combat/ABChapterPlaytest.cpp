@@ -257,6 +257,13 @@ struct FQuestRun
         });
     }
 
+    static void SendMenuKey(const FKey& Key)
+    {
+        const FKeyEvent Event(Key, FModifierKeysState(), 0, false, 0, 0);
+        FSlateApplication::Get().ProcessKeyDownEvent(Event);
+        FSlateApplication::Get().ProcessKeyUpEvent(Event);
+    }
+
     void Capture(FString Filename)
     {
         if (!bCapture)
@@ -264,15 +271,24 @@ struct FQuestRun
             return;
         }
         const FString Label = TEXT("Capture ") + Filename;
-        Add(Label, [this, Filename = MoveTemp(Filename), bWaitingForFrame = false](const FScene& Scene) mutable
+        Add(Label, [this, Filename = MoveTemp(Filename), bWaitingForFrame = false, CaptureFrame = uint64(0)](const FScene& Scene) mutable
         {
             const FString Folder = EvidenceFolder(*Spec);
             FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Folder);
-            if (Filename == TEXT("CampaignMainMenu.png") || Filename == TEXT("CampaignInventory.png"))
+            if (Filename.StartsWith(TEXT("Campaign")))
             {
+                if (!bWaitingForFrame)
+                {
+                    bWaitingForFrame = true;
+                    CaptureFrame = GFrameCounter + 2;
+                }
+                if (GFrameCounter < CaptureFrame)
+                {
+                    return EStepResult::Waiting;
+                }
                 UJRPGUIScreen* Screen = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->GetTop();
                 TArray<FColor> Pixels;
-                FIntVector Size;
+                FIntVector Size = FIntVector::ZeroValue;
                 if (!Screen || !FSlateApplication::Get().TakeScreenshot(Screen->TakeWidget(), Pixels, Size))
                 {
                     return Fail(TEXT("Could not capture the active campaign screen"));
@@ -681,6 +697,59 @@ struct FQuestRun
             FSlateApplication::Get().ProcessKeyDownEvent(Escape);
             FSlateApplication::Get().ProcessKeyUpEvent(Escape);
             return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Expect(TEXT("Open the campaign menu and enable 150 percent text via gamepad"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 4; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Scene.Player.bLargeCampaignMenuText;
+        });
+        Expect(TEXT("Open Equipment with the D-pad and switch members with the shoulders"), [](const FScene& Scene)
+        {
+            for (int32 Index = 0; Index < 3; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Up);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const auto* Screen = Cast<UABEquipmentScreen>(Router->GetTop());
+            if (!Screen)
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_LeftShoulder);
+            const bool bWrapped = Screen->GetSelectedMemberIndex() == 4;
+            SendMenuKey(EKeys::Gamepad_RightShoulder);
+            return bWrapped && Screen->GetSelectedMemberIndex() == 0 && UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Capture(TEXT("CampaignEquipmentLarge.png"));
+        Expect(TEXT("Restore Equipment focus and open Status"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            return Cast<UABStatusScreen>(Router->GetTop()) != nullptr;
+        });
+        Capture(TEXT("CampaignStatusLarge.png"));
+        Expect(TEXT("Restore Status focus and open Skills"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            return Cast<UABSkillsScreen>(Router->GetTop()) != nullptr;
+        });
+        Capture(TEXT("CampaignSkillsLarge.png"));
+        Expect(TEXT("Quick resume from Skills and release the world pause"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            return Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
         CheckOpenLedge();
     }

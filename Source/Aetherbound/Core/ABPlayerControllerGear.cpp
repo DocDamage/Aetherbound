@@ -246,21 +246,31 @@ void AABPlayerController::NextGearWarrior()
 void AABPlayerController::ConfirmEquipment()
 {
     const auto Items = GetGearMenuItems();
-    if (!Items.IsValidIndex(GearCursor) || !GearRoster().IsValidIndex(GearWarrior) || !BuildingSave)
+    if (Items.IsValidIndex(GearCursor) && GearRoster().IsValidIndex(GearWarrior))
+    {
+        ChangeEquipment(GearRoster()[GearWarrior].MemberId, Items[GearCursor]->Id, bGearOffHand, bShopping);
+    }
+}
+
+void AABPlayerController::ChangeEquipment(FName Warrior, FName ItemId, bool bOffHand, bool bAllowPurchase)
+{
+    const FABGearItem* Selection = ABPartyGear::Find(ItemId);
+    const FABFuriousFiveMember* SelectedMember = GearRoster().FindByPredicate(
+        [Warrior](const FABFuriousFiveMember& Entry) { return Entry.MemberId == Warrior; });
+    if (!Selection || !SelectedMember || !BuildingSave)
     {
         return;
     }
-    const FABGearItem& Item = *Items[GearCursor];
-    const FName Warrior = GearRoster()[GearWarrior].MemberId;
+    const FABGearItem& Item = *Selection;
     if (!Item.CanEquip(Warrior))
     {
         SetWaystationNotice(Item.IsShield()
-            ? LOCTEXT("ShieldUsers", "Panda and Armed Turtle can equip shields.")
+            ? LOCTEXT("ShieldUsers", "Tamsin and Brask can equip shields.")
             : FText::Format(LOCTEXT("WrongWeapon", "{0} trains with {1}."),
-                GearRoster()[GearWarrior].DisplayName, ABPartyGear::WeaponFamily(Warrior).ToLower()));
+                SelectedMember->DisplayName, ABPartyGear::WeaponFamily(Warrior).ToLower()));
         return;
     }
-    const bool bUseOffHand = Item.IsShield() || (Item.IsWeapon() && bGearOffHand);
+    const bool bUseOffHand = Item.IsShield() || (Item.IsWeapon() && bOffHand);
     const FName Equipped = bUseOffHand ? GetEquippedOffHand(Warrior) : GetEquippedGear(Warrior, Item.IsWeapon());
     const bool bRemove = Equipped == Item.Id;
     if (bUseOffHand && !bRemove &&
@@ -277,7 +287,7 @@ void AABPlayerController::ConfirmEquipment()
         SetWaystationNotice(FText::Format(LOCTEXT("InsufficientRank", "{0} requires party rank {1}."), Item.Name, Item.MinimumRank));
         return;
     }
-    if (bBuy && (!bShopping || GetPartyGold() < Item.Price))
+    if (bBuy && (!bAllowPurchase || GetPartyGold() < Item.Price))
     {
         SetWaystationNotice(LOCTEXT("InsufficientGold", "The party needs more gold."));
         return;
@@ -334,7 +344,7 @@ void AABPlayerController::ConfirmEquipment()
     }
     SetWaystationNotice(bRemove ? LOCTEXT("GearRemoved", "Equipment returned to the shared inventory.")
                                 : FText::Format(LOCTEXT("GearEquipped", "{0} equipped {1}."),
-                                    GearRoster()[GearWarrior].DisplayName, Item.Name));
+                                    SelectedMember->DisplayName, Item.Name));
     if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
     {
         Audio->PlayEffect(bBuy ? TEXT("Item") : TEXT("UI"), bBuy ? TEXT("_coin_") : TEXT("_gear_select_"), {}, 0.48f);

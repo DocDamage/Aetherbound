@@ -214,14 +214,14 @@ AABFuriousFiveExplorer::AABFuriousFiveExplorer()
     GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
     Roster = {
-        MakeFuriousMember(LOCTEXT("DragonMaster", "DragonMaster"), TEXT("DragonMaster"), TEXT("dragon-master-hand-plants"),
+        MakeFuriousMember(LOCTEXT("DragonMaster", "Ren Vael"), TEXT("DragonMaster"), TEXT("dragon-master-hand-plants"),
             TEXT("dragon-master-locomotion")),
-        MakeFuriousMember(LOCTEXT("ArmedTurtle", "Armed Turtle"), TEXT("ArmedTurtle"), TEXT("armed-turtle-hand-plants"),
+        MakeFuriousMember(LOCTEXT("ArmedTurtle", "Brask"), TEXT("ArmedTurtle"), TEXT("armed-turtle-hand-plants"),
             TEXT("armed-turtle-locomotion")),
-        MakeFuriousMember(LOCTEXT("GalanMonster", "Galan Monster"), TEXT("GalanMonster"), TEXT("galan-monster-hand-plants"),
+        MakeFuriousMember(LOCTEXT("GalanMonster", "Vesk"), TEXT("GalanMonster"), TEXT("galan-monster-hand-plants"),
             TEXT("galan-monster-locomotion")),
-        MakeFuriousMember(LOCTEXT("Panda", "Panda"), TEXT("Panda"), TEXT("panda-hand-plants"), TEXT("panda-locomotion")),
-        MakeFuriousMember(LOCTEXT("GodBeing", "God Being"), TEXT("GodBeing"), TEXT("god-being-hand-plants"),
+        MakeFuriousMember(LOCTEXT("Panda", "Tamsin"), TEXT("Panda"), TEXT("panda-hand-plants"), TEXT("panda-locomotion")),
+        MakeFuriousMember(LOCTEXT("GodBeing", "Aurel"), TEXT("GodBeing"), TEXT("god-being-hand-plants"),
             TEXT("god-being-locomotion")),
     };
 }
