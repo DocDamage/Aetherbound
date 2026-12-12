@@ -779,6 +779,27 @@ struct FQuestRun
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        Expect(TEXT("Open Statistics with enlarged text and the controller"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 6; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            return Cast<UABStatisticsScreen>(Router->GetTop()) && Scene.Player.bLargeCampaignMenuText
+                && UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Capture(TEXT("CampaignStatisticsLarge.png"));
+        Expect(TEXT("Return from Statistics and restore exploration"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const bool bReturned = Router->GetDepth() == 1;
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         CheckOpenLedge();
     }
 

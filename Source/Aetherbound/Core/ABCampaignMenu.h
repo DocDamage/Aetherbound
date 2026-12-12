@@ -59,3 +59,9 @@ class UABJournalScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
+
+UCLASS()
+class UABStatisticsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};

@@ -54,7 +54,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bSkills = IsA<UABSkillsScreen>();
     const bool bMemberScreen = bEquipment || bStatus || bSkills;
     const bool bJournal = IsA<UABJournalScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal;
+    const bool bStatistics = IsA<UABStatisticsScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -108,7 +109,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         bEquipment ? LOCTEXT("EquipmentTitle", "Equipment") :
         bStatus ? LOCTEXT("StatusTitle", "Status") :
         bSkills ? LOCTEXT("SkillsTitle", "Skills") :
-        bJournal ? LOCTEXT("JournalTitle", "Wayfarer's Journal") : LOCTEXT("MainTitle", "The Sun We Owe");
+        bJournal ? LOCTEXT("JournalTitle", "Wayfarer's Journal") :
+        bStatistics ? LOCTEXT("StatisticsTitle", "Statistics") : LOCTEXT("MainTitle", "The Sun We Owe");
     Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(Title, true)];
     Frame->AddSlot().FillHeight(1)[Body];
 
@@ -146,6 +148,22 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
             return FReply::Handled();
         }));
         Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
+        Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
+    }
+
+    if (bStatistics)
+    {
+        Label(LOCTEXT("CombatRecords", "Combat"));
+        Label(FText::Format(LOCTEXT("ClearedEncounters", "Encounters cleared: {0}"), Player->GetClearedEncounterCount()));
+        Label(FText::Format(LOCTEXT("PartyProgress", "Party rank: {0}   |   Experience: {1}"),
+            Player->GetPartyRank(), Player->GetPartyExperience()));
+        Label(LOCTEXT("ExplorationRecords", "Exploration"));
+        Label(FText::Format(LOCTEXT("VisitedBuildings", "Buildings visited: {0}"), Player->GetVisitedBuildingCount()));
+        Label(FText::Format(LOCTEXT("RecordedDiscoveries", "Discoveries recorded: {0}"), Player->GetDiscoveryCount()));
+        Label(FText::Format(LOCTEXT("TrailProgress", "Eldervale trail: {0}/{1}"),
+            Player->GetEldervaleTrailCount(), Player->GetEldervaleTrailTotal()));
+        Label(LOCTEXT("CollectionRecords", "Collections"));
+        Label(FText::Format(LOCTEXT("GearOwned", "Equipment owned: {0}"), Player->GetOwnedGearCount()));
     }
 
     if (bJournal)

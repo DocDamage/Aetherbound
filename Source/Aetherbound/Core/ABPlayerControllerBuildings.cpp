@@ -376,3 +376,18 @@ void AABPlayerController::ReleaseInterior()
     }
     ExteriorDoor.Reset();
 }
+
+int32 AABPlayerController::GetVisitedBuildingCount() const
+{
+    return BuildingSave ? BuildingSave->VisitedBuildings.Num() : 0;
+}
+
+int32 AABPlayerController::GetClearedEncounterCount() const
+{
+    return BuildingSave ? BuildingSave->ClearedPartyEncounters.Num() : 0;
+}
+
+int32 AABPlayerController::GetOwnedGearCount() const
+{
+    return BuildingSave ? BuildingSave->OwnedGear.Num() : 0;
+}

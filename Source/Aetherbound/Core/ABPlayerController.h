@@ -178,6 +178,9 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Discoveries")
     int32 GetDiscoveryCount() const;
+    int32 GetVisitedBuildingCount() const;
+    int32 GetClearedEncounterCount() const;
+    int32 GetOwnedGearCount() const;
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Discoveries")
     int32 GetEldervaleTrailCount() const;
