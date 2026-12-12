@@ -162,7 +162,9 @@ public:
 
     void Interact();
     void OpenCampaignMenu();
-    bool bLargeCampaignMenuText = false;
+    bool UsesLargeCampaignMenuText() const { return bLargeCampaignMenuText; }
+    bool UsesHighContrastCampaignMenu() const { return bHighContrastCampaignMenu; }
+    void SetCampaignAccessibility(bool bLargeText, bool bHighContrast);
     virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
     void ToggleEquipment();
     bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }
@@ -328,6 +330,9 @@ private:
     bool bEquipmentOpen = false;
     bool bShopping = false;
     bool bGearOffHand = false;
+    void LoadCampaignAccessibility();
+    bool bLargeCampaignMenuText = false;
+    bool bHighContrastCampaignMenu = false;
     bool bCompassSetupAttempted = false;
     bool bResidentReplyPending = false;
 };

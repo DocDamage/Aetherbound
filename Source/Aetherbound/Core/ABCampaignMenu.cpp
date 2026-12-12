@@ -8,6 +8,7 @@
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
 #include "JRPGUIMenuRouter.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -17,6 +18,28 @@
 #include "Widgets/Text/STextBlock.h"
 
 #define LOCTEXT_NAMESPACE "ABCampaignMenu"
+
+namespace
+{
+constexpr TCHAR AccessibilitySection[] = TEXT("TheSunWeOwe.CampaignAccessibility");
+constexpr TCHAR LargeTextKey[] = TEXT("LargeText");
+constexpr TCHAR HighContrastKey[] = TEXT("HighContrast");
+}
+
+void AABPlayerController::LoadCampaignAccessibility()
+{
+    GConfig->GetBool(AccessibilitySection, LargeTextKey, bLargeCampaignMenuText, GGameUserSettingsIni);
+    GConfig->GetBool(AccessibilitySection, HighContrastKey, bHighContrastCampaignMenu, GGameUserSettingsIni);
+}
+
+void AABPlayerController::SetCampaignAccessibility(bool bLargeText, bool bHighContrast)
+{
+    bLargeCampaignMenuText = bLargeText;
+    bHighContrastCampaignMenu = bHighContrast;
+    GConfig->SetBool(AccessibilitySection, LargeTextKey, bLargeText, GGameUserSettingsIni);
+    GConfig->SetBool(AccessibilitySection, HighContrastKey, bHighContrast, GGameUserSettingsIni);
+    GConfig->Flush(false, GGameUserSettingsIni);
+}
 
 void AABPlayerController::OpenCampaignMenu()
 {
@@ -58,7 +81,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bEncyclopedia = IsA<UABEncyclopediaScreen>();
     const bool bRecordedLore = IsA<UABRecordedLoreScreen>();
     const bool bEncyclopediaItems = IsA<UABEncyclopediaItemsScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore;
+    const bool bAccessibility = IsA<UABAccessibilityScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -69,12 +93,15 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const FLinearColor Ink(FColor::FromHex(TEXT("F5EBD7")));
     const auto Text = [Player, Ink](TAttribute<FText> Value, bool bHeading = false)
     {
-        return SNew(STextBlock).Text(Value).ColorAndOpacity(Ink).AutoWrapText(true)
+        return SNew(STextBlock).Text(Value).ColorAndOpacity_Lambda([Player, Ink]
+        {
+            return FSlateColor(Player->UsesHighContrastCampaignMenu() ? FLinearColor::White : Ink);
+        }).AutoWrapText(true)
             .Font_Lambda([Player, bHeading]
             {
                 const int32 Size = bHeading ? 30 : 18;
                 return FCoreStyle::GetDefaultFontStyle(bHeading ? "Bold" : "Regular",
-                    Player->bLargeCampaignMenuText ? Size * 3 / 2 : Size);
+                    Player->UsesLargeCampaignMenuText() ? Size * 3 / 2 : Size);
             });
     };
 
@@ -108,7 +135,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bEncyclopediaItems ? LOCTEXT("KnownEquipmentTitle", "Known equipment") :
+    const FText Title = bAccessibility ? LOCTEXT("AccessibilityTitle", "Accessibility") :
+        bEncyclopediaItems ? LOCTEXT("KnownEquipmentTitle", "Known equipment") :
         bEncyclopedia ? LOCTEXT("EncyclopediaTitle", "Encyclopedia") :
         bRecordedLore ? LOCTEXT("RecordedLoreTitle", "Recorded lore") : bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
         bEquipment ? LOCTEXT("EquipmentTitle", "Equipment") :
@@ -143,18 +171,37 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("Equipment", "Equipment"), UABEquipmentScreen::StaticClass());
         Submenu(LOCTEXT("Status", "Status"), UABStatusScreen::StaticClass());
         Submenu(LOCTEXT("Skills", "Skills"), UABSkillsScreen::StaticClass());
-        Button(TAttribute<FText>::CreateLambda([Player]
-        {
-            return Player->bLargeCampaignMenuText ? LOCTEXT("LargeTextOn", "Menu text size: 150%")
-                : LOCTEXT("LargeTextOff", "Menu text size: 100%");
-        }), FOnClicked::CreateWeakLambda(this, [Player]
-        {
-            Player->bLargeCampaignMenuText = !Player->bLargeCampaignMenuText;
-            return FReply::Handled();
-        }));
+        Submenu(LOCTEXT("AccessibilityCommand", "Accessibility"), UABAccessibilityScreen::StaticClass());
         Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
         Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
         Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
+    }
+
+    if (bAccessibility)
+    {
+        Button(TAttribute<FText>::CreateLambda([Player]
+        {
+            return Player->UsesLargeCampaignMenuText() ? LOCTEXT("LargeTextOn", "Menu text size: 150%")
+                : LOCTEXT("LargeTextOff", "Menu text size: 100%");
+        }), FOnClicked::CreateWeakLambda(this, [Player]
+        {
+            Player->SetCampaignAccessibility(!Player->UsesLargeCampaignMenuText(), Player->UsesHighContrastCampaignMenu());
+            return FReply::Handled();
+        }));
+        Button(TAttribute<FText>::CreateLambda([Player]
+        {
+            return Player->UsesHighContrastCampaignMenu() ? LOCTEXT("ContrastOn", "High contrast: On")
+                : LOCTEXT("ContrastOff", "High contrast: Off");
+        }), FOnClicked::CreateWeakLambda(this, [Player]
+        {
+            Player->SetCampaignAccessibility(Player->UsesLargeCampaignMenuText(), !Player->UsesHighContrastCampaignMenu());
+            return FReply::Handled();
+        }));
+        Button(LOCTEXT("RestoreDefaults", "Restore defaults"), FOnClicked::CreateWeakLambda(this, [Player]
+        {
+            Player->SetCampaignAccessibility(false, false);
+            return FReply::Handled();
+        }));
     }
 
     if (bEncyclopedia)
@@ -338,8 +385,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(FMargin(16, 14))
         .BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("101010ED"))))
         [SNew(SBox).WidthOverride(760)
-            [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(2).BorderBackgroundColor(Brass)
-                [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(16).BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("242323"))))[Frame]]]];
+            [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(2).BorderBackgroundColor_Lambda([Player, Brass] { return Player->UsesHighContrastCampaignMenu() ? FLinearColor::White : Brass; })
+                [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(16).BorderBackgroundColor_Lambda([Player] { return Player->UsesHighContrastCampaignMenu() ? FLinearColor::Black : FLinearColor(FColor::FromHex(TEXT("242323"))); })[Frame]]]];
 }
 
 void UABCampaignMenu::TurnJournalPage(int32 Direction)

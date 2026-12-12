@@ -707,7 +707,27 @@ struct FQuestRun
                 SendMenuKey(EKeys::Gamepad_DPad_Down);
             }
             SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
-            return Scene.Player.bLargeCampaignMenuText;
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABAccessibilityScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            if (!Scene.Player.UsesLargeCampaignMenuText())
+            {
+                SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            }
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            if (!Scene.Player.UsesHighContrastCampaignMenu())
+            {
+                SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            }
+            return Scene.Player.UsesLargeCampaignMenuText() && Scene.Player.UsesHighContrastCampaignMenu();
+        });
+        Capture(TEXT("CampaignAccessibilityLarge.png"));
+        Expect(TEXT("Return from Accessibility and restore its focus"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            return Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->GetDepth() == 1;
         });
         Expect(TEXT("Open Equipment with the D-pad and switch members with the shoulders"), [](const FScene& Scene)
         {
@@ -788,7 +808,7 @@ struct FQuestRun
             }
             SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
             const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
-            return Cast<UABStatisticsScreen>(Router->GetTop()) && Scene.Player.bLargeCampaignMenuText
+            return Cast<UABStatisticsScreen>(Router->GetTop()) && Scene.Player.UsesLargeCampaignMenuText()
                 && UGameplayStatics::IsGamePaused(&Scene.World);
         });
         Capture(TEXT("CampaignStatisticsLarge.png"));

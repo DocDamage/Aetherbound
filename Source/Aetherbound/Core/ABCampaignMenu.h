@@ -83,3 +83,9 @@ class UABEncyclopediaItemsScreen : public UABInventoryScreen
 {
     GENERATED_BODY()
 };
+
+UCLASS()
+class UABAccessibilityScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
