@@ -357,15 +357,28 @@ void AABExplorationHUD::DrawOpeningGathering(const AABOpeningGathering& Gatherin
 
 void AABExplorationHUD::DrawInteraction(const FText& Message)
 {
+    if (Message.IsEmpty() || Canvas->ClipX <= 52.0f || Canvas->ClipY <= 62.0f)
+    {
+        return;
+    }
+
+    const auto* Player = CastChecked<AABPlayerController>(GetOwningPlayerController());
+    const bool bHighContrast = Player->UsesHighContrastCampaignMenu();
     const FString Text = Message.ToString();
     UFont* Font = GEngine->GetMediumFont();
     float Width, Height;
     Canvas->StrLen(Font, Text, Width, Height);
+    const float PreferredScale = Player->UsesLargeCampaignMenuText() ? 1.5f : 1.0f;
+    const float Scale = FMath::Min(PreferredScale, (Canvas->ClipX - 52.0f) / FMath::Max(Width, 1.0f));
+    Width *= Scale;
+    Height *= Scale;
     const float Left = (Canvas->ClipX - Width) * 0.5f;
     const float Top = Canvas->ClipY - Height - 55.0f;
-    DrawRect(FLinearColor(0.035f, 0.025f, 0.018f, 0.94f), Left - 14.0f, Top - 7.0f,
+    const FLinearColor Background = bHighContrast ? FLinearColor::Black : FLinearColor(0.035f, 0.025f, 0.018f, 0.94f);
+    const FLinearColor Ink = bHighContrast ? FLinearColor::White : FLinearColor(0.98f, 0.92f, 0.81f);
+    DrawRect(Background, Left - 14.0f, Top - 7.0f,
         Width + 28.0f, Height + 14.0f);
-    DrawText(Text, FLinearColor(0.98f, 0.92f, 0.81f), Left, Top, Font);
+    DrawText(Text, Ink, Left, Top, Font, Scale);
 }
 
 void AABExplorationHUD::DrawResidentConversation(const AABPlayerController& Player)
