@@ -25,6 +25,8 @@ private:
     TArray<FName> JournalEntries;
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
+    int32 FormationOrigin = INDEX_NONE;
+    FText FormationNotice;
     bool bOffHand = false;
     FText EquipmentNotice;
     TWeakPtr<SWidget> FirstAction;
@@ -104,6 +106,12 @@ class UABControlsScreen : public UABCampaignMenu
 
 UCLASS()
 class UABAudioSettingsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABFormationScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };

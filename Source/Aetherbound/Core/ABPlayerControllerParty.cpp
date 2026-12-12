@@ -89,6 +89,57 @@ void AABPlayerController::RestoreOpeningState()
     }
 }
 
+TArray<FName> AABPlayerController::GetBattlePositionOrder() const
+{
+    TArray<FName> Order;
+    if (BuildingSave)
+    {
+        for (FName Member : BuildingSave->BattlePositionOrder)
+        {
+            if (ABFieldParty::FindIndex(Member) != INDEX_NONE)
+            {
+                Order.AddUnique(Member);
+            }
+        }
+    }
+    for (const auto& Member : ABFieldParty::Roster())
+    {
+        Order.AddUnique(Member.MemberId);
+    }
+    return Order;
+}
+
+bool AABPlayerController::SetBattlePositionOrder(const TArray<FName>& Order)
+{
+    if (!BuildingSave || IsPartyInputModal() || GetActiveResident() || Order.Num() != ABFieldParty::Roster().Num())
+    {
+        return false;
+    }
+    TSet<FName> Seen;
+    for (FName Member : Order)
+    {
+        if (Seen.Contains(Member) || ABFieldParty::FindIndex(Member) == INDEX_NONE)
+        {
+            return false;
+        }
+        Seen.Add(Member);
+    }
+    const TArray<FName> Previous = BuildingSave->BattlePositionOrder;
+    const double PreviousHours = BuildingSave->WorldHours;
+    const bool bWasDirty = bExplorationSaveDirty;
+    BuildingSave->BattlePositionOrder = Order;
+    bExplorationSaveDirty = true;
+    FlushExplorationSave();
+    if (bExplorationSaveDirty)
+    {
+        BuildingSave->BattlePositionOrder = Previous;
+        BuildingSave->WorldHours = PreviousHours;
+        bExplorationSaveDirty = bWasDirty;
+        return false;
+    }
+    return true;
+}
+
 FName AABPlayerController::GetFieldRepresentative() const
 {
     return BuildingSave ? BuildingSave->FieldRepresentative : NAME_None;

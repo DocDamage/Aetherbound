@@ -938,7 +938,7 @@ void AABPartyBattleEncounter::RestoreCombatant(int32 Index)
     if (USkeletalMeshComponent* Mesh = Combatant(Index); Mesh && PartyStances.IsValidIndex(Index) && PartyStances[Index])
     {
         const FTransform Pose = Mesh->GetRelativeTransform();
-        ABPartyStage::PlaceWarrior(*Mesh, *PartyStances[Index], PartyMarks[Index]);
+        ABPartyStage::PlaceWarrior(*Mesh, *PartyStances[Index], GetBattlePartyMark(Index));
         Mesh->SetRelativeRotation(Pose.GetRotation());
         Mesh->SetComponentTickEnabled(false);
     }

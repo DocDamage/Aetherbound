@@ -86,7 +86,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bSettings = IsA<UABSettingsScreen>();
     const bool bControls = IsA<UABControlsScreen>();
     const bool bAudio = IsA<UABAudioSettingsScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio;
+    const bool bFormation = IsA<UABFormationScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -139,7 +140,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bSettings ? LOCTEXT("SettingsTitle", "Settings") :
+    const FText Title = bFormation ? LOCTEXT("FormationTitle", "Formation") :
+        bSettings ? LOCTEXT("SettingsTitle", "Settings") :
         bControls ? LOCTEXT("ControlsTitle", "Controls") :
         bAudio ? LOCTEXT("AudioTitle", "Audio") : bAccessibility ? LOCTEXT("AccessibilityTitle", "Accessibility") :
         bEncyclopediaItems ? LOCTEXT("KnownEquipmentTitle", "Known equipment") :
@@ -181,6 +183,61 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
         Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
         Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
+        Submenu(LOCTEXT("FormationCommand", "Formation"), UABFormationScreen::StaticClass());
+    }
+
+    if (bFormation)
+    {
+        Label(LOCTEXT("FormationHelp", "Choose two positions to swap their warriors. All five remain active."));
+        const int32 Count = Roster.Num();
+        for (int32 Position = 0; Position < Count; ++Position)
+        {
+            Button(TAttribute<FText>::CreateLambda([this, Player, Position]
+            {
+                const auto Order = Player->GetBattlePositionOrder();
+                const auto& Members = GetDefault<AABFuriousFiveExplorer>()->Roster;
+                const auto* Member = Order.IsValidIndex(Position) ? Members.FindByPredicate(
+                    [&Order, Position](const FABFuriousFiveMember& Entry) { return Entry.MemberId == Order[Position]; }) : nullptr;
+                return FText::Format(Position == FormationOrigin
+                    ? LOCTEXT("FormationSelected", "Position {0}   {1}   (Selected)")
+                    : LOCTEXT("FormationPosition", "Position {0}   {1}"),
+                    Position + 1, Member ? Member->DisplayName : FText::GetEmpty());
+            }), FOnClicked::CreateWeakLambda(this, [this, Player, Position]
+            {
+                if (FormationOrigin == INDEX_NONE)
+                {
+                    FormationOrigin = Position;
+                    FormationNotice = FText::GetEmpty();
+                }
+                else
+                {
+                    auto Order = Player->GetBattlePositionOrder();
+                    if (FormationOrigin != Position && Order.IsValidIndex(Position) && Order.IsValidIndex(FormationOrigin))
+                    {
+                        Order.Swap(FormationOrigin, Position);
+                        FormationNotice = Player->SetBattlePositionOrder(Order)
+                            ? LOCTEXT("FormationSaved", "Formation saved.")
+                            : LOCTEXT("FormationSaveFailed", "Formation could not be saved.");
+                    }
+                    FormationOrigin = INDEX_NONE;
+                }
+                return FReply::Handled();
+            }));
+        }
+        Button(LOCTEXT("FormationReset", "Restore original positions"), FOnClicked::CreateWeakLambda(this, [this, Player]
+        {
+            TArray<FName> Order;
+            for (const auto& Member : GetDefault<AABFuriousFiveExplorer>()->Roster)
+            {
+                Order.Add(Member.MemberId);
+            }
+            FormationOrigin = INDEX_NONE;
+            FormationNotice = Player->SetBattlePositionOrder(Order)
+                ? LOCTEXT("FormationRestored", "Original formation restored.")
+                : LOCTEXT("FormationRestoreFailed", "Formation could not be restored.");
+            return FReply::Handled();
+        }));
+        Label(TAttribute<FText>::CreateLambda([this] { return FormationNotice; }));
     }
 
     if (bSettings)

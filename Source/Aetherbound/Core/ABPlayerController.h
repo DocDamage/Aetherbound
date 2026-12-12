@@ -99,6 +99,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
     FName GetFieldRepresentative() const;
+    TArray<FName> GetBattlePositionOrder() const;
+    bool SetBattlePositionOrder(const TArray<FName>& Order);
 
     UFUNCTION(BlueprintPure, Category="Aetherbound|Party")
     bool HasCompletedOpening() const;

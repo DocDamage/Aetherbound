@@ -76,13 +76,16 @@ bool AABPartyBattleEncounter::ConfigurePartyStage(const TArray<FVector>& Marks, 
     }
     Modify();
     PartyMarks = Marks;
+    AuthoredPartyRotations.Reset();
     PartyStances = MoveTemp(Stances);
     for (int32 Index = 0; Index < PartyMeshes.Num(); ++Index)
     {
         USkeletalMeshComponent* Warrior = PartyMeshes[Index];
         Warrior->Modify();
         Warrior->SetSkeletalMeshAsset(Meshes[Index]);
-        Warrior->SetRelativeLocationAndRotation(Marks[Index], FRotator(0, (Facing - Marks[Index]).Rotation().Yaw - 90, 0));
+        const FRotator Rotation(0, (Facing - Marks[Index]).Rotation().Yaw - 90, 0);
+        Warrior->SetRelativeLocationAndRotation(Marks[Index], Rotation);
+        AuthoredPartyRotations.Add(Rotation);
     }
     return true;
 }
@@ -103,7 +106,27 @@ int32 AABPartyBattleEncounter::GetVisiblePartyCount() const
 void AABPartyBattleEncounter::BeginPlay()
 {
     Super::BeginPlay();
+    AuthoredPartyRotations.Reset();
+    for (const USkeletalMeshComponent* Warrior : PartyMeshes)
+    {
+        AuthoredPartyRotations.Add(Warrior->GetRelativeRotation());
+    }
     SetBattlePresentation(false);
+}
+
+void AABPartyBattleEncounter::SetBattlePositionSlots(const TArray<int32>& Slots)
+{
+    BattlePositionSlots = Slots;
+}
+
+FVector AABPartyBattleEncounter::GetBattlePartyMark(int32 Member) const
+{
+    const int32 Slot = BattlePositionSlots.IsValidIndex(Member) ? BattlePositionSlots[Member] : Member;
+    if (PartyMarks.IsValidIndex(Slot))
+    {
+        return PartyMarks[Slot];
+    }
+    return PartyMarks.IsValidIndex(Member) ? PartyMarks[Member] : FVector::ZeroVector;
 }
 
 void AABPartyBattleEncounter::SetBattlePresentation(bool bActive)
@@ -128,7 +151,12 @@ void AABPartyBattleEncounter::SetBattlePresentation(bool bActive)
         if (bActive && PartyMarks.IsValidIndex(Index) && PartyStances.IsValidIndex(Index) &&
             PartyStances[Index] && Warrior.GetSkeletalMeshAsset())
         {
-            ABPartyStage::PlaceWarrior(Warrior, *PartyStances[Index], PartyMarks[Index]);
+            const int32 Slot = BattlePositionSlots.IsValidIndex(Index) ? BattlePositionSlots[Index] : Index;
+            if (AuthoredPartyRotations.IsValidIndex(Slot))
+            {
+                Warrior.SetRelativeRotation(AuthoredPartyRotations[Slot]);
+            }
+            ABPartyStage::PlaceWarrior(Warrior, *PartyStances[Index], GetBattlePartyMark(Index));
         }
         else
         {

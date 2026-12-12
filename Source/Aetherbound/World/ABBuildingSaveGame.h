@@ -43,6 +43,9 @@ public:
     FName FieldRepresentative;
 
     UPROPERTY(SaveGame)
+    TArray<FName> BattlePositionOrder;
+
+    UPROPERTY(SaveGame)
     bool bOpeningGathered = false;
 
     UPROPERTY(SaveGame)

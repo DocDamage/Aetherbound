@@ -188,6 +188,7 @@ public:
     bool BeginContactAttack(int32 Attacker, int32 Target, UStaticMesh* Weapon, float Reach,
         FSimpleDelegate Impact, FSimpleDelegate Completed, bool bFromAbove = false, bool bTwoHanded = false,
         FSimpleDelegate Missed = {});
+    void SetBattlePositionSlots(const TArray<int32>& Slots);
     bool HasPartyStage() const { return PartyMarks.Num() == 5; }
 
     UFUNCTION(BlueprintPure, Category = "Party Battle")
@@ -446,6 +447,10 @@ private:
 
     UPROPERTY(VisibleAnywhere, Category = "Party Battle")
     TArray<FVector> PartyMarks;
+
+    TArray<int32> BattlePositionSlots;
+    TArray<FRotator> AuthoredPartyRotations;
+    FVector GetBattlePartyMark(int32 Member) const;
 
     bool bCleared = false;
     bool bBattlePresentation = false;

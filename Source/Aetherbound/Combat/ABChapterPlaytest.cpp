@@ -865,6 +865,32 @@ struct FQuestRun
             SendMenuKey(EKeys::Gamepad_Special_Right);
             return bEquipment && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        Expect(TEXT("Swap two formation positions with the controller"), [](const FScene& Scene)
+        {
+            const auto Before = Scene.Player.GetBattlePositionOrder();
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 8; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABFormationScreen>(Router->GetTop()) || Before.Num() != 5)
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto After = Scene.Player.GetBattlePositionOrder();
+            return After.Num() == 5 && After[0] == Before[1] && After[1] == Before[0];
+        });
+        Capture(TEXT("CampaignFormationLarge.png"));
+        Expect(TEXT("Resume from Formation"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         CheckOpenLedge();
     }
 

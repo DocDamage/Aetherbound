@@ -167,6 +167,16 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
     }
     if (Encounter)
     {
+        TArray<int32> Slots;
+        if (Player)
+        {
+            const TArray<FName> Order = Player->GetBattlePositionOrder();
+            for (const auto& Warrior : Party)
+            {
+                Slots.Add(Order.IndexOfByKey(Warrior.Id));
+            }
+        }
+        Encounter->SetBattlePositionSlots(Slots);
         Encounter->SetBattlePresentation(true);
         for (int32 Index = 0; Index < RosterSize; ++Index)
         {
