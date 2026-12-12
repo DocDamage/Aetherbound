@@ -752,6 +752,33 @@ struct FQuestRun
             const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
             return Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
         });
+        Expect(TEXT("Open the paused journal and turn pages with the controller"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            for (int32 Index = 0; Index < 5; ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const auto* Screen = Cast<UABJournalScreen>(Router->GetTop());
+            if (!Screen || !UGameplayStatics::IsGamePaused(&Scene.World))
+            {
+                return false;
+            }
+            const int32 Original = Screen->GetJournalIndex();
+            SendMenuKey(EKeys::Gamepad_RightShoulder);
+            return Screen->GetJournalIndex() == Original + 1 && !Scene.Player.IsJournalOpen();
+        });
+        Capture(TEXT("CampaignJournalLarge.png"));
+        Expect(TEXT("Close the paused journal and release the world pause"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const bool bReturned = Router->GetDepth() == 1;
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         CheckOpenLedge();
     }
 

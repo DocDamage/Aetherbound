@@ -199,6 +199,8 @@ public:
     int32 GetJournalPageIndex() const { return JournalPageIndex; }
     int32 GetJournalPageCount() const { return JournalPages.Num(); }
     const FABDiscoveryEntry* GetJournalEntry() const;
+    const FABDiscoveryEntry* FindJournalEntry(FName Selection) const;
+    void CollectJournalPages(TArray<FName>& Pages, FName& Selection) const;
     bool HasPendingExplorationSave() const { return bExplorationSaveDirty; }
 
 protected:

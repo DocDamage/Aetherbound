@@ -176,7 +176,11 @@ FName AABPlayerController::GetJournalSelection() const
 
 const FABDiscoveryEntry* AABPlayerController::GetJournalEntry() const
 {
-    const FName Selection = GetJournalSelection();
+    return FindJournalEntry(GetJournalSelection());
+}
+
+const FABDiscoveryEntry* AABPlayerController::FindJournalEntry(FName Selection) const
+{
     if (Selection == CourierPageId)
     {
         return GetCourierPage();
@@ -370,16 +374,12 @@ void AABPlayerController::ReadDiscovery(const AABDiscoveryMarker& Marker)
     }
 }
 
-void AABPlayerController::OpenJournal(FName Selection)
+void AABPlayerController::CollectJournalPages(TArray<FName>& Pages, FName& Selection) const
 {
-    if (!IsLocalController() || bJournalOpen || IsPartyInputModal() || !IsJournalAvailable())
-    {
-        return;
-    }
-    JournalPages.Reset();
+    Pages.Reset();
     for (const FTrailClue& Clue : GetEldervaleTrail())
     {
-        JournalPages.Add(Clue.Id);
+        Pages.Add(Clue.Id);
     }
     if (BuildingSave)
     {
@@ -388,21 +388,21 @@ void AABPlayerController::OpenJournal(FName Selection)
         Optional.Sort(FNameLexicalLess());
         for (const FName Id : Optional)
         {
-            JournalPages.AddUnique(Id);
+            Pages.AddUnique(Id);
         }
     }
     if (GetCourierPage())
     {
-        JournalPages.Add(CourierPageId);
+        Pages.Add(CourierPageId);
     }
     if (GetCatacombsPage())
     {
-        JournalPages.Add(CatacombsPageId);
+        Pages.Add(CatacombsPageId);
     }
     const bool bSelectMainQuest = Selection.IsNone();
     if (GetIronreachPage())
     {
-        JournalPages.Add(IronreachPageId);
+        Pages.Add(IronreachPageId);
         if (Selection.IsNone())
         {
             Selection = IronreachPageId;
@@ -410,7 +410,7 @@ void AABPlayerController::OpenJournal(FName Selection)
     }
     if (GetTidebreakPage())
     {
-        JournalPages.Add(TidebreakPageId);
+        Pages.Add(TidebreakPageId);
         if (bSelectMainQuest)
         {
             Selection = TidebreakPageId;
@@ -418,7 +418,7 @@ void AABPlayerController::OpenJournal(FName Selection)
     }
     if (GetNerathisPage())
     {
-        JournalPages.Add(NerathisPageId);
+        Pages.Add(NerathisPageId);
         const UWorld* World = GetWorld();
         if (bSelectMainQuest && World && UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()).StartsWith(
             TEXT("/Game/Aetherbound/World/Nerathis/")))
@@ -428,13 +428,22 @@ void AABPlayerController::OpenJournal(FName Selection)
     }
     if (GetCalamityPage())
     {
-        JournalPages.Add(CalamityPageId);
+        Pages.Add(CalamityPageId);
         const UWorld* World = GetWorld();
         if (bSelectMainQuest && World && IsCalamityRegion(UWorld::RemovePIEPrefix(World->GetOutermost()->GetName())))
         {
             Selection = CalamityPageId;
         }
     }
+}
+
+void AABPlayerController::OpenJournal(FName Selection)
+{
+    if (!IsLocalController() || bJournalOpen || IsPartyInputModal() || !IsJournalAvailable())
+    {
+        return;
+    }
+    CollectJournalPages(JournalPages, Selection);
     JournalPageIndex = FMath::Max(0, JournalPages.IndexOfByKey(Selection));
     bJournalOpen = true;
     SetIgnoreMoveInput(true);

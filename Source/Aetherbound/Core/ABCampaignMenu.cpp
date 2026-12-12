@@ -3,6 +3,7 @@
 #include "ABPlayerController.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Party/ABPartyGear.h"
+#include "../World/ABDiscoveryMarker.h"
 #include "../Party/ABPartyBattleComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "InputCoreTypes.h"
@@ -52,7 +53,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bStatus = IsA<UABStatusScreen>();
     const bool bSkills = IsA<UABSkillsScreen>();
     const bool bMemberScreen = bEquipment || bStatus || bSkills;
-    const bool bRoot = !bInventory && !bMemberScreen;
+    const bool bJournal = IsA<UABJournalScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -105,7 +107,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const FText Title = bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
         bEquipment ? LOCTEXT("EquipmentTitle", "Equipment") :
         bStatus ? LOCTEXT("StatusTitle", "Status") :
-        bSkills ? LOCTEXT("SkillsTitle", "Skills") : LOCTEXT("MainTitle", "The Sun We Owe");
+        bSkills ? LOCTEXT("SkillsTitle", "Skills") :
+        bJournal ? LOCTEXT("JournalTitle", "Wayfarer's Journal") : LOCTEXT("MainTitle", "The Sun We Owe");
     Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(Title, true)];
     Frame->AddSlot().FillHeight(1)[Body];
 
@@ -141,6 +144,37 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         {
             Player->bLargeCampaignMenuText = !Player->bLargeCampaignMenuText;
             return FReply::Handled();
+        }));
+        Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
+    }
+
+    if (bJournal)
+    {
+        FName Selection = Player->GetJournalSelection();
+        Player->CollectJournalPages(JournalEntries, Selection);
+        JournalIndex = FMath::Max(0, JournalEntries.IndexOfByKey(Selection));
+        Button(LOCTEXT("PreviousJournal", "Previous page"), FOnClicked::CreateWeakLambda(this, [this]
+        {
+            TurnJournalPage(-1);
+            return FReply::Handled();
+        }));
+        Button(LOCTEXT("NextJournal", "Next page"), FOnClicked::CreateWeakLambda(this, [this]
+        {
+            TurnJournalPage(1);
+            return FReply::Handled();
+        }));
+        Label(TAttribute<FText>::CreateLambda([this, Player]
+        {
+            if (JournalEntries.IsValidIndex(JournalIndex))
+            {
+                const FName Id = JournalEntries[JournalIndex];
+                if (const FABDiscoveryEntry* Entry = Player->FindJournalEntry(Id))
+                {
+                    return FText::Format(LOCTEXT("JournalPage", "Page {0} of {1}\n\n{2}\n{3}\n\n{4}"),
+                        JournalIndex + 1, JournalEntries.Num(), Entry->Title, Entry->Location, Entry->Details);
+                }
+            }
+            return LOCTEXT("EmptyJournal", "No journal entries.");
         }));
     }
 
@@ -246,12 +280,18 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         FOnClicked::CreateWeakLambda(this, [Router] { Router->Back(); return FReply::Handled(); }));
     Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(bMemberScreen
         ? LOCTEXT("MemberControls", "Shoulders or Page Up / Down: Party member   |   Menu: Resume")
+        : bJournal ? LOCTEXT("JournalControls", "Shoulders or Page Up / Down: Turn page   |   Menu: Resume")
         : LOCTEXT("MenuControls", "Menu or M: Resume   |   B or Esc: Back"))];
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(FMargin(16, 14))
         .BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("101010ED"))))
         [SNew(SBox).WidthOverride(760)
             [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(2).BorderBackgroundColor(Brass)
                 [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(16).BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("242323"))))[Frame]]]];
+}
+
+void UABCampaignMenu::TurnJournalPage(int32 Direction)
+{
+    JournalIndex = FMath::Clamp(JournalIndex + Direction, 0, FMath::Max(0, JournalEntries.Num() - 1));
 }
 
 void UABCampaignMenu::SwitchMember(int32 Direction)
@@ -286,6 +326,19 @@ FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const 
     {
         GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->CloseAll();
         return FReply::Handled();
+    }
+    if (IsA<UABJournalScreen>())
+    {
+        if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::PageUp)
+        {
+            TurnJournalPage(-1);
+            return FReply::Handled();
+        }
+        if (Key == EKeys::Gamepad_RightShoulder || Key == EKeys::PageDown)
+        {
+            TurnJournalPage(1);
+            return FReply::Handled();
+        }
     }
     if (IsA<UABEquipmentScreen>() || IsA<UABSkillsScreen>() || IsA<UABStatusScreen>())
     {

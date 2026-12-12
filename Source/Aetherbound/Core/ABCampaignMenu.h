@@ -9,6 +9,7 @@ class UABCampaignMenu : public UJRPGUIScreen
     GENERATED_BODY()
 
 public:
+    int32 GetJournalIndex() const { return JournalIndex; }
     int32 GetSelectedMemberIndex() const { return MemberIndex; }
 
 protected:
@@ -20,6 +21,9 @@ protected:
 
 private:
     void SwitchMember(int32 Direction);
+    void TurnJournalPage(int32 Direction);
+    TArray<FName> JournalEntries;
+    int32 JournalIndex = 0;
     int32 MemberIndex = 0;
     bool bOffHand = false;
     FText EquipmentNotice;
@@ -46,6 +50,12 @@ class UABStatusScreen : public UABCampaignMenu
 
 UCLASS()
 class UABSkillsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABJournalScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
