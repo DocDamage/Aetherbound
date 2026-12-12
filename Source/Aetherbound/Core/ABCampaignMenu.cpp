@@ -1,6 +1,7 @@
 #include "ABCampaignMenu.h"
 
 #include "ABPlayerController.h"
+#include "../Audio/ABAudioSubsystem.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Party/ABPartyGear.h"
 #include "../World/ABDiscoveryMarker.h"
@@ -82,7 +83,10 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bRecordedLore = IsA<UABRecordedLoreScreen>();
     const bool bEncyclopediaItems = IsA<UABEncyclopediaItemsScreen>();
     const bool bAccessibility = IsA<UABAccessibilityScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility;
+    const bool bSettings = IsA<UABSettingsScreen>();
+    const bool bControls = IsA<UABControlsScreen>();
+    const bool bAudio = IsA<UABAudioSettingsScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -135,7 +139,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bAccessibility ? LOCTEXT("AccessibilityTitle", "Accessibility") :
+    const FText Title = bSettings ? LOCTEXT("SettingsTitle", "Settings") :
+        bControls ? LOCTEXT("ControlsTitle", "Controls") :
+        bAudio ? LOCTEXT("AudioTitle", "Audio") : bAccessibility ? LOCTEXT("AccessibilityTitle", "Accessibility") :
         bEncyclopediaItems ? LOCTEXT("KnownEquipmentTitle", "Known equipment") :
         bEncyclopedia ? LOCTEXT("EncyclopediaTitle", "Encyclopedia") :
         bRecordedLore ? LOCTEXT("RecordedLoreTitle", "Recorded lore") : bInventory ? LOCTEXT("InventoryTitle", "Inventory") :
@@ -171,10 +177,43 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         Submenu(LOCTEXT("Equipment", "Equipment"), UABEquipmentScreen::StaticClass());
         Submenu(LOCTEXT("Status", "Status"), UABStatusScreen::StaticClass());
         Submenu(LOCTEXT("Skills", "Skills"), UABSkillsScreen::StaticClass());
-        Submenu(LOCTEXT("AccessibilityCommand", "Accessibility"), UABAccessibilityScreen::StaticClass());
+        Submenu(LOCTEXT("SettingsCommand", "Settings"), UABSettingsScreen::StaticClass());
         Submenu(LOCTEXT("JournalCommand", "Journal"), UABJournalScreen::StaticClass());
         Submenu(LOCTEXT("StatisticsCommand", "Statistics"), UABStatisticsScreen::StaticClass());
         Submenu(LOCTEXT("EncyclopediaCommand", "Encyclopedia"), UABEncyclopediaScreen::StaticClass());
+    }
+
+    if (bSettings)
+    {
+        Submenu(LOCTEXT("AccessibilityCommand", "Accessibility"), UABAccessibilityScreen::StaticClass());
+        Submenu(LOCTEXT("ControlsCommand", "Controls"), UABControlsScreen::StaticClass());
+        Submenu(LOCTEXT("AudioCommand", "Audio"), UABAudioSettingsScreen::StaticClass());
+    }
+    if (bControls)
+    {
+        Label(LOCTEXT("ControllerMenuControls", "Controller menus\nD-pad: Navigate   A: Confirm   B: Back\nMenu: Open or resume\nShoulders: Switch party member or turn journal page"));
+        Label(LOCTEXT("KeyboardMenuControls", "Keyboard menus\nArrows: Navigate   Enter: Confirm   Esc: Back\nM: Open or resume\nPage Up / Down: Switch party member or turn journal page"));
+        Label(LOCTEXT("FieldShortcuts", "Exploration shortcuts\nJournal: J / View\nMark route: P / Left Trigger\nEquipment: I / Right Stick Button\nRest at waystation: R / Y"));
+    }
+    if (bAudio)
+    {
+        if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(Player))
+        {
+            Label(TAttribute<FText>::CreateLambda([Audio]
+            {
+                return FText::Format(LOCTEXT("MusicLevel", "Music volume: {0}%"), Audio->GetMusicLevel());
+            }));
+            Button(LOCTEXT("DecreaseMusic", "Decrease music"), FOnClicked::CreateWeakLambda(this, [Audio]
+            {
+                Audio->SetMusicLevel(Audio->GetMusicLevel() - 10);
+                return FReply::Handled();
+            }));
+            Button(LOCTEXT("IncreaseMusic", "Increase music"), FOnClicked::CreateWeakLambda(this, [Audio]
+            {
+                Audio->SetMusicLevel(Audio->GetMusicLevel() + 10);
+                return FReply::Handled();
+            }));
+        }
     }
 
     if (bAccessibility)

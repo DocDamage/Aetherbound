@@ -5,6 +5,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/PackageName.h"
 #include "Sound/SoundCue.h"
 #include "Sound/SoundNodeWavePlayer.h"
@@ -205,6 +206,8 @@ UABAudioSubsystem* UABAudioSubsystem::Get(const UObject* Context)
 void UABAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
+    GConfig->GetInt(TEXT("TheSunWeOwe.Audio"), TEXT("MusicLevel"), MusicLevel, GGameUserSettingsIni);
+    MusicLevel = FMath::Clamp(MusicLevel, 0, 100);
     WorldTearDownHandle = FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &UABAudioSubsystem::OnWorldTearDown);
 }
 
@@ -472,6 +475,17 @@ void UABAudioSubsystem::MixAmbience()
     }
 }
 
+void UABAudioSubsystem::SetMusicLevel(int32 Percent)
+{
+    MusicLevel = FMath::Clamp(Percent, 0, 100);
+    if (IsValid(Music))
+    {
+        Music->SetVolumeMultiplier(MusicVolume * MusicLevel / 100.0f);
+    }
+    GConfig->SetInt(TEXT("TheSunWeOwe.Audio"), TEXT("MusicLevel"), MusicLevel, GGameUserSettingsIni);
+    GConfig->Flush(false, GGameUserSettingsIni);
+}
+
 void UABAudioSubsystem::StartTrack(float StartSeconds)
 {
     UWorld* World = AudioWorld.Get();
@@ -487,7 +501,7 @@ void UABAudioSubsystem::StartTrack(float StartSeconds)
         const FSoftObjectPath Path(FString::Printf(TEXT("%s/Music/%s/%s.%s"), AudioRoot, *Pack, *Name, *Name));
         if (USoundWave* Track = TSoftObjectPtr<USoundWave>(Path).LoadSynchronous())
         {
-            Music = UGameplayStatics::CreateSound2D(World, Track, MusicVolume, 1.0f, 0.0f, nullptr, false, false);
+            Music = UGameplayStatics::CreateSound2D(World, Track, MusicVolume * MusicLevel / 100.0f, 1.0f, 0.0f, nullptr, false, false);
             if (Music)
             {
                 PlayingTrackIndex = Index;

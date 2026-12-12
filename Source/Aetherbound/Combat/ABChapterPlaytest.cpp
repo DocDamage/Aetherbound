@@ -708,6 +708,7 @@ struct FQuestRun
             }
             SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
             const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
             if (!Cast<UABAccessibilityScreen>(Router->GetTop()))
             {
                 return false;
@@ -724,10 +725,27 @@ struct FQuestRun
             return Scene.Player.UsesLargeCampaignMenuText() && Scene.Player.UsesHighContrastCampaignMenu();
         });
         Capture(TEXT("CampaignAccessibilityLarge.png"));
-        Expect(TEXT("Return from Accessibility and restore its focus"), [](const FScene& Scene)
+        Expect(TEXT("Open Controls and Audio from Settings, then restore Settings focus"), [](const FScene& Scene)
         {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
             SendMenuKey(EKeys::Gamepad_FaceButton_Right);
-            return Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->GetDepth() == 1;
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABControlsScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABAudioSettingsScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            return Router->GetDepth() == 1;
         });
         Expect(TEXT("Open Equipment with the D-pad and switch members with the shoulders"), [](const FScene& Scene)
         {

@@ -89,3 +89,21 @@ class UABAccessibilityScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
+
+UCLASS()
+class UABSettingsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABControlsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABAudioSettingsScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};

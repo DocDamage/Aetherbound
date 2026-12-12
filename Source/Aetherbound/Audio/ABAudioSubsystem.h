@@ -24,6 +24,8 @@ public:
     void EnterInterior(FName Level);
     void LeaveInterior();
     void SetMusic(EABMusic Scene);
+    int32 GetMusicLevel() const { return MusicLevel; }
+    void SetMusicLevel(int32 Percent);
     void StartStoryMusic(FName StoryId);
     void StartBattleMusic(FName EncounterId, bool bRandomEncounter);
     void PlayBattleVictory(FName EncounterId);
@@ -61,6 +63,7 @@ private:
     FName InteriorLevel;
     EABMusic Context = EABMusic::Explore;
     TArray<int32> Playlist;
+    int32 MusicLevel = 100;
     int32 TrackIndex = 0;
     int32 PlayingTrackIndex = INDEX_NONE;
     double TrackStartedAt = 0.0;
