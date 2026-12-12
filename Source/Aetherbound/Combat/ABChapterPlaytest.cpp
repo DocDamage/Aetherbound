@@ -730,6 +730,12 @@ struct FQuestRun
             return Scene.Player.IsFieldSelectionOpen() && !Scene.Player.HasCompletedOpening();
         });
         Key(TEXT("Choose the field leader"), EKeys::Enter);
+        if (Mode == TEXT("Menu"))
+        {
+            Talk(NAME_None);
+            BuildOpeningMenuSteps();
+            return;
+        }
         CheckOpeningGait(false);
         CheckOpeningGait(true);
         Talk(NAME_None);
@@ -794,6 +800,11 @@ struct FQuestRun
             return Barrier.bBlockingHit && !Barrier.bStartPenetrating &&
                 Barrier.ImpactPoint.X < -1500.0 && Scene.Pawn.GetActorLocation().X > -1585.0;
         });
+        BuildOpeningMenuSteps();
+    }
+
+    void BuildOpeningMenuSteps()
+    {
         Expect(TEXT("Open the paused campaign main menu"), [](const FScene& Scene)
         {
             Scene.Player.OpenCampaignMenu();
@@ -2410,10 +2421,11 @@ void ABChapterPlaytest::Start(UWorld& World)
     }
     const FString Level = UGameplayStatics::GetCurrentLevelName(&World);
     const bool bRun = Mode == TEXT("Run") && (Spec->Chapter == EChapter::Fall || Level == Spec->RunMap);
+    const bool bMenu = Spec->Chapter == EChapter::Opening && Mode == TEXT("Menu") && Level == Spec->RunMap;
     const bool bReload = Mode == TEXT("Reload") && Level == Spec->ReloadMap;
     const bool bFinish = Spec->Chapter == EChapter::Finale && Mode == TEXT("Finish") && Level == Spec->ReloadMap;
     const bool bReturn = Spec->Chapter == EChapter::Finale && Mode == TEXT("Return") && Level == Finale::Cloudhaven;
-    if (!bRun && !bReload && !bFinish && !bReturn)
+    if (!bRun && !bMenu && !bReload && !bFinish && !bReturn)
     {
         UE_LOG(LogTemp, Error, TEXT("%s_FAILED use Run in %s or %s in %s"),
             Spec->LogPrefix, Spec->RunMap, Spec->Chapter == EChapter::Finale ? TEXT("Reload/Finish") : TEXT("Reload"),
