@@ -2,6 +2,8 @@
 
 #include "ABPlayerController.h"
 #include "ABExplorationMode.h"
+#include "ABShopStock.h"
+#include "../Party/ABPartyShop.h"
 #include "../World/ABBuildingSaveGame.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -151,7 +153,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bEquipment = IsA<UABEquipmentScreen>();
     const bool bStatus = IsA<UABStatusScreen>();
     const bool bSkills = IsA<UABSkillsScreen>();
-    const bool bMemberScreen = bEquipment || bStatus || bSkills;
+    const bool bShop = IsA<UABShopScreen>();
+    const AABPartyShop* ActiveShop = bShop ? Player->FindPartyShop() : nullptr;
+    const bool bMemberScreen = bEquipment || bStatus || bSkills || bShop;
     const bool bJournal = IsA<UABJournalScreen>();
     const bool bStatistics = IsA<UABStatisticsScreen>();
     const bool bEncyclopedia = IsA<UABEncyclopediaScreen>();
@@ -222,7 +226,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bFieldGuide ? LOCTEXT("FieldGuideTitle", "Field Guide") :
+    const FText Title = bShop ? (ActiveShop && !ActiveShop->ShopName.IsEmpty()
+        ? ActiveShop->ShopName : LOCTEXT("ShopTitle", "Shop")) : bFieldGuide ? LOCTEXT("FieldGuideTitle", "Field Guide") :
         bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
         bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
         bSave ? LOCTEXT("SaveTitle", "Save and Load") :
@@ -709,6 +714,64 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         }
     }
 
+    if (bShop && ActiveShop && !Roster.IsEmpty())
+    {
+        Label(TAttribute<FText>::CreateLambda([Player]
+        {
+            return FText::Format(LOCTEXT("ShopGold", "Gold: {0}   |   Party rank: {1}"),
+                Player->GetPartyGold(), Player->GetPartyRank());
+        }));
+        const auto Stock = GetPartyShopStock(*ActiveShop, NAME_None);
+        if (Stock.IsEmpty())
+        {
+            Label(LOCTEXT("ShopEmpty", "The shop has no equipment available."));
+        }
+        for (const FABGearItem* Item : Stock)
+        {
+            Button(TAttribute<FText>::CreateLambda([Player, Item, SelectedMember]
+            {
+                const FText State = Player->OwnsGear(Item->Id) ? LOCTEXT("ShopOwned", "Owned") :
+                    !Item->CanEquip(SelectedMember().MemberId) ? LOCTEXT("ShopIncompatible", "Incompatible") :
+                    Player->GetPartyRank() < Item->MinimumRank ?
+                        FText::Format(LOCTEXT("ShopRank", "Requires rank {0}"), Item->MinimumRank) :
+                    Player->GetPartyGold() < Item->Price ? LOCTEXT("ShopUnaffordable", "Insufficient gold") :
+                    LOCTEXT("ShopBuy", "Buy and equip");
+                const FText Row = FText::Format(LOCTEXT("ShopItem", "{0}   |   {1} gold   |   {2}\n{3}"),
+                    Item->Name, Item->Price, State, ABPartyGear::DescribeEffects(Item->Stats));
+                FABGearStats Projected;
+                bool bRemoving = false;
+                if (Player->OwnsGear(Item->Id) ||
+                    !Player->PreviewEquipment(SelectedMember().MemberId, Item->Id, false, Projected, bRemoving))
+                {
+                    return Row;
+                }
+                const FABGearStats Current = Player->GetBattleGear(SelectedMember().MemberId);
+                FNumberFormattingOptions Format;
+                Format.SetAlwaysSign(true);
+                return FText::Format(LOCTEXT("ShopItemComparison", "{0}\nChange: HP {1}   Power {2}   Armor {3}"),
+                    Row, FText::AsNumber(Projected.Health - Current.Health, &Format),
+                    FText::AsNumber(Projected.Power - Current.Power, &Format),
+                    FText::AsNumber(Projected.Armor - Current.Armor, &Format));
+            }), FOnClicked::CreateWeakLambda(this, [this, Player, Item, SelectedMember]
+            {
+                if (Player->OwnsGear(Item->Id))
+                {
+                    EquipmentNotice = LOCTEXT("ShopAlreadyOwned", "The party already owns this item.");
+                }
+                else
+                {
+                    Player->ChangeEquipment(SelectedMember().MemberId, Item->Id, false, true);
+                    EquipmentNotice = Player->GetWaystationNotice();
+                }
+                return FReply::Handled();
+            }));
+        }
+        Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(TAttribute<FText>::CreateLambda([this]
+        {
+            return EquipmentNotice;
+        }))];
+    }
+
     if (bInventory || (bEquipment && !Roster.IsEmpty()))
     {
         const auto Items = Player->GetGearMenuItems();
@@ -859,7 +922,7 @@ FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const 
             return FReply::Handled();
         }
     }
-    if (IsA<UABEquipmentScreen>() || IsA<UABSkillsScreen>() || IsA<UABStatusScreen>())
+    if (IsA<UABEquipmentScreen>() || IsA<UABSkillsScreen>() || IsA<UABStatusScreen>() || IsA<UABShopScreen>())
     {
         if (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::PageUp)
         {
@@ -881,6 +944,24 @@ FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const 
         return FReply::Handled();
     }
     return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+void UABShopScreen::NativeConstruct()
+{
+    Super::NativeConstruct();
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->SetMusic(EABMusic::Shop);
+    }
+}
+
+void UABShopScreen::NativeDestruct()
+{
+    if (UABAudioSubsystem* Audio = UABAudioSubsystem::Get(this))
+    {
+        Audio->SetMusic(EABMusic::Explore);
+    }
+    Super::NativeDestruct();
 }
 
 #undef LOCTEXT_NAMESPACE

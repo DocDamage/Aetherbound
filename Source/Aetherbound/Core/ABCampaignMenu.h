@@ -162,3 +162,13 @@ class UABFieldGuideScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
+
+UCLASS()
+class UABShopScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+
+protected:
+    virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
+};

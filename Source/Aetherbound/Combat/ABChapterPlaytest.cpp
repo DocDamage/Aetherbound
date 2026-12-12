@@ -14,6 +14,7 @@
 #include "../Party/ABPartyBattleComponent.h"
 #include "../Party/ABPartyBattleEncounter.h"
 #include "../Party/ABPartyGear.h"
+#include "../Core/ABShopStock.h"
 #include "../Party/ABBattleRewards.h"
 #include "../Party/ABPartyShop.h"
 #include "../World/ABDiscoveryMarker.h"
@@ -1176,10 +1177,10 @@ struct FQuestRun
             }
             Encounter->EncounterId = RewardId;
             Encounter->EnemyHealth = 1;
-            Encounter->GoldReward = 24;
+            Encounter->GoldReward = 120;
             Encounter->GearReward = TEXT("frostheim.oathguard");
             const FABBattleRewards Rewards = GetBattleRewards(Scene.Player, Encounter);
-            return Rewards.Gold == 24 && Rewards.Experience == 42 && Rewards.Gear == Encounter->GearReward
+            return Rewards.Gold == 120 && Rewards.Experience == 90 && Rewards.Gear == Encounter->GearReward
                 && Scene.Player.GetPartyBattle()->StartEncounter(Encounter);
         });
         Capture(TEXT("BattleCommandContrast.png"));
@@ -1207,8 +1208,40 @@ struct FQuestRun
         Expect(TEXT("Grant the exact gold, XP, and item shown in the victory preview"),
             [RewardId, GoldBefore, ExperienceBefore](const FScene& Scene)
         {
-            return Scene.Player.HasClearedPartyEncounter(RewardId) && Scene.Player.GetPartyGold() == *GoldBefore + 24
-                && Scene.Player.GetPartyExperience() == *ExperienceBefore + 42 && Scene.Player.OwnsGear(TEXT("frostheim.oathguard"));
+            return Scene.Player.HasClearedPartyEncounter(RewardId) && Scene.Player.GetPartyGold() == *GoldBefore + 120
+                && Scene.Player.GetPartyExperience() == *ExperienceBefore + 90 && Scene.Player.OwnsGear(TEXT("frostheim.oathguard"));
+        });
+        Expect(TEXT("Open a stocked shop and purchase gear using the controller"), [](const FScene& Scene)
+        {
+            const FName ItemId(TEXT("ironreach.rail-spear"));
+            const FABGearItem* Item = ABPartyGear::Find(ItemId);
+            if (!Item)
+            {
+                return false;
+            }
+            const int32 GoldBefore = Scene.Player.GetPartyGold();
+            auto* Shop = Scene.World.SpawnActor<AABPartyShop>(Scene.Pawn.GetActorLocation(), FRotator::ZeroRotator);
+            if (!Shop || GoldBefore < Item->Price)
+            {
+                return false;
+            }
+            Shop->StockIds = {ItemId};
+            Scene.Player.Interact();
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABShopScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return Scene.Player.OwnsGear(ItemId) && Scene.Player.GetPartyGold() == GoldBefore - Item->Price;
+        });
+        Capture(TEXT("CampaignShop.png"));
+        Expect(TEXT("Close the shop and resume exploration"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            return !UGameplayStatics::IsGamePaused(&Scene.World);
         });
     }
 
@@ -1535,9 +1568,15 @@ struct FQuestRun
         Use(TEXT("Open the Driftmarket outfitter"), EInteraction::Shop, NAME_None, EKeys::E);
         Expect(TEXT("Offer weapon and armor stock"), [](const FScene& Scene)
         {
-            return Scene.Player.IsEquipmentOpen() && Scene.Player.IsShopping() && !Scene.Player.GetGearMenuItems().IsEmpty();
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const auto* Shop = Scene.Player.FindPartyShop();
+            return Cast<UABShopScreen>(Router->GetTop()) && Shop && !GetPartyShopStock(*Shop, NAME_None).IsEmpty();
         });
-        Key(TEXT("Close outfitter"), EKeys::Escape);
+        Expect(TEXT("Close outfitter"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Escape);
+            return !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
         Travel(TEXT("driftmarket.to-tideglass-marsh"), Marsh, TEXT("TideglassMarsh.FromDriftmarket"));
         WalkIntoAmbush(TEXT("tidebreak.marsh"), FVector(-570, 671, 94), TEXT("TideglassBattle.png"));
         const auto* MarshRetry = TEXT("Walk through the marsh again to trigger a repeatable encounter");

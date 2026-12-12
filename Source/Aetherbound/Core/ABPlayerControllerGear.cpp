@@ -1,5 +1,7 @@
 #include "ABPlayerController.h"
 
+#include "ABShopStock.h"
+
 #include "../Audio/ABAudioSubsystem.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Movement/ABExplorer.h"
@@ -124,7 +126,7 @@ bool AABPlayerController::PreviewEquipment(FName Warrior, FName ItemId, bool bOf
     FABGearStats& Projected, bool& bRemoving) const
 {
     const FABGearItem* Item = ABPartyGear::Find(ItemId);
-    if (!Item || !OwnsGear(ItemId) || !Item->CanEquip(Warrior))
+    if (!Item || !Item->CanEquip(Warrior))
     {
         return false;
     }
@@ -184,29 +186,42 @@ FText AABPlayerController::GetEquipmentTitle() const
     return Shop && !Shop->ShopName.IsEmpty() ? Shop->ShopName : LOCTEXT("RailwaySupplies", "Railway supplies");
 }
 
-TArray<const FABGearItem*> AABPlayerController::GetGearMenuItems() const
+TArray<const FABGearItem*> GetPartyShopStock(const AABPartyShop& Shop, FName Warrior)
 {
     TArray<const FABGearItem*> Items;
-    const AABPartyShop* Shop = bShopping ? FindPartyShop() : nullptr;
-    if (Shop)
+    for (const FName Id : Shop.StockIds)
     {
-        for (const FName Id : Shop->StockIds)
+        if (const FABGearItem* Item = ABPartyGear::Find(Id); Item && Item->Price > 0)
         {
-            if (const FABGearItem* Item = ABPartyGear::Find(Id); Item && Item->Price > 0)
-            {
-                Items.AddUnique(Item);
-            }
+            Items.AddUnique(Item);
         }
     }
-    const FName Warrior = GearRoster().IsValidIndex(GearWarrior) ? GearRoster()[GearWarrior].MemberId : NAME_None;
     for (const FABGearItem& Item : ABPartyGear::Catalog())
     {
-        const bool bRailwayStock = Shop && Shop->StockIds.IsEmpty() &&
-            Item.Id.ToString().StartsWith(TEXT("ironreach."));
-        const bool bImportedStock = Shop && Item.MinimumRank >= Shop->ImportedMinRank &&
-            Item.MinimumRank <= Shop->ImportedMaxRank && Item.Id.ToString().StartsWith(TEXT("gear.")) &&
-            Item.CanEquip(Warrior);
-        if (bShopping ? Item.Price > 0 && (bRailwayStock || bImportedStock) : OwnsGear(Item.Id))
+        const bool bRailwayStock = Shop.StockIds.IsEmpty() && Item.Id.ToString().StartsWith(TEXT("ironreach."));
+        const bool bImportedStock = Item.MinimumRank >= Shop.ImportedMinRank &&
+            Item.MinimumRank <= Shop.ImportedMaxRank && Item.Id.ToString().StartsWith(TEXT("gear.")) &&
+            (Warrior.IsNone() || Item.CanEquip(Warrior));
+        if (Item.Price > 0 && (bRailwayStock || bImportedStock))
+        {
+            Items.AddUnique(&Item);
+        }
+    }
+    return Items;
+}
+
+TArray<const FABGearItem*> AABPlayerController::GetGearMenuItems() const
+{
+    if (bShopping)
+    {
+        const AABPartyShop* Shop = FindPartyShop();
+        const FName Warrior = GearRoster().IsValidIndex(GearWarrior) ? GearRoster()[GearWarrior].MemberId : NAME_None;
+        return Shop ? GetPartyShopStock(*Shop, Warrior) : TArray<const FABGearItem*>{};
+    }
+    TArray<const FABGearItem*> Items;
+    for (const FABGearItem& Item : ABPartyGear::Catalog())
+    {
+        if (OwnsGear(Item.Id))
         {
             Items.Add(&Item);
         }
@@ -339,6 +354,16 @@ void AABPlayerController::ChangeEquipment(FName Warrior, FName ItemId, bool bOff
         return;
     }
     const bool bBuy = !OwnsGear(Item.Id);
+    if (bBuy && bAllowPurchase)
+    {
+        const AABPartyShop* Shop = FindPartyShop();
+        if (!Shop || (!Shop->RequiredDiscovery.IsNone() && !HasDiscovered(Shop->RequiredDiscovery)) ||
+            !GetPartyShopStock(*Shop, Warrior).Contains(&Item))
+        {
+            SetWaystationNotice(LOCTEXT("ShopStockUnavailable", "This item is unavailable at the current shop."));
+            return;
+        }
+    }
     if (bBuy && GetPartyRank() < Item.MinimumRank)
     {
         SetWaystationNotice(FText::Format(LOCTEXT("InsufficientRank", "{0} requires party rank {1}."), Item.Name, Item.MinimumRank));

@@ -1,5 +1,9 @@
 #include "ABPlayerController.h"
 
+#include "ABCampaignMenu.h"
+#include "Engine/LocalPlayer.h"
+#include "JRPGUIMenuRouter.h"
+
 #include "../Party/ABBattleRewards.h"
 #include "../Party/ABPartyInventory.h"
 #include "../World/ABTownResident.h"
@@ -630,7 +634,14 @@ bool AABPlayerController::HandlePartyInteraction()
     {
         if (Shop->RequiredDiscovery.IsNone() || HasDiscovered(Shop->RequiredDiscovery))
         {
-            OpenEquipment(true);
+            if (ULocalPlayer* LocalPlayer = GetLocalPlayer())
+            {
+                SetWaystationNotice(FText::GetEmpty());
+                if (LocalPlayer->GetSubsystem<UJRPGUIMenuRouter>()->OpenRoot(UABShopScreen::StaticClass(), true, true))
+                {
+                    UpdateCompass();
+                }
+            }
         }
         return true;
     }
