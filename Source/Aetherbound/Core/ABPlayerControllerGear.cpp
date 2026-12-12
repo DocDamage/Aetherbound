@@ -163,6 +163,158 @@ AABPartyShop* AABPlayerController::FindPartyShop() const
     return ShopActors.IsEmpty() ? nullptr : CastChecked<AABPartyShop>(ShopActors[0]);
 }
 
+FName AABPlayerController::GetCurrentShopKey() const
+{
+    const AABPartyShop* Shop = FindPartyShop();
+    if (!Shop || (!Shop->RequiredDiscovery.IsNone() && !HasDiscovered(Shop->RequiredDiscovery)))
+    {
+        return NAME_None;
+    }
+    const FString Map = UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName());
+    return FName(*(Map + TEXT(":") + Shop->GetName()));
+}
+
+TArray<FName> AABPlayerController::GetShopBuybackItems() const
+{
+    TArray<FName> Items;
+    const FName Merchant = GetCurrentShopKey();
+    if (BuildingSave && !Merchant.IsNone())
+    {
+        for (const auto& [Id, Entry] : BuildingSave->ShopBuybacks)
+        {
+            if (Entry.Merchant == Merchant && Entry.Price > 0 && !OwnsGear(Id) && ABPartyGear::Find(Id))
+            {
+                Items.Add(Id);
+            }
+        }
+        Items.Sort(FNameLexicalLess());
+    }
+    return Items;
+}
+
+int32 AABPlayerController::GetShopBuybackPrice(FName ItemId) const
+{
+    const FName Merchant = GetCurrentShopKey();
+    const FABShopBuybackEntry* Entry = BuildingSave ? BuildingSave->ShopBuybacks.Find(ItemId) : nullptr;
+    return Entry && !Merchant.IsNone() && Entry->Merchant == Merchant && Entry->Price > 0 ? Entry->Price : 0;
+}
+
+bool AABPlayerController::IsGearEquippedByParty(FName ItemId) const
+{
+    for (const auto& Member : GearRoster())
+    {
+        const FABGearLoadout Loadout = GetGearLoadout(Member.MemberId);
+        if (ItemId == Loadout.Weapon || ItemId == Loadout.Armor || ItemId == Loadout.OffHand)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+FText AABPlayerController::SellShopGear(FName ItemId)
+{
+    return TradeShopGear(ItemId, false);
+}
+
+FText AABPlayerController::BuyBackShopGear(FName ItemId)
+{
+    return TradeShopGear(ItemId, true);
+}
+
+FText AABPlayerController::TradeShopGear(FName ItemId, bool bBuyback)
+{
+    const FName Merchant = GetCurrentShopKey();
+    const FABGearItem* Item = ABPartyGear::Find(ItemId);
+    if (!BuildingSave || Merchant.IsNone() || !Item || IsPartyInputModal())
+    {
+        return LOCTEXT("TradeUnavailable", "Trade is unavailable here.");
+    }
+    if (bBuyback ? OwnsGear(ItemId) : !OwnsGear(ItemId) || Item->Price <= 0)
+    {
+        return LOCTEXT("TradeUnavailableItem", "This item is unavailable for trade.");
+    }
+    if (!bBuyback && IsGearEquippedByParty(ItemId))
+    {
+        return LOCTEXT("UnequipBeforeSale", "Unequip this item before selling it.");
+    }
+    const int32 Price = bBuyback ? GetShopBuybackPrice(ItemId) : FMath::Max(1, Item->Price / 2);
+    if (Price <= 0)
+    {
+        return LOCTEXT("BuybackUnavailable", "This merchant has no record of that sale.");
+    }
+    if (bBuyback && GetPartyGold() < Price)
+    {
+        return LOCTEXT("BuybackNoGold", "The party needs more gold.");
+    }
+    if (!bBuyback && GetPartyGold() > 999999 - Price)
+    {
+        return LOCTEXT("TradeGoldLimit", "The party cannot carry the sale proceeds.");
+    }
+
+    TOptional<FABShopBuybackEntry> PriorEntry;
+    if (const auto* Entry = BuildingSave->ShopBuybacks.Find(ItemId))
+    {
+        PriorEntry = *Entry;
+    }
+    const int32 PriorGold = BuildingSave->PartyGold;
+    const double PriorHours = BuildingSave->WorldHours;
+    const bool bWasDirty = bExplorationSaveDirty;
+    if (bBuyback)
+    {
+        if (!PartyInventory->Add(ItemId))
+        {
+            return LOCTEXT("TradeInventoryFailed", "The inventory could not be updated.");
+        }
+    }
+    else
+    {
+        PartyInventory->Remove(ItemId);
+        if (OwnsGear(ItemId))
+        {
+            return LOCTEXT("TradeInventoryFailed", "The inventory could not be updated.");
+        }
+    }
+    BuildingSave->PartyGold += bBuyback ? -Price : Price;
+    if (bBuyback)
+    {
+        BuildingSave->ShopBuybacks.Remove(ItemId);
+    }
+    else
+    {
+        BuildingSave->ShopBuybacks.Add(ItemId, {Merchant, Price});
+    }
+
+    bExplorationSaveDirty = true;
+    FlushExplorationSave();
+    if (bExplorationSaveDirty)
+    {
+        if (bBuyback)
+        {
+            PartyInventory->Remove(ItemId);
+        }
+        else
+        {
+            PartyInventory->Add(ItemId);
+        }
+        if (PriorEntry.IsSet())
+        {
+            BuildingSave->ShopBuybacks.Add(ItemId, PriorEntry.GetValue());
+        }
+        else
+        {
+            BuildingSave->ShopBuybacks.Remove(ItemId);
+        }
+        BuildingSave->PartyGold = PriorGold;
+        BuildingSave->WorldHours = PriorHours;
+        bExplorationSaveDirty = bWasDirty;
+        return LOCTEXT("TradeSaveFailed", "The trade could not be saved. Try again.");
+    }
+
+    return FText::Format(bBuyback ? LOCTEXT("BoughtBackItem", "Bought back {0} for {1} gold.")
+        : LOCTEXT("SoldItem", "Sold {0} for {1} gold."), Item->Name, Price);
+}
+
 FText AABPlayerController::DescribePartyShop(const AABPartyShop& Shop) const
 {
     if (Shop.RequiredDiscovery.IsNone() || HasDiscovered(Shop.RequiredDiscovery))

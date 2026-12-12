@@ -1178,7 +1178,7 @@ struct FQuestRun
             Encounter->EncounterId = RewardId;
             Encounter->EnemyHealth = 1;
             Encounter->GoldReward = 120;
-            Encounter->GearReward = TEXT("frostheim.oathguard");
+            Encounter->GearReward = TEXT("ironreach.work-leather");
             const FABBattleRewards Rewards = GetBattleRewards(Scene.Player, Encounter);
             return Rewards.Gold == 120 && Rewards.Experience == 90 && Rewards.Gear == Encounter->GearReward
                 && Scene.Player.GetPartyBattle()->StartEncounter(Encounter);
@@ -1209,7 +1209,7 @@ struct FQuestRun
             [RewardId, GoldBefore, ExperienceBefore](const FScene& Scene)
         {
             return Scene.Player.HasClearedPartyEncounter(RewardId) && Scene.Player.GetPartyGold() == *GoldBefore + 120
-                && Scene.Player.GetPartyExperience() == *ExperienceBefore + 90 && Scene.Player.OwnsGear(TEXT("frostheim.oathguard"));
+                && Scene.Player.GetPartyExperience() == *ExperienceBefore + 90 && Scene.Player.OwnsGear(TEXT("ironreach.work-leather"));
         });
         Expect(TEXT("Open a stocked shop and purchase gear using the controller"), [](const FScene& Scene)
         {
@@ -1238,6 +1238,62 @@ struct FQuestRun
             return Scene.Player.OwnsGear(ItemId) && Scene.Player.GetPartyGold() == GoldBefore - Item->Price;
         });
         Capture(TEXT("CampaignShop.png"));
+        Expect(TEXT("Protect equipped gear and confirm a sale with the controller"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const int32 Gold = Scene.Player.GetPartyGold();
+            const FName Equipped(TEXT("ironreach.rail-spear"));
+            const FName ForSale(TEXT("ironreach.work-leather"));
+            const auto* Sale = ABPartyGear::Find(ForSale);
+            if (!Cast<UABShopSellScreen>(Router->GetTop()) || !Sale)
+            {
+                return false;
+            }
+            for (const auto* Item : Scene.Player.GetGearMenuItems())
+            {
+                if (Item->Price <= 0)
+                {
+                    continue;
+                }
+                if (Item->Id == ForSale)
+                {
+                    break;
+                }
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            Scene.Player.SellShopGear(Equipped);
+            if (!Scene.Player.OwnsGear(Equipped) || Scene.Player.GetPartyGold() != Gold)
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const bool bStillOwned = Scene.Player.OwnsGear(ForSale);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return bStillOwned && !Scene.Player.OwnsGear(ForSale) &&
+                Scene.Player.GetPartyGold() == Gold + FMath::Max(1, Sale->Price / 2);
+        });
+        Capture(TEXT("CampaignShopSell.png"));
+        Expect(TEXT("Buy back the sold item from the same merchant"), [](const FScene& Scene)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_DPad_Down);
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const FName ItemId(TEXT("ironreach.work-leather"));
+            const int32 Gold = Scene.Player.GetPartyGold();
+            const int32 Price = Scene.Player.GetShopBuybackPrice(ItemId);
+            if (!Cast<UABShopBuybackScreen>(Router->GetTop()) || Price <= 0)
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            const bool bBoughtBack = Scene.Player.OwnsGear(ItemId) && Scene.Player.GetPartyGold() == Gold - Price &&
+                Scene.Player.GetShopBuybackPrice(ItemId) == 0;
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            return bBoughtBack;
+        });
         Expect(TEXT("Close the shop and resume exploration"), [](const FScene& Scene)
         {
             SendMenuKey(EKeys::Gamepad_FaceButton_Right);

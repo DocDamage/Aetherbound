@@ -173,7 +173,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bTitle = IsA<UABTitleScreen>();
     const bool bNewCampaign = IsA<UABNewCampaignScreen>();
     const bool bFieldGuide = IsA<UABFieldGuideScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign && !bFieldGuide;
+    const bool bShopSell = IsA<UABShopSellScreen>();
+    const bool bShopBuyback = IsA<UABShopBuybackScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign && !bFieldGuide && !bShopSell && !bShopBuyback;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -226,7 +228,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bShop ? (ActiveShop && !ActiveShop->ShopName.IsEmpty()
+    const FText Title = bShopSell ? LOCTEXT("SellTitle", "Sell") :
+        bShopBuyback ? LOCTEXT("BuybackTitle", "Buyback") : bShop ? (ActiveShop && !ActiveShop->ShopName.IsEmpty()
         ? ActiveShop->ShopName : LOCTEXT("ShopTitle", "Shop")) : bFieldGuide ? LOCTEXT("FieldGuideTitle", "Field Guide") :
         bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
         bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
@@ -762,6 +765,78 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
                 {
                     Player->ChangeEquipment(SelectedMember().MemberId, Item->Id, false, true);
                     EquipmentNotice = Player->GetWaystationNotice();
+                }
+                return FReply::Handled();
+            }));
+        }
+        Submenu(LOCTEXT("SellShopCommand", "Sell"), UABShopSellScreen::StaticClass());
+        Submenu(LOCTEXT("BuybackShopCommand", "Buyback"), UABShopBuybackScreen::StaticClass());
+        Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(TAttribute<FText>::CreateLambda([this]
+        {
+            return EquipmentNotice;
+        }))];
+    }
+
+    if (bShopSell || bShopBuyback)
+    {
+        Label(TAttribute<FText>::CreateLambda([Player]
+        {
+            return FText::Format(LOCTEXT("TradeGold", "Gold: {0}"), Player->GetPartyGold());
+        }));
+        TArray<FName> TradeIds;
+        if (bShopSell)
+        {
+            for (const FABGearItem* Item : Player->GetGearMenuItems())
+            {
+                if (Item->Price > 0)
+                {
+                    TradeIds.Add(Item->Id);
+                }
+            }
+        }
+        else
+        {
+            TradeIds = Player->GetShopBuybackItems();
+        }
+        if (TradeIds.IsEmpty())
+        {
+            Label(bShopSell ? LOCTEXT("NothingToSell", "No equipment can be sold.")
+                : LOCTEXT("NothingToBuyBack", "This merchant has no equipment to buy back."));
+        }
+        for (const FName Id : TradeIds)
+        {
+            const FABGearItem* Item = ABPartyGear::Find(Id);
+            Button(TAttribute<FText>::CreateLambda([this, Player, Item, Id, bShopSell]
+            {
+                if (bShopSell)
+                {
+                    const FText Action = !Player->OwnsGear(Id) ? LOCTEXT("AlreadySold", "Sold") :
+                        Player->IsGearEquippedByParty(Id) ? LOCTEXT("CannotSellEquipped", "Equipped") :
+                        SelectedShopSale == Id ? LOCTEXT("ConfirmSale", "Confirm sale") : LOCTEXT("SellItem", "Sell");
+                    return FText::Format(LOCTEXT("SellPrice", "{0}   |   {1} gold   |   {2}"),
+                        Item->Name, FMath::Max(1, Item->Price / 2), Action);
+                }
+                const int32 Price = Player->GetShopBuybackPrice(Id);
+                if (Player->OwnsGear(Id) || Price == 0)
+                {
+                    return FText::Format(LOCTEXT("AlreadyBoughtBack", "{0}   |   Owned"), Item->Name);
+                }
+                return FText::Format(LOCTEXT("BuybackPrice", "{0}   |   {1} gold   |   Buy back"), Item->Name, Price);
+            }), FOnClicked::CreateWeakLambda(this, [this, Player, Id, bShopSell]
+            {
+                if (!bShopSell)
+                {
+                    EquipmentNotice = Player->BuyBackShopGear(Id);
+                }
+                else if (SelectedShopSale == Id || Player->IsGearEquippedByParty(Id) || !Player->OwnsGear(Id))
+                {
+                    EquipmentNotice = Player->SellShopGear(Id);
+                    SelectedShopSale = NAME_None;
+                }
+                else
+                {
+                    SelectedShopSale = Id;
+                    EquipmentNotice = LOCTEXT("ConfirmSaleInstructions", "Select the item again to confirm the sale.");
                 }
                 return FReply::Handled();
             }));

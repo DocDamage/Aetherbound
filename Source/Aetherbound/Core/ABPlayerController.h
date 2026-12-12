@@ -139,6 +139,11 @@ public:
     FABGearStats GetBattleGear(FName Warrior) const;
     AABPartyShop* FindPartyShop() const;
     FText DescribePartyShop(const AABPartyShop& Shop) const;
+    TArray<FName> GetShopBuybackItems() const;
+    int32 GetShopBuybackPrice(FName ItemId) const;
+    bool IsGearEquippedByParty(FName ItemId) const;
+    FText SellShopGear(FName ItemId);
+    FText BuyBackShopGear(FName ItemId);
     FText GetEquipmentTitle() const;
     bool IsShopping() const { return bShopping; }
     bool IsSelectingOffHand() const { return bGearOffHand; }
@@ -303,6 +308,8 @@ private:
     void PreviousGearWarrior();
     void NextGearWarrior();
     void ConfirmEquipment();
+    FName GetCurrentShopKey() const;
+    FText TradeShopGear(FName ItemId, bool bBuyback);
 
     UPROPERTY(VisibleAnywhere, Category="Party")
     TObjectPtr<UABPartyBattleComponent> PartyBattle;

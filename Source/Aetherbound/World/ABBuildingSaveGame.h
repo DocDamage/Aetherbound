@@ -9,6 +9,18 @@
 #include "GameFramework/SaveGame.h"
 #include "ABBuildingSaveGame.generated.h"
 
+USTRUCT()
+struct FABShopBuybackEntry
+{
+    GENERATED_BODY()
+
+    UPROPERTY(SaveGame)
+    FName Merchant;
+
+    UPROPERTY(SaveGame)
+    int32 Price = 0;
+};
+
 UCLASS()
 class AETHERBOUND_API UABBuildingSaveGame : public USaveGame
 {
@@ -68,6 +80,9 @@ public:
 
     UPROPERTY(SaveGame)
     TMap<FName, FABGearLoadout> GearLoadouts;
+
+    UPROPERTY(SaveGame)
+    TMap<FName, FABShopBuybackEntry> ShopBuybacks;
 
     UPROPERTY(SaveGame)
     FCometforgeMemorySnapshot ResidentMemory;

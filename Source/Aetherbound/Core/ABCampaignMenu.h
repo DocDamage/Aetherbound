@@ -27,6 +27,7 @@ private:
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
     int32 HelpTopicIndex = 0;
+    FName SelectedShopSale;
     FText TitleNotice;
     FText SaveNotice;
     FText RouteNotice;
@@ -171,4 +172,16 @@ class UABShopScreen : public UABCampaignMenu
 protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
+};
+
+UCLASS()
+class UABShopSellScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABShopBuybackScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
 };
