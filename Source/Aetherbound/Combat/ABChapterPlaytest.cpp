@@ -3,7 +3,12 @@
 #if !UE_BUILD_SHIPPING
 #include "ABCatacombsWard.h"
 #include "../Core/ABPlayerController.h"
+#include "../Core/ABCampaignMenu.h"
+#include "Engine/LocalPlayer.h"
+#include "JRPGUIMenuRouter.h"
+#include "Framework/Application/SlateApplication.h"
 #include "../Movement/ABExplorer.h"
+#include "../Party/ABFieldAppearance.h"
 #include "../Party/ABOpeningGathering.h"
 #include "../Party/ABPartyBattleComponent.h"
 #include "../Party/ABPartyBattleEncounter.h"
@@ -13,6 +18,9 @@
 #include "../World/ABDiscoveryPresentation.h"
 #include "../World/ABTravelExit.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
+#include "Camera/CameraActor.h"
+#include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -20,6 +28,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformFileManager.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "HAL/PlatformMisc.h"
@@ -45,7 +54,7 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale };
+enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall };
 
 struct FChapterSpec
 {
@@ -67,6 +76,12 @@ const FChapterSpec Chapters[] = {
         TEXT("NerathisTests"), TEXT("L_WreckLanding"), TEXT("L_Elderboom")},
     {EChapter::Finale, TEXT("ABFinaleTest="), TEXT("ABFinaleCapture"), TEXT("AB_CAMPAIGN_FINALE"),
         TEXT("FinaleTests"), TEXT("L_LanternSanctum"), TEXT("L_EclipseCrucible")},
+    {EChapter::Opening, TEXT("ABOpeningTest="), TEXT("ABOpeningCapture"), TEXT("AB_OPENING"),
+        TEXT("OpeningTests"), TEXT("L_CoastalHometown"), TEXT("L_CoastalHometown")},
+    {EChapter::Guardian, TEXT("ABGuardianTest="), TEXT("ABGuardianCapture"), TEXT("AB_ELASMOTHERIUM"),
+        TEXT("GuardianTests"), TEXT("L_SunspireCrossing"), TEXT("L_SunspireCrossing")},
+    {EChapter::Fall, TEXT("ABFallTest="), TEXT("ABFallCapture"), TEXT("AB_FALL_TEST"),
+        TEXT("FallTests"), TEXT(""), TEXT("")},
 };
 
 FString EvidenceFolder(const FChapterSpec& Spec)
@@ -253,6 +268,22 @@ struct FQuestRun
         {
             const FString Folder = EvidenceFolder(*Spec);
             FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Folder);
+            if (Filename == TEXT("CampaignMainMenu.png") || Filename == TEXT("CampaignInventory.png"))
+            {
+                UJRPGUIScreen* Screen = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->GetTop();
+                TArray<FColor> Pixels;
+                FIntVector Size;
+                if (!Screen || !FSlateApplication::Get().TakeScreenshot(Screen->TakeWidget(), Pixels, Size))
+                {
+                    return Fail(TEXT("Could not capture the active campaign screen"));
+                }
+                for (FColor& Pixel : Pixels)
+                {
+                    Pixel.A = 255;
+                }
+                return FImageUtils::SaveImageByExtension(*(Folder / Filename), FImageView(Pixels.GetData(), Size.X, Size.Y))
+                    ? EStepResult::Done : Fail(TEXT("Could not write the campaign screen screenshot"));
+            }
             if (!bPIE)
             {
                 FScreenshotRequest::RequestScreenshot(Folder / Filename, false, false, false, FIntRect(), true);
@@ -318,6 +349,17 @@ struct FQuestRun
             TotalWalkCm += Path.Path->GetLength();
             UAIBlueprintHelperLibrary::SimpleMoveToLocation(&Scene.Player, To.Location);
             bWalking = true;
+        }
+        if (Spec->Chapter == EChapter::Opening && Scene.Pawn.GetCharacterMovement()->IsMovingOnGround() &&
+            Scene.Pawn.GetVelocity().SizeSquared2D() > FMath::Square(80.0))
+        {
+            const FVector Toe = Scene.Pawn.GetMesh()->GetSocketTransform(TEXT("mixamorig_LeftToeBase"),
+                RTS_Component).GetLocation();
+            if (OpeningToe.IsSet() && FVector::DistSquared(OpeningToe.GetValue(), Toe) > FMath::Square(1.0))
+            {
+                ++OpeningAnimatedFrames;
+            }
+            OpeningToe = Toe;
         }
         if (FVector::Dist2D(Scene.Pawn.GetActorLocation(), Target) < 105.0)
         {
@@ -393,7 +435,7 @@ struct FQuestRun
                         {
                             Target = Gathering;
                             Nearby = Scene.Player.FindOpeningGathering();
-                            Position = Target->GetActorLocation();
+                            Position = Gathering->InteractionBounds->GetComponentLocation();
                             break;
                         }
                     }
@@ -523,7 +565,8 @@ struct FQuestRun
         });
         Add(TEXT("Finish and save ") + Id.ToString(), [this, Id](const FScene& Scene)
         {
-            if (Scene.Player.HasDiscovered(Id) && !Scene.Player.GetActiveOpeningGathering())
+            const bool bCompleted = Id.IsNone() ? Scene.Player.HasCompletedOpening() : Scene.Player.HasDiscovered(Id);
+            if (bCompleted && !Scene.Player.GetActiveOpeningGathering())
             {
                 return EStepResult::Done;
             }
@@ -531,6 +574,318 @@ struct FQuestRun
             return EStepResult::Waiting;
         });
     }
+
+    void BuildOpeningSteps()
+    {
+        if (Mode == TEXT("Reload"))
+        {
+            Expect(TEXT("Restore field leader and completed reunion"), [](const FScene& Scene)
+            {
+                return Scene.Player.HasCompletedOpening() && !Scene.Player.IsFieldSelectionOpen() &&
+                    !Scene.Player.GetFieldRepresentative().IsNone();
+            });
+            return;
+        }
+        Expect(TEXT("Show the field-leader selector on a fresh save"), [](const FScene& Scene)
+        {
+            return Scene.Player.IsFieldSelectionOpen() && !Scene.Player.HasCompletedOpening();
+        });
+        Key(TEXT("Choose the field leader"), EKeys::Enter);
+        CheckOpeningGait(false);
+        CheckOpeningGait(true);
+        Talk(NAME_None);
+        Expect(TEXT("Show moving feet on the fountain approach and return control"), [this](const FScene& Scene)
+        {
+            return OpeningAnimatedFrames >= 2 && !Scene.Player.GetFieldRepresentative().IsNone() &&
+                !Scene.Player.IsMoveInputIgnored() && Scene.Player.GetViewTarget() == &Scene.Pawn;
+        });
+        Expect(TEXT("Find solid ground in both former road gaps"), [](const FScene& Scene)
+        {
+            for (const double Y : {-480.0, 480.0})
+            {
+                FHitResult Floor;
+                const FCollisionQueryParams Query(SCENE_QUERY_STAT(HometownRoadShoulder), false, &Scene.Pawn);
+                if (!Scene.World.LineTraceSingleByChannel(Floor, FVector(1510, Y, 110),
+                    FVector(1510, Y, -15), ECC_Pawn, Query) || Floor.ImpactNormal.Z < 0.9)
+                {
+                    return false;
+                }
+            }
+            return true;
+        });
+        Expect(TEXT("Load the Good SKY V3 dome in the hometown"), [](const FScene& Scene)
+        {
+            for (const AActor* Actor : TActorRange<AActor>(&Scene.World))
+            {
+                if (Actor->GetClass()->GetPathName().Contains(TEXT("/Game/GoodSkyV3/Blueprints/BP_GoodSkyV3")))
+                {
+                    return true;
+                }
+            }
+            return false;
+        });
+        if (bCapture)
+        {
+            Expect(TEXT("Frame the coastal horizon"), [](const FScene& Scene)
+            {
+                ACameraActor* Camera = Scene.World.SpawnActor<ACameraActor>(
+                    FVector(1450, -430, 690), FRotator(-8, 172, 0));
+                if (Camera)
+                {
+                    Scene.Player.SetViewTarget(Camera);
+                }
+                return Camera != nullptr;
+            });
+            Capture(TEXT("HometownGoodSKY.png"));
+            Expect(TEXT("Restore the field camera"), [](const FScene& Scene)
+            {
+                Scene.Player.SetViewTarget(&Scene.Pawn);
+                return true;
+            });
+        }
+        Expect(TEXT("Block the capsule before the seaward bluff edge"), [](const FScene& Scene)
+        {
+            const FVector Start(-1400, 1480, 90);
+            if (!Scene.Pawn.TeleportTo(Start, FRotator::ZeroRotator, false, false))
+            {
+                return false;
+            }
+            FHitResult Barrier;
+            Scene.Pawn.SetActorLocation(FVector(-1660, 1480, 90), true, &Barrier, ETeleportType::None);
+            return Barrier.bBlockingHit && !Barrier.bStartPenetrating &&
+                Barrier.ImpactPoint.X < -1500.0 && Scene.Pawn.GetActorLocation().X > -1585.0;
+        });
+        Expect(TEXT("Open the paused campaign main menu"), [](const FScene& Scene)
+        {
+            Scene.Player.OpenCampaignMenu();
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            return IsValid(Router->GetTop()) && Router->GetDepth() == 1 && UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        Capture(TEXT("CampaignMainMenu.png"));
+        Expect(TEXT("Open inventory from the campaign menu"), [](const FScene& Scene)
+        {
+            auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const FKeyEvent Enter(EKeys::Enter, FModifierKeysState(), 0, false, 0, 0);
+            FSlateApplication::Get().ProcessKeyDownEvent(Enter);
+            FSlateApplication::Get().ProcessKeyUpEvent(Enter);
+            return Cast<UABInventoryScreen>(Router->GetTop()) && Router->GetDepth() == 2;
+        });
+        Capture(TEXT("CampaignInventory.png"));
+        Expect(TEXT("Return from inventory and resume gameplay"), [](const FScene& Scene)
+        {
+            auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            const FKeyEvent Escape(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0);
+            FSlateApplication::Get().ProcessKeyDownEvent(Escape);
+            FSlateApplication::Get().ProcessKeyUpEvent(Escape);
+            const bool bReturned = Router->GetDepth() == 1;
+            FSlateApplication::Get().ProcessKeyDownEvent(Escape);
+            FSlateApplication::Get().ProcessKeyUpEvent(Escape);
+            return bReturned && Router->GetDepth() == 0 && !UGameplayStatics::IsGamePaused(&Scene.World);
+        });
+        CheckOpenLedge();
+    }
+
+    void CheckOpenLedge()
+    {
+        constexpr double PlatformX = 6000.0;
+        constexpr double PlatformTop = 1240.0;
+        constexpr double Edge = PlatformX + 200.0;
+        Expect(TEXT("Set up an uncovered ledge with no wall or rail"), [](const FScene& Scene)
+        {
+            AActor* Platform = Scene.World.SpawnActor<AActor>();
+            if (!Platform)
+            {
+                return false;
+            }
+            UBoxComponent* Floor = NewObject<UBoxComponent>(Platform);
+            Platform->SetRootComponent(Floor);
+            Floor->SetBoxExtent(FVector(200, 240, 40));
+            Floor->SetWorldLocation(FVector(PlatformX, 0, PlatformTop - 40));
+            Floor->SetMobility(EComponentMobility::Static);
+            Floor->SetCollisionProfileName(TEXT("BlockAll"));
+            Floor->RegisterComponent();
+            Scene.Pawn.GetCharacterMovement()->StopMovementImmediately();
+            return Scene.Pawn.TeleportTo(FVector(PlatformX, 0, PlatformTop + 92), FRotator::ZeroRotator);
+        });
+        Add(TEXT("Walk into an uncovered edge without leaving the platform"), [this, Started = 0.0](const FScene& Scene) mutable
+        {
+            const double Now = FPlatformTime::Seconds();
+            if (Started == 0.0)
+            {
+                if (!Scene.Pawn.GetCharacterMovement()->IsMovingOnGround())
+                {
+                    return EStepResult::Waiting;
+                }
+                Started = Now;
+            }
+            if (Scene.Pawn.GetActorLocation().X > Edge + Scene.Pawn.GetSimpleCollisionRadius() ||
+                Scene.Pawn.GetCharacterMovement()->IsFalling())
+            {
+                return Fail(TEXT("The explorer left the platform while walking"));
+            }
+            if (Now - Started < 1.0)
+            {
+                Scene.Pawn.AddMovementInput(FVector::ForwardVector);
+                return EStepResult::Waiting;
+            }
+            return Scene.Pawn.GetActorLocation().X > Edge - 80
+                ? EStepResult::Done : Fail(TEXT("The explorer did not reach the platform edge"));
+        }, 5.0);
+        Expect(TEXT("Start the jump just inside the edge"), [](const FScene& Scene)
+        {
+            Scene.Pawn.GetCharacterMovement()->StopMovementImmediately();
+            return Scene.Pawn.TeleportTo(FVector(Edge - 40, 0, PlatformTop + 92), FRotator::ZeroRotator);
+        });
+        Add(TEXT("Jump toward an uncovered edge and land on the same platform"),
+            [this, bJumpSent = false, bWasAirborne = false](const FScene& Scene) mutable
+        {
+            if (!bJumpSent)
+            {
+                if (!Scene.Pawn.GetCharacterMovement()->IsMovingOnGround())
+                {
+                    return EStepResult::Waiting;
+                }
+                Scene.Pawn.Jump();
+                bJumpSent = true;
+            }
+            if (Scene.Pawn.GetActorLocation().X > Edge + Scene.Pawn.GetSimpleCollisionRadius() ||
+                Scene.Pawn.GetActorLocation().Z < PlatformTop + 65)
+            {
+                return Fail(TEXT("The jump left the platform"));
+            }
+            bWasAirborne |= Scene.Pawn.GetCharacterMovement()->IsFalling() &&
+                Scene.Pawn.GetActorLocation().Z > PlatformTop + 125;
+            if (bWasAirborne && Scene.Pawn.GetCharacterMovement()->IsMovingOnGround())
+            {
+                Scene.Pawn.StopJumping();
+                return EStepResult::Done;
+            }
+            Scene.Pawn.AddMovementInput(FVector::ForwardVector);
+            return EStepResult::Waiting;
+        }, 5.0);
+    }
+
+    void CheckOpeningGait(bool bRun)
+    {
+        Add(bRun ? TEXT("Run at full speed with the run clip") : TEXT("Ctrl and movement play the walking clip"),
+            [this, bRun, Start = 0.0](const FScene& Scene) mutable
+        {
+            const double Now = FPlatformTime::Seconds();
+            if (Start == 0.0)
+            {
+                Start = Now;
+                if (!bRun)
+                {
+                    SendKey(Scene.Player, EKeys::LeftControl, true);
+                }
+                SendKey(Scene.Player, EKeys::W, true);
+                return EStepResult::Waiting;
+            }
+            const UABFieldAppearance* Appearance = Scene.Pawn.GetFieldAppearance();
+            const double Speed = Scene.Pawn.GetVelocity().Size2D();
+            const float Blend = Appearance->GetRunBlend();
+            const bool bGaitReady = Appearance->GetLocomotionWeight() > 0.65f &&
+                Scene.Pawn.GetCharacterMovement()->IsMovingOnGround() &&
+                (bRun ? Speed >= 365.0 && Blend > OpeningWalkBlend + 0.15f : Speed >= 130.0 && Speed < 240.0);
+            if (Now - Start < 1.6 && (!bGaitReady || Now - Start < 0.3))
+            {
+                return EStepResult::Waiting;
+            }
+            SendKey(Scene.Player, EKeys::W, false);
+            if (!bRun)
+            {
+                OpeningWalkBlend = Blend;
+                SendKey(Scene.Player, EKeys::LeftControl, false);
+            }
+            UE_LOG(LogTemp, Display, TEXT("AB_OPENING_GAIT %s speed=%.1f run_blend=%.3f"),
+                bRun ? TEXT("run") : TEXT("walk"), Speed, Blend);
+            return bGaitReady ? EStepResult::Done : Fail(TEXT("Grounded gait did not reach its speed or animation blend"));
+        }, 6.0);
+    }
+
+    void BuildGuardianSteps()
+    {
+        const FName Guardian(TEXT("ashara.sunspire-crossing.elasmotherium-saxosum"));
+        const FName Reward(TEXT("gear.gilded_filigree_cuira"));
+        if (Mode != TEXT("Reload"))
+        {
+            Expect(TEXT("Start with the guardian alive and its reward unclaimed"), [Guardian, Reward](const FScene& Scene)
+            {
+                return Scene.Encounter(Guardian) && !Scene.Encounter(Guardian)->IsCleared() &&
+                    !Scene.Player.OwnsGear(Reward);
+            });
+            Use(TEXT("Walk into the quarry and challenge Elasmotherium Saxosum"), EInteraction::Seal, Guardian, EKeys::E);
+            Expect(TEXT("Stage all five warriors against the guardian"), [](const FScene& Scene)
+            {
+                const UABPartyBattleComponent* Battle = Scene.Player.GetPartyBattle();
+                return Battle->IsBattleOpen() && Battle->GetVisiblePartyCount() == 5 && Battle->GetEnemyHealth() > 0;
+            });
+            Capture(TEXT("ElasmotheriumBattle.png"));
+            BattleToResult(EABPartyBattleOutcome::Victory, EKeys::Enter);
+            Key(TEXT("Return to the quarry"), EKeys::E);
+        }
+        Expect(TEXT("Restore exploration with the guardian cleared and its armor awarded"), [Guardian, Reward](const FScene& Scene)
+        {
+            return Scene.Encounter(Guardian) && Scene.Encounter(Guardian)->IsCleared() &&
+                Scene.Player.OwnsGear(Reward) && !Scene.Player.GetPartyBattle()->IsBattleOpen();
+        });
+    }
+
+    void BuildFallSteps()
+    {
+        Add(TEXT("Force a fall over empty space"), [this](const FScene& Scene)
+        {
+            if (!Scene.Pawn.GetCharacterMovement()->IsMovingOnGround())
+            {
+                return EStepResult::Waiting;
+            }
+            FallOrigin = Scene.Pawn.GetActorLocation();
+            FallPawn = &Scene.Pawn;
+            Scene.Pawn.SetActorLocation(FallOrigin + FVector(5000000, 5000000, 1000),
+                false, nullptr, ETeleportType::TeleportPhysics);
+            Scene.Pawn.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+            return EStepResult::Done;
+        });
+        ConfirmRecovery();
+        Add(TEXT("Cross the map KillZ"), [this](const FScene& Scene)
+        {
+            FVector Below = FallOrigin;
+            Below.Z = Scene.World.GetWorldSettings()->KillZ - 500.0;
+            Scene.Pawn.SetActorLocation(Below, false, nullptr, ETeleportType::TeleportPhysics);
+            Scene.Pawn.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+            return EStepResult::Done;
+        });
+        ConfirmRecovery();
+        Add(TEXT("Cross the horizontal engine world bounds"), [this](const FScene& Scene)
+        {
+            FVector Outside = FallOrigin;
+            Outside.X = HALF_WORLD_MAX + 10000.0;
+            Scene.Pawn.SetActorLocation(Outside, false, nullptr, ETeleportType::TeleportPhysics);
+            Scene.Pawn.GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+            return EStepResult::Done;
+        });
+        ConfirmRecovery();
+    }
+
+    void ConfirmRecovery()
+    {
+        Add(TEXT("Keep the original pawn on safe ground"), [this](const FScene& Scene)
+        {
+            if (FallPawn.Get() != &Scene.Pawn)
+            {
+                return Fail(TEXT("Fall recovery replaced the player pawn"));
+            }
+            return Scene.Pawn.GetCharacterMovement()->IsMovingOnGround() &&
+                FVector::Dist(Scene.Pawn.GetActorLocation(), FallOrigin) < 200.0
+                ? EStepResult::Done : EStepResult::Waiting;
+        }, 12.0);
+    }
+
+    FVector FallOrigin = FVector::ZeroVector;
+    TWeakObjectPtr<AABExplorer> FallPawn;
+    TOptional<FVector> OpeningToe;
+    int32 OpeningAnimatedFrames = 0;
+    float OpeningWalkBlend = 0.0f;
 
     void WalkIntoAmbush(FName Group, FVector Target, const TCHAR* Screenshot = nullptr)
     {
@@ -1386,7 +1741,7 @@ void ABChapterPlaytest::Start(UWorld& World)
         return;
     }
     const FString Level = UGameplayStatics::GetCurrentLevelName(&World);
-    const bool bRun = Mode == TEXT("Run") && Level == Spec->RunMap;
+    const bool bRun = Mode == TEXT("Run") && (Spec->Chapter == EChapter::Fall || Level == Spec->RunMap);
     const bool bReload = Mode == TEXT("Reload") && Level == Spec->ReloadMap;
     const bool bFinish = Spec->Chapter == EChapter::Finale && Mode == TEXT("Finish") && Level == Spec->ReloadMap;
     const bool bReturn = Spec->Chapter == EChapter::Finale && Mode == TEXT("Return") && Level == Finale::Cloudhaven;
@@ -1416,6 +1771,9 @@ void ABChapterPlaytest::Start(UWorld& World)
         case EChapter::Tidebreak: Test->BuildTidebreakSteps(); break;
         case EChapter::Nerathis: Test->BuildNerathisSteps(); break;
         case EChapter::Finale: Test->BuildFinaleSteps(); break;
+        case EChapter::Opening: Test->BuildOpeningSteps(); break;
+        case EChapter::Guardian: Test->BuildGuardianSteps(); break;
+        case EChapter::Fall: Test->BuildFallSteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));

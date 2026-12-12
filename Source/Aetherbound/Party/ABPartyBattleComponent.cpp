@@ -1053,12 +1053,12 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         return;
     }
 
-    const FLinearColor Ink(0.95f, 0.95f, 0.89f);
-    const FLinearColor Quiet(0.72f, 0.80f, 0.79f);
-    const FLinearColor Tide(0.41f, 0.81f, 0.73f);
-    const FLinearColor Brass(0.99f, 0.78f, 0.44f);
-    const FLinearColor Panel(0.033f, 0.076f, 0.086f, 0.96f);
-    const FLinearColor Track(0.12f, 0.19f, 0.20f);
+    const FLinearColor Ink(FColor::FromHex(TEXT("E9DFCA")));
+    const FLinearColor Quiet(FColor::FromHex(TEXT("C7BDAA")));
+    const FLinearColor Tide(FColor::FromHex(TEXT("6AC291")));
+    const FLinearColor Brass(FColor::FromHex(TEXT("F4CD85")));
+    const FLinearColor Panel(FColor::FromHex(TEXT("242323F5")));
+    const FLinearColor Track(FColor::FromHex(TEXT("382A23")));
     UFont* Medium = GEngine->GetMediumFont();
     UFont* Small = GEngine->GetSmallFont();
 
@@ -1194,12 +1194,12 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
     const float Scale = FMath::Min(1.4f, FMath::Min(Canvas.ClipX / (Width + 40.0f), Canvas.ClipY / 650.0f));
     const FVector2D Origin((Canvas.ClipX - Width * Scale) / 2.0f, 0);
     const float Footer = Canvas.ClipY / Scale - 151.0f;
-    const FLinearColor Panel(0.018f, 0.039f, 0.049f, 0.96f);
-    const FLinearColor Selected(0.10f, 0.26f, 0.24f, 0.98f);
-    const FLinearColor Accent(0.54f, 0.87f, 0.76f);
-    const FLinearColor Ink(0.97f, 0.94f, 0.85f);
-    const FLinearColor Muted(0.71f, 0.78f, 0.76f);
-    const FLinearColor Brass(0.99f, 0.79f, 0.49f);
+    const FLinearColor Panel(FColor::FromHex(TEXT("242323F5")));
+    const FLinearColor Selected(FColor::FromHex(TEXT("614332FA")));
+    const FLinearColor Accent(FColor::FromHex(TEXT("6AC291")));
+    const FLinearColor Ink(FColor::FromHex(TEXT("E9DFCA")));
+    const FLinearColor Muted(FColor::FromHex(TEXT("C7BDAA")));
+    const FLinearColor Brass(FColor::FromHex(TEXT("F4CD85")));
     const auto Box = [&Canvas, Origin, Scale](float X, float Y, float W, float H, FLinearColor Color)
     {
         FCanvasTileItem Item(Origin + FVector2D(X, Y) * Scale, FVector2D(W, H) * Scale, Color);
@@ -1242,24 +1242,29 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
     Box(0, Footer, Width, 130, Panel);
     Box(0, Footer, Width, 2, Accent);
     const auto& Party = ABPartyBattle::Warriors();
-    constexpr float Card = Width / RosterSize;
+    constexpr float Card = 240.0f;
+    Box(0, 18, Card, 12 + RosterSize * 48, Panel);
+    Box(0, 18, Card, 2, Brass);
     for (int32 Index = 0; Index < RosterSize; ++Index)
     {
-        const float Left = Index * Card;
+        const float Row = 25.0f + Index * 48.0f;
         if (Index == ActingMember)
         {
-            Box(Left + 4, Footer + 4, Card - 8, 45, Selected);
+            Box(4, Row, Card - 8, 45, Selected);
+            Box(4, Row, 3, 45, Brass);
         }
-        Label(Left + 15, Footer + 10, Party[Index].Name, MemberHealth[Index] > 0 ? Ink : Muted);
-        Label(Left + 15, Footer + 28, FText::Format(LOCTEXT("StagePartyHealth", "{0} / {1} HP"),
+        Label(15, Row + 3, Party[Index].Name, MemberHealth[Index] > 0 ? Ink : Muted);
+        Label(15, Row + 18, FText::Format(LOCTEXT("StagePartyHealth", "{0} / {1} HP"),
             MemberHealth[Index], MemberMaxHealth[Index]), Muted);
+        Box(15, Row + 35, Card - 30, 3, Selected);
+        Box(15, Row + 35, (Card - 30) * MemberHealth[Index] / FMath::Max(1, MemberMaxHealth[Index]), 3, Accent);
         if (IsMemberAirborne(Index))
         {
-            Label(Left + 135, Footer + 28, LOCTEXT("StageAirborne", "Airborne"), Brass);
+            Label(157, Row + 18, LOCTEXT("StageAirborne", "Airborne"), Brass);
         }
         else if (Guarding[Index])
         {
-            Label(Left + 148, Footer + 28, LOCTEXT("StageGuard", "Guard"), Brass);
+            Label(157, Row + 18, LOCTEXT("StageGuard", "Guard"), Brass);
         }
     }
     Label(17, Footer + 56, BattleMessage, Ink);

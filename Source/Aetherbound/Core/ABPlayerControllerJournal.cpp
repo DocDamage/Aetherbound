@@ -78,7 +78,8 @@ void AABPlayerController::SetupInputComponent()
     BindKey(EKeys::R, &AABPlayerController::RestAtWaystation);
     BindKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::RestAtWaystation);
     BindKey(EKeys::Tab, &AABPlayerController::ToggleFieldSelection);
-    BindKey(EKeys::Gamepad_Special_Right, &AABPlayerController::ToggleFieldSelection);
+    BindKey(EKeys::Gamepad_Special_Right, &AABPlayerController::OpenCampaignMenu);
+    BindKey(EKeys::M, &AABPlayerController::OpenCampaignMenu);
     BindKey(EKeys::I, &AABPlayerController::ToggleEquipment);
     BindKey(EKeys::Q, &AABPlayerController::ToggleGearHand);
     BindKey(EKeys::Left, &AABPlayerController::PreviousGearWarrior);

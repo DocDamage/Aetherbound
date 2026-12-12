@@ -22,6 +22,8 @@ public:
     void ApplyGear(const FABGearLoadout& Loadout);
     FABAcrobaticPose UpdatePose(float DeltaSeconds);
     FName GetMemberId() const { return MemberId; }
+    float GetRunBlend() const { return RunAlpha; }
+    float GetLocomotionWeight() const { return LocomotionWeight; }
 
 private:
     void EndPlay(const EEndPlayReason::Type Reason) override;

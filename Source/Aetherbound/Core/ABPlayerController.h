@@ -160,6 +160,9 @@ public:
     bool IsCatacombsJournalPage() const { return GetJournalSelection() == CatacombsPageId; }
 
     void Interact();
+    void OpenCampaignMenu();
+    virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
+    void ToggleEquipment();
     bool IsInBuildingInterior() const { return Interior != nullptr && ExteriorDoor.IsValid(); }
 
     UFUNCTION(BlueprintPure, Category = "Aetherbound|Buildings")
@@ -266,7 +269,6 @@ private:
     void FinishPartyBattle(EABPartyBattleOutcome Outcome, AABPartyBattleEncounter* Encounter);
     void SetPartyMenuMovementLock(bool bLock);
     void UpdateRandomEncounters();
-    void ToggleEquipment();
     void CloseEquipment();
     void OpenEquipment(bool bAtShop);
     void ToggleGearHand();

@@ -6,10 +6,49 @@
 #include "../World/ABEnvironmentController.h"
 #include "../World/ABWeatherBenchmark.h"
 #include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/PlayerStartPIE.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+
+namespace
+{
+void SpawnOutdoorSky(UWorld& World)
+{
+    // These exterior maps use fixed lighting. The weather-driven region profiles own their sky.
+    static const TSet<FString> OutdoorMaps = {
+        TEXT("L_WhisperwoodHamlet"), TEXT("L_FaymereDocks"), TEXT("L_CrownfallRuins"),
+        TEXT("L_Highcrest"), TEXT("L_HighcrestCastle"), TEXT("L_ZeppelinStation"),
+        TEXT("L_BrassportLanding"), TEXT("L_RivetMarket"), TEXT("L_FarSideRoute"), TEXT("L_FarSideOutpost"),
+        TEXT("L_DustgatePass"), TEXT("L_SaffronBazaar"), TEXT("L_GlassDunes"), TEXT("L_SunspireCrossing"),
+        TEXT("L_CanopyRoad"), TEXT("L_Rainmarket"), TEXT("L_VinewaterBasin"), TEXT("L_EstuaryWatch"),
+        TEXT("L_SaltwindApproach"), TEXT("L_Driftmarket"), TEXT("L_TideglassMarsh"), TEXT("L_WreckwaterCove"),
+        TEXT("L_BreakwaterCitadel"), TEXT("L_SnowlinePass"), TEXT("L_Ridgehold"), TEXT("L_BellRoad")
+    };
+    if (!OutdoorMaps.Contains(UGameplayStatics::GetCurrentLevelName(&World)))
+    {
+        return;
+    }
+    UClass* SkyClass = LoadClass<AActor>(nullptr, TEXT("/Game/GoodSkyV3/Blueprints/BP_GoodSkyV3.BP_GoodSkyV3_C"));
+    if (!SkyClass || UGameplayStatics::GetActorOfClass(&World, SkyClass))
+    {
+        return;
+    }
+    FActorSpawnParameters Spawn;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    if (AActor* Sky = World.SpawnActor<AActor>(SkyClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn))
+    {
+        Sky->SetActorEnableCollision(false);
+        TInlineComponentArray<UStaticMeshComponent*> Meshes(Sky);
+        for (UStaticMeshComponent* Mesh : Meshes)
+        {
+            Mesh->SetCastShadow(false);
+            Mesh->SetCanEverAffectNavigation(false);
+        }
+    }
+}
+}
 
 AABExplorationMode::AABExplorationMode()
 {
@@ -21,6 +60,7 @@ AABExplorationMode::AABExplorationMode()
 void AABExplorationMode::BeginPlay()
 {
     Super::BeginPlay();
+    SpawnOutdoorSky(*GetWorld());
     if (AABEnvironmentController::HasEldervaleProfile(*GetWorld()) &&
         !UGameplayStatics::GetActorOfClass(this, AABEnvironmentController::StaticClass()))
     {

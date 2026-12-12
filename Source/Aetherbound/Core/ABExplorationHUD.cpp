@@ -90,7 +90,7 @@ void AABExplorationHUD::DrawHUD()
         DrawCaption(Player->GetWaystationNotice(), 50.0f);
         if (!Player->GetFieldRepresentative().IsNone())
         {
-            DrawCaption(LOCTEXT("PartyShortcut", "Tab / Menu   Field leader    |    I / R3   Equipment"), 73.0f);
+            DrawCaption(LOCTEXT("PartyShortcut", "M / Menu   Main menu    |    Tab   Field leader    |    I / R3   Equipment"), 73.0f);
         }
     }
     const AABOpeningGathering* Gathering = Player->FindOpeningGathering();

@@ -66,7 +66,7 @@ def deck(name, at, size, finish):
     coast.deck(name, at, size, finish, guard=False)
 
 
-def bridge(name, start, end, width, floor, rail, *, level_landings=False):
+def bridge(name, start, end, width, floor, rail, *, level_landings=False, guard_height=66):
     start_pos, end_pos = coast.vec(start), coast.vec(end)
     length = (end_pos - start_pos).length()
     rotation = unreal.MathLibrary.find_look_at_rotation(start_pos, end_pos)
@@ -79,8 +79,9 @@ def bridge(name, start, end, width, floor, rail, *, level_landings=False):
     else:
         coast.link(name, start, end, width, floor)
     for side in (-1, 1):
-        edge = midpoint + right * side * (width / 2 - 22) + unreal.Vector(0, 0, 33)
-        guard = industry.box(f"{name} Parapet {side}", (edge.x, edge.y, edge.z), (length, 36, 66), rail)
+        guard_z = guard_height / 2 - (7 if guard_height > 66 else 0)
+        edge = midpoint + right * side * (width / 2 - 22) + unreal.Vector(0, 0, guard_z)
+        guard = industry.box(f"{name} Parapet {side}", (edge.x, edge.y, edge.z), (length, 36, guard_height), rail)
         guard.set_actor_rotation(rotation, True)
 
 
@@ -209,8 +210,38 @@ def crucible_lighting(name):
 
 
 def cloudhaven_slopes(floor, rail):
-    bridge("Rising Gondola Ramp", (-2450, 32, 0), (-1820, 505, 208), 602, floor, rail, level_landings=True)
-    bridge("Belfry Windbridge", (-557, 525, 208), (12, 173, 416), 620, floor, rail, level_landings=True)
+    bridge("Rising Gondola Ramp", (-2450, 32, 0), (-1820, 505, 208), 602, floor, rail,
+           level_landings=True, guard_height=138)
+    bridge("Belfry Windbridge", (-557, 525, 208), (12, 173, 416), 620, floor, rail,
+           level_landings=True, guard_height=138)
+
+
+def cloudhaven_parapets(rail):
+    # Each break in a terrace edge lines up with its adjoining bridge.
+    intervals = (
+        ("Gondola Landing", 0, (-3795, -2405, -450, 450), {"east": (-340, 450)}),
+        ("Belfry Island", 208, (-1850, -510, 40, 1190),
+         {"west": (100, 907), "east": (110, 900), "north": (-1440, -821)}),
+        ("Spire Court", 416, (-35, 1355, -490, 740),
+         {"west": (-210, 595), "east": (-214, 464)}),
+        ("Record Terrace", 416, (2250, 3470, -340, 590), {"west": (-214, 464)}),
+        ("Watch Balcony", 208, (-1550, -690, 1210, 1930), {"south": (-1440, -821)}),
+    )
+    for label, height, (west, east, south, north), openings in intervals:
+        for side, line, span, lengthwise in (
+            ("west", west+15, (south, north), False), ("east", east-15, (south, north), False),
+            ("south", south+15, (west, east), True), ("north", north-15, (west, east), True),
+        ):
+            low, high = span
+            gap = openings.get(side)
+            segments = ((low, max(low, gap[0])), (min(high, gap[1]), high)) if gap else (span,)
+            for index, (begin, end) in enumerate(segments):
+                if end - begin <= 20:
+                    continue
+                middle, length = (begin + end) / 2, end - begin + 18
+                x, y, width, depth = (middle, line, length, 48) if lengthwise else (line, middle, 48, length)
+                industry.box(f"{label} {side} Parapet {index + 1}", (x, y, height+56),
+                             (width, depth, 132), rail)
 
 
 def skyreach():
@@ -228,8 +259,9 @@ def skyreach():
     ):
         deck(label, at, size, floor)
     cloudhaven_slopes(floor, rail)
-    bridge("Windward Spire Bridge", (1300, 125, 416), (2295, 125, 416), 620, floor, rail)
-    bridge("Watch Stair Landing", (-1130, 1115, 208), (-1130, 1255, 208), 550, floor, rail)
+    bridge("Windward Spire Bridge", (1300, 125, 416), (2295, 125, 416), 620, floor, rail, guard_height=138)
+    bridge("Watch Stair Landing", (-1130, 1115, 208), (-1130, 1255, 208), 550, floor, rail, guard_height=138)
+    cloudhaven_parapets(rail)
     for i, (x, y, z, sx, sy) in enumerate(((-3100, 0, 0, 1350, 845), (-1180, 615, 208, 1295, 1050),
                                            (660, 125, 416, 1350, 1090), (2860, 125, 416, 1160, 870))):
         industry.prop(f"Floating Island Keel {i + 1}", f"{DRAGON}/SM_LargeRock0{i + 1}",

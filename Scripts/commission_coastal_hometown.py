@@ -147,6 +147,45 @@ def hardscape():
     for i in range(2):
         prop(f"Pier Catch Crate {i+1}", f"{DOCKS}/Static_Meshes/Props/Crates/SM_Crate_A_01",
              (-2100, 115+i*70, -95), (64, 55, 49))
+    protect_coastal_walkways()
+
+
+def protect_coastal_walkways():
+    stone = asset(f"{TOWN}/Materials/Instances/MI_Trim-Stone1")
+    dirt = asset(f"{DOCKS}/Materials/Masters/MI_Dirt_01")
+    wood = asset(f"{TOWN}/Materials/Instances/MI_Trim-Wood1")
+
+    for side, name in ((1, "North"), (-1, "South")):
+        # The original 270 cm gap between the road and bluff had no floor.
+        block(f"{name} Road Shoulder", dirt, (1840, side * 450, -65), (2110, 294, 126))
+        block(f"{name} Seawall Extension", stone, (-1327, side * 594, 60), (540, 46, 140))
+
+    def fence(label, x1, y1, x2, y2, deck):
+        dx, dy = x2 - x1, y2 - y1
+        span = math.hypot(dx, dy)
+        turn = unreal.Rotator(yaw=math.degrees(math.atan2(dy, dx)))
+        x, y = (x1 + x2) / 2, (y1 + y2) / 2
+        guard = block(f"{label} Collision", wood, (x, y, deck + 57), (span + 30, 36, 146), rotation=turn)
+        guard.set_actor_hidden_in_game(True)
+        for height in (42, 108):
+            block(f"{label} Rail {height}", wood, (x, y, deck + height), (span + 16, 16, 15),
+                  rotation=turn, collision=False)
+        bays = math.ceil(span / 240)
+        for i in range(bays + 1):
+            t = i / bays
+            block(f"{label} Post {i + 1}", wood, (x1 + dx*t, y1 + dy*t, deck + 60), (26, 26, 128),
+                  rotation=turn, collision=False)
+
+    for side, name in ((1, "North"), (-1, "South")):
+        fence(f"{name} Bluff Seaward Fence", -1566, side*594, -1566, side*2660, -5)
+        fence(f"{name} Bluff Boundary Fence", -1566, side*2660, 2860, side*2660, -5)
+        fence(f"{name} Bluff Inland Fence", 2860, side*2660, 2860, side*318, -5)
+        fence(f"{name} Road End Fence", 2860, side*318, 2580, side*318, -4)
+
+    # Close the joints at the pier stairs and extend the climbable-height deck rails.
+    fence("Pier Seaward Fence", -2325, 68, -2325, 495, -96)
+    for y, name in ((68, "South"), (495, "North")):
+        fence(f"Pier {name} Approach Fence", -2325, y, -1045, y, -50)
 
 
 def house(name, x, y, width, height, north):
@@ -218,6 +257,7 @@ def lighting_and_camera():
     sky_light.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     sky_light.set_editor_property("real_time_capture", True)
     place(unreal.SkyAtmosphere, "Hometown Atmosphere", unreal.Vector(0,0,0), unreal.Rotator())
+    place_hometown_sky()
 
     camera = unreal.load_class(None, "/Script/Aetherbound.ABCameraZone")
     for label, xyz, extents, priority, distance, pitch, yaw in (
@@ -236,6 +276,18 @@ def lighting_and_camera():
         settings.set_editor_property("fov", 51.0)
         settings.set_editor_property("check_collision", False)
         zone.set_editor_property("local_settings", settings)
+
+
+def place_hometown_sky():
+    sky_class = unreal.load_class(None, "/Game/GoodSkyV3/Blueprints/BP_GoodSkyV3.BP_GoodSkyV3_C")
+    if not sky_class:
+        raise RuntimeError("Add the Good SKY V3 pack under Content/GoodSkyV3")
+    sky = place(sky_class, "Hometown Good SKY", unreal.Vector(), unreal.Rotator())
+    for mesh in sky.get_components_by_class(unreal.StaticMeshComponent):
+        mesh.set_collision_profile_name("NoCollision")
+        mesh.set_editor_property("cast_shadow", False)
+        unreal.WBLevelTools.set_component_navigation(mesh, False)
+    return sky
 
 
 def place_armorer():

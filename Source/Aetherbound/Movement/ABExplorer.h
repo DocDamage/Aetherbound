@@ -21,6 +21,8 @@ class AETHERBOUND_API AABExplorer : public ACharacter
 public:
     AABExplorer();
     virtual void Tick(float DeltaSeconds) override;
+    virtual void FellOutOfWorld(const UDamageType& DamageType) override;
+    virtual bool CheckStillInWorld() override;
 
     UFUNCTION(BlueprintPure, Category="Traversal")
     bool IsOnLadder() const { return ActiveLadder.IsValid(); }
@@ -46,10 +48,17 @@ public:
 protected:
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void OnJumped_Implementation() override;
 
 private:
+    void UpdateFallRecovery();
+    bool RecoverFromFall();
+    bool TryRecoveryLocation(const FVector& Location, const FRotator& Rotation);
+    bool CanSteerJumpToward(const FVector& Direction) const;
     void BuildInputMapping();
     void OnMove(const FInputActionValue& Value);
+    void StartPrecisionWalk();
+    void StopPrecisionWalk();
     void OnInteract();
     void OnJumpStarted();
     bool TryMantle();
@@ -85,6 +94,9 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> InteractAction;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> PrecisionWalkAction;
+
     UPROPERTY(VisibleAnywhere, Category="Party")
     TObjectPtr<UABFieldAppearance> FieldAppearance;
 
@@ -111,4 +123,8 @@ private:
     FVector MantlePeak = FVector::ZeroVector;
     FVector MantleTarget = FVector::ZeroVector;
     bool bMantling = false;
+    bool bPrecisionWalking = false;
+    TOptional<FTransform> SafeGround;
+    TOptional<double> FallStartHeight;
+    TOptional<double> JumpStartHeight;
 };

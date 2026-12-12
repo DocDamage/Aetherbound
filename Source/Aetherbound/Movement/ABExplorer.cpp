@@ -32,6 +32,7 @@ AABExplorer::AABExplorer()
     Movement->MinAnalogWalkSpeed = 90.0f;
     Movement->JumpZVelocity = 400.0f;
     Movement->AirControl = 0.28f;
+    Movement->bCanWalkOffLedges = false;
 }
 
 void AABExplorer::BuildInputMapping()
@@ -41,6 +42,7 @@ void AABExplorer::BuildInputMapping()
     MoveAction->ValueType = EInputActionValueType::Axis2D;
     JumpAction = NewObject<UInputAction>(this);
     InteractAction = NewObject<UInputAction>(this);
+    PrecisionWalkAction = NewObject<UInputAction>(this);
 
     FEnhancedActionKeyMapping& Stick = Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D);
     Stick.Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
@@ -69,6 +71,8 @@ void AABExplorer::BuildInputMapping()
     Mapping->MapKey(JumpAction, EKeys::SpaceBar);
     Mapping->MapKey(InteractAction, EKeys::E);
     Mapping->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+    Mapping->MapKey(PrecisionWalkAction, EKeys::LeftControl);
+    Mapping->MapKey(PrecisionWalkAction, EKeys::RightControl);
 }
 
 void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -106,6 +110,9 @@ void AABExplorer::SetupPlayerInputComponent(UInputComponent* PlayerInputComponen
     Enhanced->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Canceled, this, &ACharacter::StopJumping);
     Enhanced->BindAction(InteractAction, ETriggerEvent::Started, this, &AABExplorer::OnInteract);
+    Enhanced->BindAction(PrecisionWalkAction, ETriggerEvent::Started, this, &AABExplorer::StartPrecisionWalk);
+    Enhanced->BindAction(PrecisionWalkAction, ETriggerEvent::Completed, this, &AABExplorer::StopPrecisionWalk);
+    Enhanced->BindAction(PrecisionWalkAction, ETriggerEvent::Canceled, this, &AABExplorer::StopPrecisionWalk);
 }
 
 void AABExplorer::OnInteract()
@@ -119,6 +126,16 @@ void AABExplorer::OnInteract()
 void AABExplorer::OnMove(const FInputActionValue& Value)
 {
     MoveFromView(Value.Get<FVector2D>());
+}
+
+void AABExplorer::StartPrecisionWalk()
+{
+    bPrecisionWalking = true;
+}
+
+void AABExplorer::StopPrecisionWalk()
+{
+    bPrecisionWalking = false;
 }
 
 void AABExplorer::MoveFromView(const FVector2D& Axis)
@@ -149,8 +166,11 @@ void AABExplorer::MoveFromView(const FVector2D& Axis)
 
     const FRotationMatrix Basis(FRotator(0.0, HeldMoveYaw.GetValue(), 0.0));
     const FVector2D Input = Axis.GetClampedToMaxSize(1.0);
-    AddMovementInput(Basis.GetUnitAxis(EAxis::X), Input.Y);
-    AddMovementInput(Basis.GetUnitAxis(EAxis::Y), Input.X);
+    const FVector Direction = Basis.GetUnitAxis(EAxis::X) * Input.Y + Basis.GetUnitAxis(EAxis::Y) * Input.X;
+    if (CanSteerJumpToward(Direction))
+    {
+        AddMovementInput(Direction.GetSafeNormal(), Direction.Size() * (bPrecisionWalking ? 0.38f : 1.0f));
+    }
 }
 
 void AABExplorer::ReleaseMove()

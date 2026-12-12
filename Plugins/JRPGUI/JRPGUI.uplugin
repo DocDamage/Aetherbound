@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "JRPG UI Foundation",
+  "Description": "Single-player menu routing and view-data foundation for an existing Unreal JRPG.",
+  "Category": "UI",
+  "CanContainContent": false,
+  "Modules": [{"Name":"JRPGUI","Type":"Runtime","LoadingPhase":"Default"}]
+}

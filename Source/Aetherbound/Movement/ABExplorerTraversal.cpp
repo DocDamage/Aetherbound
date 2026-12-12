@@ -167,6 +167,7 @@ bool AABExplorer::InteractWithTraversal()
 
 void AABExplorer::BeginTraversal()
 {
+    JumpStartHeight.Reset();
     ReleaseMove();
     ConsumeMovementInputVector();
     UCharacterMovementComponent* Movement = GetCharacterMovement();
@@ -572,6 +573,7 @@ void AABExplorer::PlayTraversalSound(bool bGrab) const
 void AABExplorer::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateFallRecovery();
     TraversalClock += DeltaSeconds;
     if (ReleasedTime > 0.0)
     {
