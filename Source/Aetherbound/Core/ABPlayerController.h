@@ -282,6 +282,7 @@ private:
     bool ApplyFieldAppearance(FName Member);
     void ToggleFieldSelection();
     void CancelFieldSelection();
+    void AnalyzeBattleTarget();
     void PreviousPartyOption();
     void NextPartyOption();
     void MovePartySelection(int32 Direction);

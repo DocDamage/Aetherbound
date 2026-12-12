@@ -75,6 +75,8 @@ void AABPlayerController::SetupInputComponent()
     BindKey(EKeys::PageDown, &AABPlayerController::NextJournalPage);
     BindKey(EKeys::Gamepad_LeftShoulder, &AABPlayerController::PreviousJournalPage);
     BindKey(EKeys::Gamepad_RightShoulder, &AABPlayerController::NextJournalPage);
+    BindKey(EKeys::F, &AABPlayerController::AnalyzeBattleTarget);
+    BindKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::AnalyzeBattleTarget);
     BindKey(EKeys::R, &AABPlayerController::RestAtWaystation);
     BindKey(EKeys::Gamepad_FaceButton_Top, &AABPlayerController::RestAtWaystation);
     BindKey(EKeys::Tab, &AABPlayerController::ToggleFieldSelection);

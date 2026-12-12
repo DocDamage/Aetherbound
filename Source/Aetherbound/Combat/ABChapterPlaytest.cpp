@@ -992,6 +992,32 @@ struct FQuestRun
                 !UGameplayStatics::IsGamePaused(&Scene.World) ? EStepResult::Done : EStepResult::Waiting;
         });
 
+        Expect(TEXT("Hide regular enemy HP when battle opens"), [](const FScene& Scene)
+        {
+            auto* Battle = Scene.Player.GetPartyBattle();
+            return Battle->StartBattle() && !Battle->CanSeeEnemyHealth(0) && Battle->GetActingMember() == 0;
+        });
+        Key(TEXT("Start Analyze with the controller"), EKeys::Gamepad_FaceButton_Top);
+        Expect(TEXT("Choose a foe to analyze"), [](const FScene& Scene)
+        {
+            return Scene.Player.GetPartyBattle()->GetPhase() == EABPartyBattlePhase::ChoosingTarget;
+        });
+        Key(TEXT("Cancel Analyze with the controller"), EKeys::Gamepad_FaceButton_Right);
+        Expect(TEXT("Cancel Analyze without taking a turn"), [](const FScene& Scene)
+        {
+            const auto* Battle = Scene.Player.GetPartyBattle();
+            return Battle->GetPhase() == EABPartyBattlePhase::PartyTurn && Battle->GetActingMember() == 0
+                && Battle->GetSelectedCommand() == EABPartyBattleCommand::Strike && !Battle->CanSeeEnemyHealth(0);
+        });
+        Capture(TEXT("BattleHealthUnknown.png"));
+        Key(TEXT("Open Analyze again"), EKeys::Gamepad_FaceButton_Top);
+        Key(TEXT("Confirm Analyze with the controller"), EKeys::Gamepad_FaceButton_Left);
+        Expect(TEXT("Reveal the selected foe's health and advance the turn"), [](const FScene& Scene)
+        {
+            const auto* Battle = Scene.Player.GetPartyBattle();
+            return Battle->CanSeeEnemyHealth(0) && Battle->GetActingMember() == 1;
+        });
+        Capture(TEXT("BattleHealthRevealed.png"));
     }
 
     void CheckOpenLedge()

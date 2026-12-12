@@ -396,6 +396,14 @@ void AABPlayerController::CloseFieldSelection()
     }
 }
 
+void AABPlayerController::AnalyzeBattleTarget()
+{
+    if (PartyBattle)
+    {
+        PartyBattle->BeginAnalyze();
+    }
+}
+
 void AABPlayerController::CancelFieldSelection()
 {
     if (GetActiveResident())

@@ -103,6 +103,7 @@ bool UABPartyBattleComponent::Open(AABPartyBattleEncounter* Encounter)
     }
 
     ActiveEncounter = Encounter;
+    bAnalyzingTarget = false;
     LastOutcome = EABPartyBattleOutcome::None;
     const AABPartyBattleEncounter& Profile = EncounterProfile();
     Enemies.Reset(Profile.GetEnemyCount());
@@ -382,8 +383,60 @@ void UABPartyBattleComponent::CancelTargetSelection()
     if (Phase == EABPartyBattlePhase::ChoosingTarget)
     {
         TargetEnemy = INDEX_NONE;
+        bAnalyzingTarget = false;
         Phase = EABPartyBattlePhase::PartyTurn;
     }
+}
+
+bool UABPartyBattleComponent::CanSeeEnemyHealth(int32 Index) const
+{
+    if (!Enemies.IsValidIndex(Index))
+    {
+        return false;
+    }
+    const AABPartyBattleEncounter& Profile = EncounterProfile();
+    return Enemies[Index].bAnalyzed ||
+        (Index == 0 && !Profile.bRandomEncounter && Profile.bUseSurgeCycle);
+}
+
+void UABPartyBattleComponent::BeginAnalyze()
+{
+    if (Phase == EABPartyBattlePhase::PartyTurn)
+    {
+        TargetEnemy = FindLivingEnemy(INDEX_NONE, 1);
+        if (TargetEnemy != INDEX_NONE)
+        {
+            bAnalyzingTarget = true;
+            Phase = EABPartyBattlePhase::ChoosingTarget;
+        }
+    }
+}
+
+FText UABPartyBattleComponent::DescribeUpcomingTurns() const
+{
+    if (Phase == EABPartyBattlePhase::EnemyTurn)
+    {
+        return LOCTEXT("ForecastEnemyTurn", "Enemy turn");
+    }
+    if (Phase != EABPartyBattlePhase::PartyTurn && Phase != EABPartyBattlePhase::ChoosingTarget)
+    {
+        return FText::GetEmpty();
+    }
+    const auto& Party = ABPartyBattle::Warriors();
+    TArray<FText> Names;
+    for (int32 Index = ActingMember; Index >= 0 && Index < RosterSize && Names.Num() < 3; ++Index)
+    {
+        if (MemberHealth[Index] > 0)
+        {
+            Names.Add(Party[Index].Name);
+        }
+    }
+    if (Names.Num() < 3)
+    {
+        Names.Add(LOCTEXT("ForecastEnemies", "Enemies"));
+    }
+    return FText::Format(LOCTEXT("Forecast", "Turn order: {0}"),
+        FText::Join(LOCTEXT("ForecastSeparator", "  >  "), Names));
 }
 
 int32 UABPartyBattleComponent::FindLivingEnemy(int32 From, int32 Direction) const
@@ -417,6 +470,27 @@ void UABPartyBattleComponent::SelectOffensiveTarget()
 
 void UABPartyBattleComponent::CommitOffensiveTarget()
 {
+    if (bAnalyzingTarget)
+    {
+        bAnalyzingTarget = false;
+        Phase = EABPartyBattlePhase::PartyTurn;
+        if (!Enemies.IsValidIndex(TargetEnemy) || Enemies[TargetEnemy].Health <= 0)
+        {
+            TargetEnemy = INDEX_NONE;
+            return;
+        }
+        FEnemyState& Enemy = Enemies[TargetEnemy];
+        if (CanSeeEnemyHealth(TargetEnemy))
+        {
+            BattleMessage = FText::Format(LOCTEXT("AlreadyAnalyzed", "{0}'s HP is already visible."), Enemy.Name);
+            TargetEnemy = INDEX_NONE;
+            return;
+        }
+        Enemy.bAnalyzed = true;
+        BattleMessage = FText::Format(LOCTEXT("Analyzed", "{0}'s HP is now visible."), Enemy.Name);
+        AdvanceMember();
+        return;
+    }
     if (SelectedCommand == EABPartyBattleCommand::Jump)
     {
         LaunchJump(TargetEnemy);
@@ -1160,11 +1234,19 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
             Rect(618.0f, Row - 1.0f, 3.0f, 59.0f, Tide);
         }
         Text(629.0f, Row + 3.0f, Enemy.Name, Medium, Enemy.Health > 0 ? Ink : Quiet);
-        Text(889.0f, Row + 5.0f, FText::Format(LOCTEXT("EnemyHealth", "{0} / {1} HP"), Enemy.Health, Enemy.MaxHealth), Small, Quiet);
-        HealthBar(629.0f, Row + 23.0f, 342.0f, Enemy.Health, Enemy.MaxHealth, Brass);
+        if (CanSeeEnemyHealth(Index))
+        {
+            Text(889.0f, Row + 5.0f, FText::Format(LOCTEXT("EnemyHealth", "{0} / {1} HP"), Enemy.Health, Enemy.MaxHealth), Small, Quiet);
+            HealthBar(629.0f, Row + 23.0f, 342.0f, Enemy.Health, Enemy.MaxHealth, Brass);
+        }
+        else
+        {
+            Text(629.0f, Row + 21.0f, LOCTEXT("UnknownHealth", "HP unknown"), Small, Quiet);
+        }
         Text(629.0f, Row + 34.0f, DescribeIntent(Index), Small, Quiet);
     }
 
+    Text(307.0f, 12.0f, DescribeUpcomingTurns(), Small, Brass);
     Rect(0.0f, 366.0f, Width, 184.0f, Panel);
     Text(20.0f, 380.0f, BattleMessage, Medium, Ink, 1.05f);
     Rect(20.0f, 411.0f, Width - 40.0f, 1.0f, Track);
@@ -1188,13 +1270,15 @@ void UABPartyBattleComponent::DrawBattle(UCanvas& Canvas) const
         }
         Text(216.0f, 430.0f, DescribeCommand(), Medium, Ink);
         Text(216.0f, 454.0f, FText::Format(LOCTEXT("Salves", "Salves left  {0}"), Salves), Small, Quiet);
-        Text(216.0f, 507.0f, LOCTEXT("Navigation", "Up / Down or D-pad    Choose      E / West    Confirm"), Small, Quiet);
+        Text(216.0f, 507.0f, LOCTEXT("Navigation", "Up / Down or D-pad    Choose      E / West    Confirm      F / North    Analyze"), Small, Quiet);
         return;
     }
     if (Phase == EABPartyBattlePhase::ChoosingTarget)
     {
-        Text(20.0f, 425.0f, FText::Format(LOCTEXT("SelectedFoe", "Target  •  {0}"), Enemies[TargetEnemy].Name), Medium, Brass);
-        Text(20.0f, 507.0f, LOCTEXT("TargetNavigation", "Up / Down or D-pad    Choose foe      E / West    Attack      Esc / East    Back"), Small, Quiet);
+        Text(20.0f, 425.0f, FText::Format(bAnalyzingTarget
+            ? LOCTEXT("AnalyzeSelectedFoe", "Analyze  •  {0}") : LOCTEXT("SelectedFoe", "Target  •  {0}"),
+            Enemies[TargetEnemy].Name), Medium, Brass);
+        Text(20.0f, 507.0f, LOCTEXT("TargetNavigation", "Up / Down or D-pad    Choose foe      E / West    Confirm      Esc / East    Back"), Small, Quiet);
         return;
     }
     if (Phase == EABPartyBattlePhase::EnemyTurn)
@@ -1255,16 +1339,29 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
             Box(EnemyLeft + 6, Row, 3, 58, Accent);
         }
         Label(EnemyLeft + 16, Row + 4, Enemy.Name, Enemy.Health > 0 ? Ink : Muted, true);
-        Label(EnemyLeft + 314, Row + 7,
-            FText::Format(LOCTEXT("StageEnemyHealth", "{0} / {1} HP"), Enemy.Health, Enemy.MaxHealth), Brass);
-        Box(EnemyLeft + 16, Row + 26, EnemyWidth - 32, 4, Selected);
-        if (Enemy.Health > 0)
+        if (CanSeeEnemyHealth(Index))
         {
-            Box(EnemyLeft + 16, Row + 26, (EnemyWidth - 32) * Enemy.Health / Enemy.MaxHealth, 4, Brass);
+            Label(EnemyLeft + 314, Row + 7,
+                FText::Format(LOCTEXT("StageEnemyHealth", "{0} / {1} HP"), Enemy.Health, Enemy.MaxHealth), Brass);
+            Box(EnemyLeft + 16, Row + 26, EnemyWidth - 32, 4, Selected);
+            if (Enemy.Health > 0)
+            {
+                Box(EnemyLeft + 16, Row + 26, (EnemyWidth - 32) * Enemy.Health / Enemy.MaxHealth, 4, Brass);
+            }
+        }
+        else
+        {
+            Label(EnemyLeft + 16, Row + 21, LOCTEXT("StageUnknownHealth", "HP unknown"), Muted);
         }
         Label(EnemyLeft + 16, Row + 36, DescribeIntent(Index), Muted);
     }
 
+    if (Phase == EABPartyBattlePhase::PartyTurn || Phase == EABPartyBattlePhase::ChoosingTarget ||
+        Phase == EABPartyBattlePhase::EnemyTurn)
+    {
+        Box(250, 18, EnemyLeft - 260, 30, Panel);
+        Label(260, 25, DescribeUpcomingTurns(), Brass);
+    }
     Box(0, Footer, Width, 130, Panel);
     Box(0, Footer, Width, 2, Accent);
     const auto& Party = ABPartyBattle::Warriors();
@@ -1312,12 +1409,14 @@ void UABPartyBattleComponent::DrawStagedBattle(UCanvas& Canvas) const
             Label(Left + 8, Footer + 90, GetCommandLabel(Command), IsCommandAvailable(Command) ? Ink : Muted, true);
         }
         Label(484, Footer + 86, DescribeCommand(), Ink);
-        Label(484, Footer + 105, LOCTEXT("StageControls", "Up / Down or D-pad   Choose     E / West   Confirm"), Muted);
+        Label(484, Footer + 105, LOCTEXT("StageControls", "Up / Down or D-pad   Choose     E / West   Confirm     F / North   Analyze"), Muted);
     }
     else if (Phase == EABPartyBattlePhase::ChoosingTarget)
     {
-        Label(16, Footer + 84, FText::Format(LOCTEXT("StageSelectedFoe", "Target  •  {0}"), Enemies[TargetEnemy].Name), Brass, true);
-        Label(484, Footer + 84, LOCTEXT("StageTargetControls", "Up / Down or D-pad   Choose foe     E / West   Attack"), Muted);
+        Label(16, Footer + 84, FText::Format(bAnalyzingTarget
+            ? LOCTEXT("StageAnalyzeSelectedFoe", "Analyze  •  {0}") : LOCTEXT("StageSelectedFoe", "Target  •  {0}"),
+            Enemies[TargetEnemy].Name), Brass, true);
+        Label(484, Footer + 84, LOCTEXT("StageTargetControls", "Up / Down or D-pad   Choose foe     E / West   Confirm"), Muted);
         Label(484, Footer + 105, LOCTEXT("StageTargetBack", "Esc / East   Back"), Muted);
     }
     else if (Phase == EABPartyBattlePhase::EnemyTurn)

@@ -110,6 +110,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Party Battle")
     void CancelTargetSelection();
 
+    void BeginAnalyze();
+    bool CanSeeEnemyHealth(int32 Index) const;
+
     static FText DescribeMemberTechnique(FName Member);
     static FText DescribeMemberStats(FName Member, const FABGearStats& Gear);
 
@@ -133,6 +136,7 @@ private:
         int32 Power = 1;
         FABGearStats RangedGear;
         int32 Focus = INDEX_NONE;
+        bool bAnalyzed = false;
         bool bStaggered = false;
         bool bCanGuard = false;
         bool bCanCast = false;
@@ -146,6 +150,8 @@ private:
     void ResolveEnemyTurn();
     void SelectOffensiveTarget();
     void CommitOffensiveTarget();
+    FText DescribeUpcomingTurns() const;
+    bool bAnalyzingTarget = false;
     void LaunchJump(int32 Target);
     void QueuePartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command);
     void ApplyPartyStrike(int32 Warrior, int32 Target, EABPartyBattleCommand Command);
