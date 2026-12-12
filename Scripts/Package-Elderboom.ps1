@@ -70,3 +70,7 @@ if (!$ArchiveDirectory) { $ArchiveDirectory = "$project/Artifacts/Elderboom-Deve
     "-map=$($maps -join '+')" "-archivedirectory=$ArchiveDirectory" -ddc=InstalledNoZenLocalFallback `
     "-additionalcookeroptions=-DisablePlugins=FabLauncher -LocalDataCachePath=`"$ddc`""
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
+$launcher = Join-Path $ArchiveDirectory 'Windows/Aetherbound.exe'
+if (Test-Path -LiteralPath $launcher) {
+    Copy-Item -LiteralPath $launcher -Destination (Join-Path $ArchiveDirectory 'Windows/The Sun We Owe.exe')
+}

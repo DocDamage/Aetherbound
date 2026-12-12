@@ -6,7 +6,7 @@ The Sun We Owe is a controller-first, fixed-camera 3D JRPG. Five warriors take t
 - **Readable turns.** Enemy tells, party techniques, and equipment give players information to make each turn count.
 - **Handmade places.** Composed cameras frame towns, ruins, and routes built around exploration and discovery.
 
-Begin in Eldervale and follow the inland road to Elderboom. Open the campaign menu with **M** or the controller **Menu** button to inspect Inventory, Equipment, Status, and Skills. Use the D-pad to move, **A** to confirm, **B** to go back, and the shoulders to switch party members inside character screens. The campaign menu includes a 150% text option.
+Start a new campaign, continue your checkpoint, or load a manual save from the title screen. Begin in Eldervale and follow the inland road to Elderboom. Open the campaign menu with **M** or the controller **Menu** button to inspect Inventory, Equipment, Status, and Skills. Use the D-pad to move, **A** to confirm, **B** to go back, and the shoulders to switch party members inside character screens. Text size and high contrast are available under **Settings → Accessibility**.
 
 ## Build locally
 

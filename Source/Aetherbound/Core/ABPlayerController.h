@@ -166,6 +166,10 @@ public:
 
     void Interact();
     void OpenCampaignMenu();
+    bool IsAtTitleScreen() const { return bAtTitleScreen; }
+    bool CanContinueCampaign() const;
+    bool HasCampaignSaveFile() const;
+    bool StartCampaignFromTitle(bool bNewCampaign);
     FText DescribeManualSaveAvailability() const;
     FText DescribeManualSlot() const;
     bool CanWriteManualSave() const;
@@ -344,6 +348,8 @@ private:
     bool bEquipmentOpen = false;
     bool bShopping = false;
     bool bGearOffHand = false;
+    bool QueueBootTitleScreen();
+    bool bAtTitleScreen = false;
     void LoadCampaignAccessibility();
     bool bLargeCampaignMenuText = false;
     bool bHighContrastCampaignMenu = false;

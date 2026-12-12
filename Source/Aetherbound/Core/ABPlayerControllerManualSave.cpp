@@ -119,7 +119,7 @@ FText AABPlayerController::WriteManualSave()
 FText AABPlayerController::LoadManualSave()
 {
     const FJRPGSaveContext Context = MakeContext(*this);
-    if (Context.bInCombat || Context.bTransitioning)
+    if (!IsAtTitleScreen() && (Context.bInCombat || Context.bTransitioning))
     {
         return LOCTEXT("CannotLoad", "Wait until combat or the current transition ends.");
     }

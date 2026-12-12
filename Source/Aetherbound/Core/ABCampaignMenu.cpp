@@ -1,6 +1,13 @@
 #include "ABCampaignMenu.h"
 
 #include "ABPlayerController.h"
+#include "ABExplorationMode.h"
+#include "../World/ABBuildingSaveGame.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "TimerManager.h"
 #include "../Audio/ABAudioSubsystem.h"
 #include "../FuriousFive/ABFuriousFiveExplorer.h"
 #include "../Party/ABPartyGear.h"
@@ -42,6 +49,72 @@ void AABPlayerController::SetCampaignAccessibility(bool bLargeText, bool bHighCo
     GConfig->SetBool(AccessibilitySection, LargeTextKey, bLargeText, GGameUserSettingsIni);
     GConfig->SetBool(AccessibilitySection, HighContrastKey, bHighContrast, GGameUserSettingsIni);
     GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+namespace
+{
+constexpr TCHAR CampaignStartMap[] = TEXT("/Game/Aetherbound/World/Eldervale/CoastalHometown/L_CoastalHometown");
+constexpr TCHAR CampaignStartedOption[] = TEXT("ABCampaignStarted");
+}
+
+bool AABPlayerController::QueueBootTitleScreen()
+{
+    UWorld* World = GetWorld();
+    const auto* Mode = World->GetAuthGameMode<AABExplorationMode>();
+    FString OpeningTest;
+    if (!Mode || GetNetMode() != NM_Standalone || World->WorldType == EWorldType::PIE ||
+        World->GetOutermost()->GetName() != CampaignStartMap ||
+        UGameplayStatics::HasOption(Mode->OptionsString, CampaignStartedOption) ||
+        UGameplayStatics::HasOption(Mode->OptionsString, TEXT("Arrival")) ||
+        UGameplayStatics::HasOption(Mode->OptionsString, TEXT("ABManualArrival")) ||
+        FParse::Value(FCommandLine::Get(), TEXT("ABOpeningTest="), OpeningTest) ||
+        FParse::Param(FCommandLine::Get(), TEXT("ABSkipTitle")) || !GetLocalPlayer())
+    {
+        return false;
+    }
+
+    bAtTitleScreen = true;
+    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]
+    {
+        auto* Router = GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+        if (!Router->OpenRoot(UABTitleScreen::StaticClass(), true, true))
+        {
+            bAtTitleScreen = false;
+            GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]
+            {
+                UGameplayStatics::OpenLevel(this, CampaignStartMap, true, CampaignStartedOption);
+            }));
+        }
+    }));
+    return true;
+}
+
+bool AABPlayerController::HasCampaignSaveFile() const
+{
+    return UGameplayStatics::DoesSaveGameExist(GetBuildingSaveSlot(), 0);
+}
+
+bool AABPlayerController::CanContinueCampaign() const
+{
+    return IsAtTitleScreen() && Cast<UABBuildingSaveGame>(UGameplayStatics::LoadGameFromSlot(GetBuildingSaveSlot(), 0));
+}
+
+bool AABPlayerController::StartCampaignFromTitle(bool bNewCampaign)
+{
+    if (!IsAtTitleScreen() || (!bNewCampaign && !CanContinueCampaign()))
+    {
+        return false;
+    }
+    if (bNewCampaign)
+    {
+        UABBuildingSaveGame* Fresh = NewObject<UABBuildingSaveGame>(this);
+        if (!UGameplayStatics::SaveGameToSlot(Fresh, GetBuildingSaveSlot(), 0))
+        {
+            return false;
+        }
+    }
+    UGameplayStatics::OpenLevel(this, CampaignStartMap, true, CampaignStartedOption);
+    return true;
 }
 
 void AABPlayerController::OpenCampaignMenu()
@@ -93,7 +166,9 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
     const bool bOverwrite = IsA<UABOverwriteSaveScreen>();
     const bool bLoadSave = IsA<UABLoadSaveScreen>();
     const bool bWorldMap = IsA<UABWorldMapScreen>();
-    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap;
+    const bool bTitle = IsA<UABTitleScreen>();
+    const bool bNewCampaign = IsA<UABNewCampaignScreen>();
+    const bool bRoot = !bInventory && !bMemberScreen && !bJournal && !bStatistics && !bEncyclopedia && !bRecordedLore && !bAccessibility && !bSettings && !bControls && !bAudio && !bFormation && !bSave && !bOverwrite && !bLoadSave && !bWorldMap && !bTitle && !bNewCampaign;
     const auto& Roster = GetDefault<AABFuriousFiveExplorer>()->Roster;
     const auto SelectedMember = [this] () -> const FABFuriousFiveMember&
     {
@@ -102,15 +177,15 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
 
     const FLinearColor Brass(FColor::FromHex(TEXT("C1A064")));
     const FLinearColor Ink(FColor::FromHex(TEXT("F5EBD7")));
-    const auto Text = [Player, Ink](TAttribute<FText> Value, bool bHeading = false)
+    const auto Text = [Player, Ink, bTitle](TAttribute<FText> Value, bool bHeading = false)
     {
         return SNew(STextBlock).Text(Value).ColorAndOpacity_Lambda([Player, Ink]
         {
             return FSlateColor(Player->UsesHighContrastCampaignMenu() ? FLinearColor::White : Ink);
         }).AutoWrapText(true)
-            .Font_Lambda([Player, bHeading]
+            .Font_Lambda([Player, bHeading, bTitle]
             {
-                const int32 Size = bHeading ? 30 : 18;
+                const int32 Size = bHeading ? (bTitle ? 42 : 30) : 18;
                 return FCoreStyle::GetDefaultFontStyle(bHeading ? "Bold" : "Regular",
                     Player->UsesLargeCampaignMenuText() ? Size * 3 / 2 : Size);
             });
@@ -146,7 +221,8 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         return Row;
     };
 
-    const FText Title = bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
+    const FText Title = bNewCampaign ? LOCTEXT("NewCampaignTitle", "Start a new campaign?") :
+        bWorldMap ? LOCTEXT("WorldMapTitle", "World Map") :
         bSave ? LOCTEXT("SaveTitle", "Save and Load") :
         bOverwrite ? LOCTEXT("OverwriteTitle", "Overwrite manual save?") :
         bLoadSave ? LOCTEXT("LoadSaveTitle", "Load manual save?") : bFormation ? LOCTEXT("FormationTitle", "Formation") :
@@ -174,6 +250,67 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
             return FReply::Handled();
         }));
     };
+    if (bTitle)
+    {
+        if (Player->CanContinueCampaign())
+        {
+            Button(LOCTEXT("ContinueCampaign", "Continue"), FOnClicked::CreateWeakLambda(this, [this, Player]
+            {
+                if (!Player->StartCampaignFromTitle(false))
+                {
+                    TitleNotice = LOCTEXT("ContinueFailed", "The campaign save could not be loaded.");
+                }
+                return FReply::Handled();
+            }));
+        }
+        if (Player->HasCampaignSaveFile())
+        {
+            Submenu(LOCTEXT("NewCampaign", "New Game"), UABNewCampaignScreen::StaticClass());
+        }
+        else
+        {
+            Button(LOCTEXT("FirstCampaign", "New Game"), FOnClicked::CreateWeakLambda(this, [this, Player]
+            {
+                if (!Player->StartCampaignFromTitle(true))
+                {
+                    TitleNotice = LOCTEXT("NewCampaignFailed", "The new campaign could not be saved.");
+                }
+                return FReply::Handled();
+            }));
+        }
+        if (Player->ManualSlotExists())
+        {
+            Submenu(LOCTEXT("TitleLoad", "Load Manual Save"), UABLoadSaveScreen::StaticClass());
+        }
+        Submenu(LOCTEXT("TitleSettings", "Settings"), UABSettingsScreen::StaticClass());
+        Button(LOCTEXT("TitleQuit", "Quit"), FOnClicked::CreateWeakLambda(this, [Player]
+        {
+            UKismetSystemLibrary::QuitGame(Player, Player, EQuitPreference::Quit, false);
+            return FReply::Handled();
+        }));
+    }
+    if (bNewCampaign)
+    {
+        Label(LOCTEXT("NewCampaignPrompt", "Starting a new game replaces your campaign progress."));
+        Button(LOCTEXT("CancelNewCampaign", "Cancel"), FOnClicked::CreateWeakLambda(this, [Router]
+        {
+            Router->Back();
+            return FReply::Handled();
+        }));
+        Button(LOCTEXT("ConfirmNewCampaign", "Start New Game"), FOnClicked::CreateWeakLambda(this, [this, Player]
+        {
+            if (!Player->StartCampaignFromTitle(true))
+            {
+                TitleNotice = LOCTEXT("ConfirmNewCampaignFailed", "The new campaign could not be saved.");
+            }
+            return FReply::Handled();
+        }));
+    }
+    if (bTitle || bNewCampaign)
+    {
+        Label(TAttribute<FText>::CreateLambda([this] { return TitleNotice; }));
+    }
+
     if (bRoot)
     {
         Label(FText::Format(LOCTEXT("PartyTotals", "Party rank {0}   |   Gold {1}"),
@@ -585,12 +722,39 @@ TSharedRef<SWidget> UABCampaignMenu::RebuildWidget()
         }
     }
 
-    Button(bRoot ? LOCTEXT("Resume", "Resume") : LOCTEXT("Back", "Back"),
-        FOnClicked::CreateWeakLambda(this, [Router] { Router->Back(); return FReply::Handled(); }));
-    Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(bMemberScreen
+    if (!bTitle && !bNewCampaign)
+    {
+        Button(bRoot ? LOCTEXT("Resume", "Resume") : LOCTEXT("Back", "Back"),
+            FOnClicked::CreateWeakLambda(this, [Router] { Router->Back(); return FReply::Handled(); }));
+    }
+    Frame->AddSlot().AutoHeight().Padding(8, 4)[Text(Player->IsAtTitleScreen()
+        ? LOCTEXT("TitleControls", "D-pad or arrows: Navigate   |   A or Enter: Confirm")
+        : bMemberScreen
         ? LOCTEXT("MemberControls", "Shoulders or Page Up / Down: Party member   |   Menu: Resume")
         : bJournal ? LOCTEXT("JournalControls", "Shoulders or Page Up / Down: Turn page   |   Menu: Resume")
         : LOCTEXT("MenuControls", "Menu or M: Resume   |   B or Esc: Back"))];
+    if (bTitle)
+    {
+        return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor_Lambda([Player]
+            {
+                return Player->UsesHighContrastCampaignMenu() ? FLinearColor::Black : FLinearColor(0.025f, 0.022f, 0.019f, 0.82f);
+            })
+            .HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(20)
+            [SNew(SBox).WidthOverride(780).HeightOverride(570)
+                [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                    .BorderBackgroundColor_Lambda([Player, Brass]
+                    {
+                        return Player->UsesHighContrastCampaignMenu() ? FLinearColor::White : Brass;
+                    })
+                    .Padding(FMargin(0, 2, 0, 0))
+                    [SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                        .BorderBackgroundColor_Lambda([Player]
+                        {
+                            return Player->UsesHighContrastCampaignMenu() ? FLinearColor::Black : FLinearColor(0.022f, 0.018f, 0.015f, 0.96f);
+                        })
+                        .Padding(22)[Frame]]]];
+    }
     return SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(FMargin(16, 14))
         .BorderBackgroundColor(FLinearColor(FColor::FromHex(TEXT("101010ED"))))
         [SNew(SBox).WidthOverride(760)
@@ -633,7 +797,15 @@ FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const 
     const FKey Key = Event.GetKey();
     if (Key == EKeys::M || Key == EKeys::Gamepad_Special_Right)
     {
-        GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->CloseAll();
+        auto* Router = GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+        if (!GetOwningPlayer<AABPlayerController>()->IsAtTitleScreen())
+        {
+            Router->CloseAll();
+        }
+        else if (Router->GetDepth() > 1)
+        {
+            Router->Back();
+        }
         return FReply::Handled();
     }
     if (IsA<UABJournalScreen>())
@@ -664,7 +836,10 @@ FReply UABCampaignMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const 
     }
     if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right)
     {
-        GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->Back();
+        if (!IsA<UABTitleScreen>())
+        {
+            GetOwningLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>()->Back();
+        }
         return FReply::Handled();
     }
     return Super::NativeOnPreviewKeyDown(Geometry, Event);

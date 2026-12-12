@@ -27,6 +27,10 @@ void AABPlayerController::BeginPlay()
     if (IsLocalController())
     {
         LoadCampaignAccessibility();
+        if (QueueBootTitleScreen())
+        {
+            return;
+        }
         BuildingSave = Cast<UABBuildingSaveGame>(UGameplayStatics::LoadGameFromSlot(GetBuildingSaveSlot(), 0));
         if (!BuildingSave)
         {

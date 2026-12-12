@@ -78,7 +78,7 @@ void AABPlayerController::UpdateCompass()
     const UJRPGUIMenuRouter* Router = LocalPlayer ? LocalPlayer->GetSubsystem<UJRPGUIMenuRouter>() : nullptr;
     const bool bMenuOpen = Router && Router->GetDepth() > 0;
     const bool bExploring = IsLocalController() && Explorer && IsJournalAvailable() && !Interior &&
-        GetViewTarget() == Explorer && !IsJournalOpen() && !IsPartyInputModal() && !bMenuOpen;
+        GetViewTarget() == Explorer && !IsJournalOpen() && !IsPartyInputModal() && !bMenuOpen && !IsAtTitleScreen();
     if (bExploring && !bCompassSetupAttempted)
     {
         bCompassSetupAttempted = true;

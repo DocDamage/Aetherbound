@@ -55,7 +55,7 @@ const TCHAR* Keep = TEXT("L_HighcrestKeep");
 const TCHAR* Catacombs = TEXT("L_ForgottenCatacombs");
 const TCHAR* Crownfall = TEXT("L_Crownfall");
 
-enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall };
+enum class EChapter { Catacombs, Tidebreak, Nerathis, Finale, Opening, Guardian, Fall, Title };
 
 struct FChapterSpec
 {
@@ -69,6 +69,8 @@ struct FChapterSpec
 };
 
 const FChapterSpec Chapters[] = {
+    {EChapter::Title, TEXT("ABTitleTest="), TEXT("ABTitleCapture"), TEXT("AB_TITLE"),
+        TEXT("TitleTests"), TEXT("L_CoastalHometown"), TEXT("L_CoastalHometown")},
     {EChapter::Catacombs, TEXT("ABCatacombsTest="), TEXT("ABCatacombsCapture"), TEXT("AB_CATACOMBS_QUEST"),
         TEXT("CatacombsTests"), Keep, Catacombs},
     {EChapter::Tidebreak, TEXT("ABTidebreakTest="), TEXT("ABTidebreakCapture"), TEXT("AB_TIDEBREAK_CHAPTER"),
@@ -589,6 +591,76 @@ struct FQuestRun
             }
             Press(Scene.Player, EKeys::E);
             return EStepResult::Waiting;
+        });
+    }
+
+    void BuildTitleSteps()
+    {
+        const bool bContinue = Mode == TEXT("Reload");
+        Add(TEXT("Show the title and block backing into the world"), [bContinue](const FScene& Scene)
+        {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            if (!Cast<UABTitleScreen>(Router->GetTop()))
+            {
+                return EStepResult::Waiting;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            SendMenuKey(EKeys::Gamepad_Special_Right);
+            return Router->GetDepth() == 1 && Scene.Player.CanContinueCampaign() == bContinue
+                && UGameplayStatics::IsGamePaused(&Scene.World) ? EStepResult::Done : EStepResult::Failed;
+        });
+        Capture(TEXT("CampaignTitle.png"));
+        if (bContinue)
+        {
+            Expect(TEXT("Require confirmation before replacing an existing campaign"), [](const FScene& Scene)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+                SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+                const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+                return Cast<UABNewCampaignScreen>(Router->GetTop()) != nullptr;
+            });
+            Capture(TEXT("CampaignTitleOverwrite.png"));
+            Expect(TEXT("Default new campaign confirmation to Cancel and keep the save"), [](const FScene& Scene)
+            {
+                SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+                SendMenuKey(EKeys::Gamepad_DPad_Up);
+                const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+                return Cast<UABTitleScreen>(Router->GetTop()) && Scene.Player.CanContinueCampaign();
+            });
+        }
+        Expect(TEXT("Open title Settings and restore title focus"), [bContinue](const FScene& Scene)
+        {
+            const auto* Router = Scene.Player.GetLocalPlayer()->GetSubsystem<UJRPGUIMenuRouter>();
+            for (int32 Index = 0; Index < (bContinue ? 2 : 1); ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Down);
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            if (!Cast<UABSettingsScreen>(Router->GetTop()))
+            {
+                return false;
+            }
+            SendMenuKey(EKeys::Gamepad_FaceButton_Right);
+            for (int32 Index = 0; Index < (bContinue ? 2 : 1); ++Index)
+            {
+                SendMenuKey(EKeys::Gamepad_DPad_Up);
+            }
+            return Cast<UABTitleScreen>(Router->GetTop()) != nullptr;
+        });
+        Expect(TEXT("Choose the campaign's first title action with the controller"), [](const FScene&)
+        {
+            SendMenuKey(EKeys::Gamepad_FaceButton_Bottom);
+            return true;
+        });
+        Add(TEXT("Enter the playable hometown"), [](const FScene& Scene)
+        {
+            const auto* GameMode = Scene.World.GetAuthGameMode<AGameModeBase>();
+            if (!GameMode || !UGameplayStatics::HasOption(GameMode->OptionsString, TEXT("ABCampaignStarted")))
+            {
+                return EStepResult::Waiting;
+            }
+            return !Scene.Player.IsAtTitleScreen() && !UGameplayStatics::IsGamePaused(&Scene.World)
+                ? EStepResult::Done : EStepResult::Waiting;
         });
     }
 
@@ -2109,6 +2181,7 @@ void ABChapterPlaytest::Start(UWorld& World)
         case EChapter::Opening: Test->BuildOpeningSteps(); break;
         case EChapter::Guardian: Test->BuildGuardianSteps(); break;
         case EChapter::Fall: Test->BuildFallSteps(); break;
+        case EChapter::Title: Test->BuildTitleSteps(); break;
     }
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
         [Test](float) { return Test->Tick(); }));

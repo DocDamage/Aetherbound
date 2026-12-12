@@ -23,7 +23,7 @@ void AABExplorationHUD::DrawHUD()
 {
     Super::DrawHUD();
     const AABPlayerController* Player = Cast<AABPlayerController>(GetOwningPlayerController());
-    if (!Canvas || !Player)
+    if (!Canvas || !Player || Player->IsAtTitleScreen())
     {
         return;
     }

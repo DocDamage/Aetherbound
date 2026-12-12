@@ -25,6 +25,7 @@ private:
     TArray<FName> JournalEntries;
     int32 JournalIndex = 0;
     int32 MemberIndex = 0;
+    FText TitleNotice;
     FText SaveNotice;
     FText RouteNotice;
     int32 FormationOrigin = INDEX_NONE;
@@ -138,6 +139,18 @@ class UABLoadSaveScreen : public UABCampaignMenu
 
 UCLASS()
 class UABWorldMapScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABTitleScreen : public UABCampaignMenu
+{
+    GENERATED_BODY()
+};
+
+UCLASS()
+class UABNewCampaignScreen : public UABCampaignMenu
 {
     GENERATED_BODY()
 };
